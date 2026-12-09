@@ -13,7 +13,7 @@ import { InboxService } from "../inbox/inbox.service";
 import { MailerService } from "../mailer/mailer.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 import { UserServiceClient } from "../user-client/user-service.client";
-import { frontendUrl } from "./frontend-url";
+import { organizationUrl } from "./frontend-url";
 
 /**
  * events.service.ts (event-service) publishes these on approve()/reject() —
@@ -49,7 +49,7 @@ export class EventStatusConsumer implements OnModuleInit {
   }
 
   private manageUrl(eventId: string): string {
-    return `${frontendUrl(this.config)}/organization/events/${eventId}`;
+    return `${organizationUrl(this.config)}/organization/events/${eventId}`;
   }
 
   private async onApproved(envelope: EventEnvelope<EventApprovedPayload>): Promise<void> {

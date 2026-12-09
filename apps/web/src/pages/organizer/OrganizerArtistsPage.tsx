@@ -3,25 +3,24 @@ import { useState } from "react";
 import { artistsApi } from "../../api/artists";
 import { apiErrorMessage } from "../../api/client";
 import type { MyArtist } from "../../api/types";
-import { ArtistProfileEditor } from "../../components/admin/ArtistProfileEditor";
 import { ArtistFields, artistFormError, artistPayload, EMPTY_ARTIST, type ArtistFormValue } from "../../components/artists/ArtistForm";
 import { ArtistStatusFilter, type ArtistStatusFilterValue } from "../../components/artists/ArtistStatusFilter";
-import { Badge } from "../../components/ui/Badge";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { check } from "../../lib/validation";
+import { Link, useNavigate } from "react-router-dom";
+import { formatDate } from "../../lib/format";
 
 /**
  * "Quản lý nghệ sĩ": the artists an organizer created or uses in their
- * events. They can add new ones (full profile) and edit the ones they created
- * until an admin verifies them; verified artists are shared records, so
- * changes go through an admin.
+ * events. They can add new ones (full profile) and delete the ones they
+ * manage; changes to a profile go through an admin.
  */
 export function OrganizerArtistsPage() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["artists", "mine"], queryFn: artistsApi.mine });
   const [creating, setCreating] = useState<ArtistFormValue | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<ArtistStatusFilterValue>("ALL");
   const [error, setError] = useState<string | null>(null);
@@ -79,57 +78,88 @@ export function OrganizerArtistsPage() {
       ) : (data?.length ?? 0) === 0 ? (
         <EmptyState title="Chưa có nghệ sĩ nào" description="Tạo nghệ sĩ để thêm vào lineup sự kiện của bạn." />
       ) : (
-        <div className="space-y-3">
-          {list.map((a) => (
-            <ArtistRow key={a.id} artist={a} editing={editing === a.id} onToggle={() => setEditing(editing === a.id ? null : a.id)} />
-          ))}
-          {list.length === 0 && <p className="py-8 text-center text-sm text-ink-400">Không có nghệ sĩ nào.</p>}
+        <div className="table-card">
+          <table className="data-table min-w-[720px]">
+            <thead>
+              <tr>
+                <th className="w-24">Ảnh</th>
+                <th>Tên nghệ sĩ</th>
+                <th>Sự kiện đang được gán</th>
+                <th>Thẻ đang hoạt động</th>
+                <th>Ngày tạo</th>
+                <th className="text-right">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((a) => (
+                <ArtistRow key={a.id} artist={a} />
+              ))}
+            </tbody>
+          </table>
+          {list.length === 0 && <p className="py-10 text-center text-sm text-ink-400">Không có nghệ sĩ nào.</p>}
         </div>
       )}
     </div>
   );
 }
 
-function ArtistRow({ artist: a, editing, onToggle }: { artist: MyArtist; editing: boolean; onToggle: () => void }) {
+/** One artist: the whole row opens the artist. */
+function ArtistRow({ artist: a }: { artist: MyArtist }) {
+  const navigate = useNavigate();
+  const to = `/organization/artists/${a.id}`;
+  // Why "Xóa" is off (event-service checks the same, and also counts a renewal that hasn't started).
+  const reasons = [a.activeCards ? `còn ${a.activeCards} thẻ đang hiệu lực` : null, a.assignedEventCount ? `đang được gán vào ${a.assignedEventCount} sự kiện` : null].filter(Boolean);
+  const blocked = reasons.length > 0 ? `Không xoá được: ${reasons.join(" và ")}` : null;
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["artists"] });
+  const remove = useMutation({
+    mutationFn: () => artistsApi.remove(a.id),
+    onSuccess: refresh,
+    onError: (err) => alert(apiErrorMessage(err, "Không thể xoá nghệ sĩ.")),
+  });
   return (
-    <div className="card p-4">
-      <div className="flex flex-wrap items-center gap-4">
-        {a.avatarUrl ? (
-          <img src={a.avatarUrl} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
-        ) : (
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-ink-800 text-xl font-bold text-white">{a.name[0]?.toUpperCase()}</span>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="truncate font-bold text-ink-900">{a.name}</span>
-            {a.status === "REJECTED" ? <Badge tone="danger">Bị từ chối</Badge> : a.status === "PENDING" ? <Badge tone="warning">Chờ duyệt</Badge> : <Badge tone="success">Đã duyệt</Badge>}
-          </div>
-          <p className="mt-0.5 text-sm text-ink-500">
-            {a.eventCount > 0 ? `${a.eventCount} sự kiện của bạn` : "Chưa thêm vào sự kiện nào"} · {a.followerCount} người theo dõi
-          </p>
-          {a.status === "REJECTED" && (
-            <p className="mt-1 text-sm text-red-600">
-              Lý do từ chối: {a.rejectedReason}. Sửa lại hồ sơ để gửi lại.
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-3 text-sm font-semibold">
-          {a.canEdit ? (
-            <button onClick={onToggle} className="text-brand-600 hover:underline">
-              {editing ? "Đóng" : a.status === "REJECTED" ? "Sửa & gửi lại" : "Sửa"}
-            </button>
+    <>
+      <tr onClick={() => navigate(to)} className="cursor-pointer">
+        <td>
+          {a.avatarUrl ? (
+            <img src={a.avatarUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
           ) : (
-            <a href={`/artists/${a.id}`} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">
-              Xem trang nghệ sĩ
-            </a>
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-ink-800 text-sm font-bold text-white">{a.name[0]?.toUpperCase()}</span>
           )}
-        </div>
-      </div>
-      {editing && a.canEdit && (
-        <div className="mt-4">
-          <ArtistProfileEditor artistId={a.id} />
-        </div>
-      )}
-    </div>
+        </td>
+        <td>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* A real link too, for the keyboard and "open in new tab". */}
+            <Link to={to} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink-900 hover:text-brand-600">
+              {a.name}
+            </Link>
+            {/* Approved is the normal case — only the other states are worth a label. */}
+            {a.status === "REJECTED" ? <StatusBadge tone="danger">Bị từ chối</StatusBadge> : a.status === "PENDING" ? <StatusBadge tone="warning">Chờ duyệt</StatusBadge> : null}
+          </div>
+          {a.status === "REJECTED" && <p className="mt-1 text-xs text-red-600">Lý do từ chối: {a.rejectedReason}</p>}
+        </td>
+        <td className="font-semibold text-ink-900">{a.assignedEventCount ?? 0}</td>
+        <td className="font-semibold text-ink-900">{a.activeCards === null ? "—" : a.activeCards.toLocaleString("vi-VN")}</td>
+        <td className="whitespace-nowrap">{formatDate(a.createdAt)}</td>
+        <td className="whitespace-nowrap text-right">
+          {/* The row opens the artist — the buttons mustn't. */}
+          <span className="inline-flex items-center gap-4" onClick={(e) => e.stopPropagation()}>
+            {/* Only for artists this organizer manages (an artist of someone else's has no card figures either). */}
+            {a.activeCards !== null && (
+              <>
+                <button
+                  onClick={() => confirm(`Xoá nghệ sĩ "${a.name}"? Không khôi phục được.`) && remove.mutate()}
+                  disabled={remove.isPending || blocked !== null}
+                  title={blocked ?? undefined}
+                  className="font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-ink-300 disabled:no-underline"
+                >
+                  Xóa
+                </button>
+              </>
+            )}
+          </span>
+        </td>
+      </tr>
+    </>
   );
 }

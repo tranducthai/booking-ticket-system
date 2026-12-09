@@ -6,19 +6,22 @@ import { eventsApi } from "../api/events";
 import { ticketsApi } from "../api/tickets";
 import type { EventItem, Order, OrderStatus, Ticket } from "../api/types";
 import { AccountLayout } from "../components/account/AccountLayout";
-import { EventCard, EventCardSkeleton } from "../components/events/EventCard";
-import { QRCodeSVG } from "qrcode.react";
 import { Badge } from "../components/ui/Badge";
+import { EMPTY_FILTER, inDateRange, ListFilters } from "../components/ui/ListFilters";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange, formatVnd } from "../lib/format";
+import { orderItemLabel } from "../lib/orderTickets";
 
 type Tab = "upcoming" | "ended" | "canceled";
 
 const TABS: Array<{ key: Tab; label: string }> = [
   { key: "upcoming", label: "Sắp tới" },
   { key: "ended", label: "Đã kết thúc" },
-  { key: "canceled", label: "Vé đã hủy" },
+  { key: "canceled", label: "Đã hủy" },
 ];
+
+/** A ticket the holder canceled, or that the event's cancellation voided — not one handed over through resale. */
+const isCanceled = (t: Ticket) => t.status === "CANCELED" && t.cancelReason !== "RESOLD";
 
 const BOUGHT: OrderStatus[] = ["PAID", "TICKET_ISSUED"];
 
@@ -32,10 +35,11 @@ const STATUS_TONE: Record<OrderStatus, "success" | "warning" | "neutral" | "dang
 
 /**
  * "Vé của tôi" — Ticketbox's my-tickets: every order as a ticket card with its
- * event (date, venue), filtered by Sắp tới / Đã kết thúc / Vé đã hủy. Each card shows its e-tickets (QR) and links to the order.
+ * event (date, venue), filtered by Sắp tới / Đã kết thúc (canceled orders only show in the transaction history). Each card shows its e-tickets (QR) and links to the order.
  */
 export function TicketsPage() {
   const [tab, setTab] = useState<Tab>("upcoming");
+  const [filter, setFilter] = useState(EMPTY_FILTER);
 
   const { data: orders, isLoading } = useQuery({ queryKey: ["orders", "mine"], queryFn: () => bookingApi.myOrders({ limit: 50 }) });
   const { data: tickets } = useQuery({ queryKey: ["tickets", "mine"], queryFn: () => ticketsApi.mine({ limit: 100 }) });
@@ -65,16 +69,31 @@ export function TicketsPage() {
     // Tickets put up for resale live on "Vé đang bán lại", not here: an order whose tickets are all listed is hidden.
     const orderTickets = order.items.map((i) => ticketsByItem.get(i.id)).filter((t): t is Ticket => !!t);
     if (orderTickets.length > 0 && orderTickets.every((t) => t.status === "RESALE_LISTED")) return false;
-    if (tab === "canceled") return order.status === "CANCELED";
+    // "Đã hủy": any order with a canceled ticket; the other tabs hide an order once every ticket in it is canceled.
+    if (tab === "canceled") return orderTickets.some(isCanceled);
+    if (orderTickets.length > 0 && orderTickets.every(isCanceled)) return false;
     const bought = BOUGHT.includes(order.status);
     // "Sắp tới" / "Đã kết thúc" only list tickets that were actually bought.
     const event = events.get(order.eventId);
     const ended = event ? new Date(event.endTime).getTime() < now : false;
     return bought && (tab === "ended" ? ended : !ended);
   });
+  const eventOptions = eventIds
+    .map((id) => events.get(id))
+    .filter((e): e is EventItem => !!e)
+    .sort((a, b) => a.title.localeCompare(b.title, "vi"))
+    .map((e) => ({ id: e.id, name: e.title }));
+  // Filter: one event, and/or the event's dates overlapping the chosen range.
+  const filtered = visible.filter((order) => {
+    if (filter.subject && order.eventId !== filter.subject) return false;
+    if (!filter.from && !filter.to) return true;
+    const event = events.get(order.eventId);
+    return !!event && inDateRange(filter, event.startTime, event.endTime);
+  });
+  const filterActive = !!(filter.subject || filter.from || filter.to);
 
   return (
-    <AccountLayout title="Vé của tôi" crumbs={[{ label: "Đơn hàng của tôi", to: "/orders" }, { label: "Vé của tôi" }]}>
+    <AccountLayout title="Vé của tôi" crumbs={[{ label: "Giao dịch của tôi", to: "/my-tickets" }, { label: "Vé của tôi" }]}>
       <div className="grid grid-cols-3 gap-2">
         {TABS.map((t) => (
           <button
@@ -90,32 +109,66 @@ export function TicketsPage() {
         ))}
       </div>
 
+      <div className="mt-4">
+        <ListFilters
+          value={filter}
+          onChange={setFilter}
+          subjectLabel="Sự kiện"
+          subjectAll="Tất cả sự kiện"
+          subjects={eventOptions}
+          dateLabel="Ngày diễn ra"
+          toLabel="Ngày kết thúc"
+        />
+      </div>
+
       <div className="mt-6">
         {isLoading ? (
           <PageSpinner />
-        ) : visible.length === 0 ? (
-          <EmptyTickets />
+        ) : filtered.length === 0 && filterActive ? (
+          <p className="py-10 text-center text-sm text-ink-500">Không có vé nào khớp bộ lọc</p>
+        ) : filtered.length === 0 ? (
+          tab === "canceled" ? (
+            <p className="py-10 text-center text-sm text-ink-500">Bạn chưa hủy vé nào</p>
+          ) : (
+            <EmptyTickets />
+          )
         ) : (
           <div className="space-y-4">
-            {visible.map((order) => (
-              <OrderTicketCard key={order.id} order={order} event={events.get(order.eventId)} ticketsByItem={ticketsByItem} />
+            {filtered.map((order) => (
+              <OrderTicketCard key={order.id} order={order} event={events.get(order.eventId)} ticketsByItem={ticketsByItem} canceledView={tab === "canceled"} />
             ))}
           </div>
         )}
       </div>
-
-      <YouMayAlsoLike />
     </AccountLayout>
   );
 }
 
-function OrderTicketCard({ order, event, ticketsByItem }: { order: Order; event?: EventItem; ticketsByItem: Map<string, Ticket> }) {
+function OrderTicketCard({
+  order,
+  event,
+  ticketsByItem,
+  canceledView = false,
+}: {
+  order: Order;
+  event?: EventItem;
+  ticketsByItem: Map<string, Ticket>;
+  canceledView?: boolean;
+}) {
   const start = event ? new Date(event.startTime) : null;
-  const orderTickets = order.items.map((i) => ticketsByItem.get(i.id)).filter((t): t is Ticket => !!t);
-  const eventOver = event ? new Date(event.endTime).getTime() < Date.now() : false;
 
   return (
     <div className="card flex overflow-hidden">
+      {event && (event.posterUrl || event.bannerUrl) ? (
+        <Link to={`/events/${event.id}`} className="relative w-28 shrink-0 overflow-hidden bg-ink-100 sm:w-40">
+          <img
+            src={event.posterUrl || event.bannerUrl || ""}
+            alt={event.title}
+            loading="lazy"
+            className={`absolute inset-0 h-full w-full object-cover ${canceledView ? "grayscale" : ""}`}
+          />
+        </Link>
+      ) : (
       <div className="flex w-24 shrink-0 flex-col items-center justify-center bg-ink-900 px-3 py-4 text-white sm:w-28">
         {start ? (
           <>
@@ -127,6 +180,7 @@ function OrderTicketCard({ order, event, ticketsByItem }: { order: Order; event?
           <span className="text-xs text-white/60">—</span>
         )}
       </div>
+      )}
 
       <div className="min-w-0 flex-1 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -137,12 +191,16 @@ function OrderTicketCard({ order, event, ticketsByItem }: { order: Order; event?
           ) : (
             <span className="font-bold text-ink-500">Sự kiện không còn hiển thị</span>
           )}
-          <Badge tone={STATUS_TONE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+          {canceledView ? (
+            <Badge tone="danger">Đã hủy</Badge>
+          ) : (
+            <Badge tone={STATUS_TONE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+          )}
         </div>
 
         <div className="mt-2 space-y-1 text-sm text-ink-600">
           <p>
-            Mã đơn hàng: <span className="font-mono font-semibold text-ink-800">#{order.id.slice(0, 8)}</span> · {formatVnd(order.totalAmount)}
+            Giá tiền: <span className="font-semibold text-ink-800">{formatVnd(order.totalAmount)}</span>
           </p>
           {event && (
             <>
@@ -154,31 +212,29 @@ function OrderTicketCard({ order, event, ticketsByItem }: { order: Order; event?
           )}
         </div>
 
-        {orderTickets.some((t) => t.status === "ISSUED") && !eventOver && (
-          <div className="mt-4 flex flex-wrap gap-4">
-            {orderTickets.map((t) => t.status === "ISSUED" && <TicketQr key={t.id} ticketId={t.id} />)}
-          </div>
+        {canceledView && (
+          <p className="mt-2 text-sm text-ink-600">
+            Vé đã hủy:{" "}
+            <span className="font-semibold text-ink-800">
+              {order.items
+                .filter((i) => {
+                  const t = ticketsByItem.get(i.id);
+                  return !!t && isCanceled(t);
+                })
+                .map((i) => orderItemLabel(i, event))
+                .join(", ")}
+            </span>
+          </p>
         )}
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           <Link to={`/orders/${order.id}`} className="text-sm font-semibold text-brand-600 hover:underline">
-            Chi tiết đơn →
+            Chi tiết giao dịch →
           </Link>
         </div>
       </div>
     </div>
-  );
-}
-
-/** The list endpoint never carries the QR (docs/spec/13 §3.4), so each ticket's owner-checked detail is fetched for its code. */
-function TicketQr({ ticketId }: { ticketId: string }) {
-  const { data: ticket } = useQuery({ queryKey: ["ticket", ticketId], queryFn: () => ticketsApi.get(ticketId) });
-  if (!ticket?.qrPayload) return null;
-  return (
-    <Link to={`/my-tickets/${ticketId}`} title="Xem chi tiết vé" className="rounded-2xl bg-white p-3 shadow-card ring-1 ring-ink-100">
-      <QRCodeSVG value={ticket.qrPayload} size={140} />
-    </Link>
   );
 }
 
@@ -211,24 +267,5 @@ function EmptyTickets() {
         Mua vé ngay
       </Link>
     </div>
-  );
-}
-
-/** Upcoming published events — "Có thể bạn cũng thích" under the list, like Ticketbox. */
-function YouMayAlsoLike() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["events", "upcoming-suggestions"],
-    queryFn: () => eventsApi.search({ limit: 4, startDateFrom: new Date().toISOString() }),
-    staleTime: 5 * 60_000,
-  });
-  if (!isLoading && !data?.data.length) return null;
-
-  return (
-    <section className="mt-12 border-t border-ink-100 pt-8">
-      <h2 className="text-center text-lg font-bold">Có thể bạn cũng thích</h2>
-      <div className="mt-5 grid grid-cols-2 gap-4 md:grid-cols-4">
-        {isLoading ? Array.from({ length: 4 }).map((_, i) => <EventCardSkeleton key={i} />) : data?.data.map((e) => <EventCard key={e.id} event={e} />)}
-      </div>
-    </section>
   );
 }

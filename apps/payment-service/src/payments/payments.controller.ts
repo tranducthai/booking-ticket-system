@@ -85,16 +85,17 @@ export class PaymentsController {
     const base = `${req.protocol}://${req.get("host")}`;
     // :id is attacker-controlled and lands in HTML/attributes below — only a UUID is a real payment id anyway.
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new NotFoundException();
-    return `<!doctype html><html><body style="font-family:sans-serif;max-width:480px;margin:80px auto;text-align:center">
-      <h2>Mock payment gateway</h2>
-      <p>Payment <code>${id}</code> — this page stands in for a real VNPay checkout (PAYMENT_GATEWAY_MODE=mock).</p>
-      <form method="post" action="${base}/payments/${id}/mock-complete" style="display:inline">
+    return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thanh toán thử nghiệm</title></head>
+    <body style="font-family:system-ui,sans-serif;max-width:420px;margin:15vh auto;padding:0 20px;text-align:center;color:#1b2330">
+      <h2 style="margin:0 0 8px">Thanh toán thử nghiệm</h2>
+      <p style="color:#5d6879;margin:0 0 28px">Cổng thanh toán mô phỏng — bấm nút bên dưới để thanh toán ngay, không mất tiền thật.</p>
+      <form method="post" action="${base}/payments/${id}/mock-complete">
         <input type="hidden" name="outcome" value="success" />
-        <button type="submit" style="padding:10px 20px;background:#178f58;color:#fff;border:0;border-radius:6px;cursor:pointer">Simulate success</button>
+        <button type="submit" style="width:100%;padding:16px;font-size:18px;font-weight:700;background:#e8462a;color:#fff;border:0;border-radius:12px;cursor:pointer">Thanh toán</button>
       </form>
-      <form method="post" action="${base}/payments/${id}/mock-complete" style="display:inline;margin-left:12px">
+      <form method="post" action="${base}/payments/${id}/mock-complete" style="margin-top:12px">
         <input type="hidden" name="outcome" value="fail" />
-        <button type="submit" style="padding:10px 20px;background:#b3261e;color:#fff;border:0;border-radius:6px;cursor:pointer">Simulate failure</button>
+        <button type="submit" style="width:100%;padding:12px;font-size:15px;background:#eef0f4;color:#5d6879;border:0;border-radius:12px;cursor:pointer">Hủy thanh toán</button>
       </form>
     </body></html>`;
   }
@@ -107,9 +108,9 @@ export class PaymentsController {
     res.redirect(303, `${frontendUrl}/checkout/${payment.orderId}?ket-qua=${dto.outcome}`);
   }
 
-  /** Both mock-only routes above 404 once PAYMENT_GATEWAY_MODE=live — see PaymentGatewayResolver.forProvider's doc comment on why. */
+  /** Both mock-only routes above 404 once PAYMENT_GATEWAY_MODE=live with no PAYMENT_MOCK_METHODS — see PaymentGatewayResolver.forProvider's doc comment on why. */
   private ensureMockAllowed(): void {
-    if (this.gatewayResolver.isLive) {
+    if (!this.gatewayResolver.mockEnabled) {
       throw new NotFoundException();
     }
   }

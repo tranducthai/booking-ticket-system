@@ -21,7 +21,7 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle("Event Service")
-    .setDescription("Events, categories, seat maps, holds, discounts — docs/spec/08-api-contracts.md §2")
+    .setDescription("Events, categories, seat maps, holds — docs/spec/08-api-contracts.md §2")
     .setVersion("0.1.0")
     .addBearerAuth()
     .build();

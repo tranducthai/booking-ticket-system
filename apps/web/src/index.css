@@ -45,6 +45,47 @@
   .badge {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
   }
+
+  /*
+   * Back-office tables (admin + organizer): .table-card > table.data-table. Quiet header with one divider, tall rows
+   * without lines, the whole row lights up under the pointer. Cells set only what differs (alignment, bold name) —
+   * no padding or borders of their own. Status cells use components/ui/StatusBadge.
+   */
+  .table-card {
+    @apply overflow-x-auto rounded-2xl bg-white px-3 pb-3 shadow-card ring-1 ring-ink-100;
+  }
+  .data-table {
+    @apply w-full border-separate border-spacing-0 text-sm;
+  }
+  .data-table thead th {
+    @apply whitespace-nowrap border-b border-ink-200 px-4 py-4 text-left font-medium text-ink-500;
+  }
+  .data-table tbody tr:first-child td {
+    @apply pt-5;
+  }
+  .data-table tbody td {
+    @apply px-4 py-4 align-middle text-ink-500 transition-colors;
+  }
+  .data-table tbody tr:hover td {
+    @apply bg-ink-50;
+  }
+  .data-table tbody td:first-child {
+    @apply rounded-l-xl;
+  }
+  .data-table tbody td:last-child {
+    @apply rounded-r-xl;
+  }
+
+  /* The filter tabs above a table: one soft bar, the chosen tab raised. */
+  .segmented {
+    @apply inline-flex max-w-full gap-1 overflow-x-auto rounded-xl bg-ink-100 p-1.5;
+  }
+  .segment {
+    @apply shrink-0 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold text-ink-600 transition-colors hover:text-ink-900;
+  }
+  .segment-active {
+    @apply bg-white text-ink-900 shadow-sm;
+  }
 }
 
 /*

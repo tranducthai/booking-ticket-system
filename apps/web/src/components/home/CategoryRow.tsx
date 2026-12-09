@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { EventItem } from "../../api/types";
 import { EventCard } from "../events/EventCard";
+import { CategoryIcon } from "./CategoryIcon";
 
 export function CategoryRow({ name, slug, events }: { name: string; slug: string; events: EventItem[] }) {
   if (events.length === 0) return null;
@@ -8,7 +9,10 @@ export function CategoryRow({ name, slug, events }: { name: string; slug: string
   return (
     <section className="container-page py-8">
       <div className="mb-4 flex items-end justify-between">
-        <h2 className="text-2xl">{name}</h2>
+        <h2 className="flex items-center gap-3 text-2xl">
+          <CategoryIcon slug={slug} />
+          {name}
+        </h2>
         <Link to={`/events?category=${slug}`} className="text-sm font-semibold text-brand-600 hover:underline">
           Xem thêm →
         </Link>

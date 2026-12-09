@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHmac } from "crypto";
 import {
@@ -8,8 +8,6 @@ import {
   PaymentGateway,
   QueryStatusInput,
   QueryStatusOutcome,
-  RefundInput,
-  RefundOutcome,
 } from "./payment-gateway.interface";
 
 /**
@@ -84,7 +82,8 @@ export class MomoGateway implements PaymentGateway {
       return { redirectUrl: json.payUrl };
     } catch (err) {
       this.logger.error(`MoMo buildPaymentUrl failed: ${(err as Error).message}`);
-      throw err;
+      // Surface it as a clear "try again / pick another method" instead of a bare 500.
+      throw new ServiceUnavailableException("Không kết nối được cổng MoMo — vui lòng thử lại hoặc chọn phương thức thanh toán khác.");
     }
   }
 
@@ -115,42 +114,6 @@ export class MomoGateway implements PaymentGateway {
       message: rest.message ?? `resultCode=${resultCode}`,
       raw: params,
     };
-  }
-
-  async refund(input: RefundInput): Promise<RefundOutcome> {
-    // MoMo's refund is itself a new transaction (own orderId/requestId), distinct from the original payment's.
-    // orderId keyed on the Refund (not the clock) so a retry is a duplicate MoMo rejects, never a second payout.
-    const requestId = `RF-${input.paymentId}-${Date.now()}`;
-    const refundOrderId = input.idempotencyKey ? `RF-${input.idempotencyKey}` : requestId;
-    const rawSignature =
-      `accessKey=${this.accessKey}&amount=${Math.round(input.amount)}&description=${input.orderInfo}` +
-      `&orderId=${refundOrderId}&partnerCode=${this.partnerCode}&requestId=${requestId}&transId=${input.gatewayTxnId ?? ""}`;
-    const signature = this.hmac(rawSignature);
-    const body = {
-      partnerCode: this.partnerCode,
-      orderId: refundOrderId,
-      requestId,
-      amount: String(Math.round(input.amount)),
-      transId: input.gatewayTxnId ?? "",
-      lang: "vi",
-      description: input.orderInfo,
-      signature,
-    };
-
-    try {
-      const res = await fetch(`${this.endpoint}/refund`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10000),
-      });
-      const json = (await res.json().catch(() => ({}))) as { resultCode?: number; message?: string };
-      const success = json.resultCode === 0;
-      return { success, message: json.message ?? `resultCode=${json.resultCode}` };
-    } catch (err) {
-      this.logger.error(`MoMo refund call failed: ${(err as Error).message}`);
-      return { success: false, message: "Could not reach MoMo refund API" };
-    }
   }
 
   async queryStatus(input: QueryStatusInput): Promise<QueryStatusOutcome> {

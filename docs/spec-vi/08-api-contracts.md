@@ -53,7 +53,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | POST | `/events/:id/showtimes` | organizer (owner) / admin | Thêm một hoặc nhiều suất diễn (`items[]`, tuỳ chọn `copyTicketTypesFrom`); chỉ cho sự kiện GENERAL |
 | DELETE | `/showtimes/:id` | organizer (owner) / admin | Xoá suất diễn chưa bán vé |
 | POST | `/events` | organizer | Tạo sự kiện (`status = DRAFT`) |
-| PATCH | `/events/:id` | organizer (owner) / admin | Sửa thông tin sự kiện (admin cũng có thể `POST /events` kèm `organizerId` để tạo thay đối tác). Khi đã `PUBLISHED`, `startTime`/`endTime` bị khoá với mọi người (dùng dời lịch) và các trường địa điểm (`venueName`, `venueAddress`, `isOnline`, `province`, `ward`, `streetAddress`) **chỉ admin** được sửa |
+| PATCH | `/events/:id` | organizer (owner) / admin | Sửa thông tin sự kiện (admin cũng có thể `POST /events` kèm `organizerId` để tạo thay đối tác). Khi đã `PUBLISHED`, `startTime`/`endTime` và các trường địa điểm (`venueName`, `venueAddress`, `isOnline`, `province`, `ward`, `streetAddress`) bị khoá với ban tổ chức (họ dời ngày bằng dời lịch) và **admin** được sửa trực tiếp |
 | POST | `/events/:id/submit` | organizer (owner) | Gửi cho Admin duyệt (`status = PENDING_APPROVAL`) |
 | PATCH | `/events/:id/approve` | admin | Duyệt (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Từ chối kèm lý do (`status = REJECTED`) |
@@ -96,10 +96,11 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | GET | `/orders/:id` | customer (owner) | Chi tiết đơn hàng |
 | GET | `/orders` | customer | Đơn hàng của tôi, có phân trang |
 | POST | `/orders/:id/cancel` | customer (owner) | Khách hàng tự hủy trước khi thanh toán (giải phóng hold) |
+| POST | `/orders/tickets/:ticketId/cancel` | customer (chủ vé) | UC-04: hủy một vé đã phát hành — **không hoàn tiền**. Vé bị vô hiệu (ticket-service `POST /internal/tickets/:id/owner-cancel`), order item được đặt `canceledAt`, `OrderCanceled` (partial) nhả ghế / trả lại suất vé phổ thông. Giao dịch giữ nguyên trạng thái và số tiền; vé không còn tính vào `maxTicketsPerAccount`. Từ chối nếu vé đã dùng hoặc đang rao bán lại. Idempotent |
 | GET | `/orders` (admin/organizer view) | admin/organizer | Lọc theo sự kiện/trạng thái cho dashboard |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` cho một sự kiện của chính mình (hoặc bất kỳ sự kiện nào nếu là admin), bỏ trống để xem thống kê toàn hệ thống (admin-only). `?days=` khoảng thời gian (mặc định 30) — doanh thu, số đơn/vé, xu hướng theo ngày, top sự kiện (chỉ khi xem toàn hệ thống) |
 
-Booking Service không có endpoint hoàn tiền — refund do Payment Service sở hữu và phục vụ (xem bên dưới); Booking chỉ phản ứng lại các event `RefundApproved`/`OrderCanceled` (xem [09-event-contracts.md](09-event-contracts.md)).
+Không có endpoint hoàn tiền nào: vé không bao giờ được hoàn tiền. Khoản thanh toán đến cho một đơn đã chết (hết hạn, đã hủy, mất giữ ghế khi xác nhận) được ghi log để admin xử lý thủ công.
 
 ---
 
@@ -111,11 +112,6 @@ Booking Service không có endpoint hoàn tiền — refund do Payment Service s
 | POST | `/payments/webhook/:provider` | gateway signature (SePay: `Authorization: Apikey …`) | Callback server-to-server (IPN) từ cổng thanh toán xác nhận thành công/thất bại; SePay gọi cho mọi biến động trên tài khoản ngân hàng đã liên kết, giao dịch không khớp được xác nhận và bỏ qua |
 | GET | `/payments/return/:provider` | gateway redirect | Trình duyệt được cổng thanh toán redirect về sau khi checkout; redirect tiếp vào apps/web kèm kết quả |
 | GET | `/payments/:id` | customer (owner) | Trạng thái thanh toán; thanh toán `sepay` đang PENDING kèm thêm `bankTransfer` (URL ảnh QR, tài khoản, số tiền, nội dung chuyển khoản) |
-| GET | `/refunds/quote` | customer | `?orderId&orderItemIds=a,b&reasonCategory` → số tiền được hoàn cho đúng các vé đó (chia theo tỷ lệ số tiền đã trả, có tính mã giảm giá), kèm `autoApprove` |
-| POST | `/refunds` | customer | `{ orderId, orderItemIds?, reasonCategory?, reason }` + tệp minh chứng — hủy từng vé theo UC-04 (bỏ trống `orderItemIds` = mọi vé còn lại). Nếu sự kiện bật `refundPolicy.autoApprove` và lý do không cần minh chứng: duyệt và hoàn tiền ngay, ngược lại chờ ban tổ chức duyệt |
-| GET | `/refunds` | organizer/admin | Liệt kê yêu cầu hoàn tiền (lọc theo sự kiện/trạng thái) |
-| PATCH | `/refunds/:id/approve` | organizer/admin | Duyệt → thực hiện hoàn tiền qua cổng thanh toán |
-| PATCH | `/refunds/:id/reject` | organizer/admin | Từ chối kèm lý do |
 
 ---
 

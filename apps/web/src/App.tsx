@@ -1,11 +1,14 @@
+import { lazy, Suspense } from "react";
 import { Route, Routes, Navigate } from "react-router-dom";
 import { RequireAuth } from "./auth/RequireAuth";
+import { BareLayout } from "./components/layout/BareLayout";
 import { Layout } from "./components/layout/Layout";
+import { AREA, AREA_HOME } from "./lib/area";
+import { PageSpinner } from "./components/ui/Spinner";
 import { AdminCategoriesPage } from "./pages/admin/AdminCategoriesPage";
 import { AdminArtistsPage } from "./pages/admin/AdminArtistsPage";
 import { AdminEventsApprovalPage } from "./pages/admin/AdminEventsApprovalPage";
 import { AdminLayout } from "./pages/admin/AdminLayout";
-import { AdminRefundsPage } from "./pages/admin/AdminRefundsPage";
 import { AdminReportsPage } from "./pages/admin/AdminReportsPage";
 import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
 import { AdminEventsPage } from "./pages/admin/AdminEventsPage";
@@ -22,34 +25,38 @@ import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { OAuthCallbackPage } from "./pages/OAuthCallbackPage";
 import { OrderDetailPage } from "./pages/OrderDetailPage";
-import { OrdersPage } from "./pages/OrdersPage";
-import { OrganizerAttendeesPage } from "./pages/organizer/OrganizerAttendeesPage";
-import { OrganizerCheckinPage } from "./pages/organizer/OrganizerCheckinPage";
 import { OrganizerDashboardPage } from "./pages/organizer/OrganizerDashboardPage";
 import { OrganizerEventDetailPage } from "./pages/organizer/OrganizerEventDetailPage";
 import { EventWizardPage } from "./pages/organizer/EventWizardPage";
 import { OrganizerEventsPage } from "./pages/organizer/OrganizerEventsPage";
 import { OrganizerLayout } from "./pages/organizer/OrganizerLayout";
-import { OrganizerRefundsPage } from "./pages/organizer/OrganizerRefundsPage";
 import { OrganizerEventActivityPage } from "./pages/organizer/OrganizerEventActivityPage";
-import { AdminAuditLogPage } from "./pages/admin/AdminAuditLogPage";
-import { ActivityPage } from "./pages/ActivityPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { MembershipsPage } from "./pages/MembershipsPage";
 import { OrganizerArtistsPage } from "./pages/organizer/OrganizerArtistsPage";
+import { OrganizerArtistDetailPage } from "./pages/organizer/OrganizerArtistDetailPage";
+import { CheckerHistoryPage } from "./pages/checker/CheckerHistoryPage";
+import { CheckerLayout } from "./pages/checker/CheckerLayout";
 import { ResaleDetailPage } from "./pages/ResaleDetailPage";
 import { ResaleEventPage } from "./pages/ResaleEventPage";
+import { ResaleSellPage } from "./pages/ResaleSellPage";
 import { ResalePage } from "./pages/ResalePage";
 import { MyResalePage } from "./pages/MyResalePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
-import { TicketDetailPage } from "./pages/TicketDetailPage";
 import { TicketsPage } from "./pages/TicketsPage";
+import { ChangeEmailPage } from "./pages/ChangeEmailPage";
+import { ContactPage, FaqPage } from "./pages/SupportPages";
+import { CancelPolicyPage, PrivacyPage, TermsPage } from "./pages/LegalPages";
+
+// Needs the jsqr package (camera QR decoding): loaded only when the gate screen opens.
+const CheckerScanPage = lazy(() => import("./pages/checker/CheckerScanPage"));
 
 export default function App() {
   return (
     <Routes>
+      {AREA === "customer" && (
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
         <Route path="events" element={<EventsPage />} />
@@ -59,6 +66,12 @@ export default function App() {
         <Route path="resale" element={<ResalePage />} />
         <Route path="resale/events/:eventId" element={<ResaleEventPage />} />
         <Route path="resale/:id" element={<ResaleDetailPage />} />
+        <Route path="change-email" element={<ChangeEmailPage />} />
+        <Route path="faq" element={<FaqPage />} />
+        <Route path="contact" element={<ContactPage />} />
+        <Route path="terms" element={<TermsPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="cancel-policy" element={<CancelPolicyPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
@@ -67,20 +80,35 @@ export default function App() {
         <Route path="oauth/callback" element={<OAuthCallbackPage />} />
 
         <Route path="checkout/:orderId" element={<RequireAuth><CheckoutPage /></RequireAuth>} />
-        <Route path="orders" element={<RequireAuth><OrdersPage /></RequireAuth>} />
+        <Route path="orders" element={<Navigate to="/my-tickets" replace />} />
         <Route path="orders/:id" element={<RequireAuth><OrderDetailPage /></RequireAuth>} />
         <Route path="my-tickets" element={<RequireAuth><TicketsPage /></RequireAuth>} />
-        <Route path="my-tickets/:id" element={<RequireAuth><TicketDetailPage /></RequireAuth>} />
         <Route path="favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />
         <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="memberships" element={<RequireAuth><MembershipsPage /></RequireAuth>} />
+        <Route path="resale/sell/:ticketId" element={<RequireAuth><ResaleSellPage /></RequireAuth>} />
         <Route path="resale/mine" element={<RequireAuth><MyResalePage /></RequireAuth>} />
-        <Route path="activity" element={<RequireAuth><ActivityPage /></RequireAuth>} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>
+      )}
+
+      {/* The other sites (organizer / admin / gate staff) only have their own console plus sign-in pages. */}
+      {AREA !== "customer" && (
+        <>
+          <Route element={<BareLayout />}>
+            <Route path="login" element={<LoginPage />} />
+            <Route path="forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="reset-password" element={<ResetPasswordPage />} />
+            {AREA === "organization" && <Route path="register" element={<RegisterPage />} />}
+            {AREA === "organization" && <Route path="accept-invite" element={<AcceptInvitePage />} />}
+          </Route>
+          <Route index element={<Navigate to={AREA_HOME[AREA]} replace />} />
+        </>
+      )}
 
       {/* Organizer channel — own back-office shell (ConsoleShell), like the admin console. */}
+      {AREA === "organization" && (
       <Route
         path="organization"
         element={
@@ -94,16 +122,30 @@ export default function App() {
         <Route path="events/new" element={<EventWizardPage />} />
         <Route path="events/:id/setup" element={<EventWizardPage />} />
         <Route path="events/:id" element={<OrganizerEventDetailPage />} />
-        <Route path="events/:id/attendees" element={<OrganizerAttendeesPage />} />
-        <Route path="events/:id/check-in" element={<OrganizerCheckinPage />} />
-        <Route path="events/:id/refunds" element={<OrganizerRefundsPage />} />
         <Route path="events/:id/activity" element={<OrganizerEventActivityPage />} />
         <Route path="artists" element={<OrganizerArtistsPage />} />
+        <Route path="artists/:id" element={<OrganizerArtistDetailPage />} />
         <Route path="profile" element={<ProfilePage embedded />} />
-        <Route path="activity" element={<ActivityPage />} />
       </Route>
+      )}
+
+      {/* Gate staff — own shell, camera scanning + their scan history. */}
+      {AREA === "checker" && (
+      <Route
+        path="checker"
+        element={
+          <RequireAuth roles={["CHECKER"]}>
+            <CheckerLayout />
+          </RequireAuth>
+        }
+      >
+        <Route index element={<Suspense fallback={<PageSpinner />}><CheckerScanPage /></Suspense>} />
+        <Route path="history" element={<CheckerHistoryPage />} />
+      </Route>
+      )}
 
       {/* The admin console has its own shell (AdminLayout) — no storefront header, category bar or footer. */}
+      {AREA === "admin" && (
       <Route
         path="admin"
         element={
@@ -122,10 +164,12 @@ export default function App() {
         <Route path="users" element={<AdminUsersPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="artists" element={<AdminArtistsPage />} />
-        <Route path="refunds" element={<AdminRefundsPage />} />
-        <Route path="audit-log" element={<AdminAuditLogPage />} />
         <Route path="reports" element={<Navigate to="/admin" replace />} />
       </Route>
+      )}
+
+      {/* Anything else on a back-office site goes back to its console. */}
+      {AREA !== "customer" && <Route path="*" element={<Navigate to={AREA_HOME[AREA]} replace />} />}
     </Routes>
   );
 }

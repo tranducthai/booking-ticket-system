@@ -86,7 +86,7 @@ Dùng được ngay khi Phase 1-3 xong (endpoint auth + đọc event/seat-map đ
 - [ ] Áp mã giảm giá, lấy/liệt kê đơn hàng, khách hàng tự hủy đơn
 - [ ] RabbitMQ consumer: `PaymentSucceeded` → `Order.status = PAID`, publish `OrderPaid`
 - [ ] RabbitMQ consumer: `PaymentFailed` → nhả hold qua Event Service, `Order.status = EXPIRED`
-- [ ] RabbitMQ consumer: `RefundApproved` → `Order.status = CANCELED`, publish `OrderCanceled`
+- [ ] Chủ vé tự hủy vé (UC-04, không hoàn tiền): `POST /orders/tickets/:ticketId/cancel` → đánh dấu `OrderItem.canceledAt`, publish `OrderCanceled`
 - [ ] Scheduled job: quét các hold đã hết hạn mà chưa từng có lượt thử thanh toán nào
 
 **Commit checkpoint:** toàn bộ luồng hold → event thanh toán (giả lập) → chuyển trạng thái đơn hàng chạy end-to-end mà Payment Service chưa cần tồn tại (publish event thủ công qua RabbitMQ management UI để test).
@@ -95,11 +95,10 @@ Dùng được ngay khi Phase 1-3 xong (endpoint auth + đọc event/seat-map đ
 
 ## Phase 5 — Payment Service
 
-- [ ] Prisma schema: `Payment`, `Refund` từ [07-database-schema.md](07-database-schema.md) §4
+- [ ] Prisma schema: `Payment` từ [07-database-schema.md](07-database-schema.md) §4
 - [ ] `POST /payments` — tích hợp một cổng sandbox trước (VNPay sandbox là lựa chọn phổ biến nhất có tài liệu cho đồ án sinh viên VN)
 - [ ] Webhook handler, xác minh chữ ký theo tài liệu của nhà cung cấp
 - [ ] Publish `PaymentSucceeded` / `PaymentFailed`
-- [ ] Endpoint yêu cầu/duyệt/từ chối hoàn tiền (UC-04), publish `RefundApproved` khi hoàn tất
 
 **Commit checkpoint:** một round-trip thanh toán thật (sandbox) cập nhật trạng thái đơn hàng của Booking Service qua broker, không cần inject event thủ công nữa.
 
@@ -146,7 +145,7 @@ Dùng được ngay khi Phase 4-7 xong (endpoint booking/payment/ticket đã có
 
 - [ ] Swagger (`@nestjs/swagger`) trên cả 6 service, đối chiếu chéo với [08-api-contracts.md](08-api-contracts.md)
 - [ ] Envelope lỗi tập trung + validation pipe (`class-validator`) trên mọi service
-- [ ] Integration test cơ bản cho mỗi luồng Saga (luồng thành công + luồng thanh toán thất bại + luồng hoàn tiền) chạy trên hạ tầng docker-compose
+- [ ] Integration test cơ bản cho mỗi luồng Saga (luồng thành công + luồng thanh toán thất bại + luồng hủy vé) chạy trên hạ tầng docker-compose
 
 ---
 
@@ -176,7 +175,7 @@ Triển khai thiết kế sức chứa đường đọc ở [04-deployment-desig
 Triển khai [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md). Ưu tiên các mục ảnh hưởng đến tính đúng đắn (correctness) trước.
 
 **Oversell / tính đúng đắn (làm trước — đây là các bug trong code hiện tại):**
-- [ ] `confirmSeat(seatId, orderId)` và `releaseSeat(seatId, orderId)` có kiểm tra quyền sở hữu, qua Lua script trên Redis (`GET == orderId` trước khi `DEL`); khi mất hold lúc confirm, kích hoạt một lượt auto-refund bù trừ thay vì chuyển `BOOKED`
+- [ ] `confirmSeat(seatId, orderId)` và `releaseSeat(seatId, orderId)` có kiểm tra quyền sở hữu, qua Lua script trên Redis (`GET == orderId` trước khi `DEL`); khi mất hold lúc confirm, hủy đơn (khoản thanh toán được gắn cờ để xử lý thủ công) thay vì chuyển `BOOKED`
 - [ ] Gia hạn hold khi bắt đầu thanh toán: `POST /internal/seats/:id/extend-hold` (giới hạn 1 lần) + cờ `PAYMENT_IN_PROGRESS` trên order để sweeper bỏ qua nó
 - [ ] Hold nhiều ghế nguyên tử: giành tập seat-key trong một Lua script, rollback phần đã giành được nếu thất bại
 - [ ] Idempotency theo từng consumer: bảng `processed_events` ghi trong cùng transaction với handler; sinh vé dùng `INSERT ... ON CONFLICT (orderItemId) DO NOTHING`
@@ -203,7 +202,7 @@ Triển khai [12-resilience-and-failure-design.md](12-resilience-and-failure-des
 - [ ] Correlation ID từ `api-gateway` xuyên suốt mọi service và broker message; structured log theo khóa `orderId` / `eventId`
 - [ ] Dashboard "phòng điều khiển flash-sale": phễu lượt đến → xếp hàng → được vào → đã hold → đã thanh toán → đã phát vé + tốc độ giải phóng
 
-**Commit checkpoint:** replay một `PaymentSucceeded` từ RabbitMQ UI → đúng một bộ vé + một email; ép một hold Redis hết hạn giữa lúc thanh toán trong một test → đơn hàng tự động hoàn tiền thay vì oversell; kill worker giải phóng → một cảnh báo bắn ra và một standby giành leader lock.
+**Commit checkpoint:** replay một `PaymentSucceeded` từ RabbitMQ UI → đúng một bộ vé + một email; ép một hold Redis hết hạn giữa lúc thanh toán trong một test → đơn hàng bị hủy thay vì oversell; kill worker giải phóng → một cảnh báo bắn ra và một standby giành leader lock.
 
 ---
 
@@ -222,7 +221,7 @@ Triển khai [12-resilience-and-failure-design.md](12-resilience-and-failure-des
 - [ ] Script k6 mô phỏng kịch bản flash-sale từ [04-deployment-design.md](04-deployment-design.md), có/không có waiting room, để lấy số p95/p99 thật cho báo cáo
 - [x] `infra/k6/waiting-room.js` — luồng vào hàng đợi/được vào dưới tải; kiểm tra `admitted_into_sold_out == 0` (giới hạn theo tồn kho của release worker phải đảm bảo điều này)
 - [ ] Script k6 cho đường đọc (chi tiết sự kiện + trạng thái seat map dưới 5k VU) — kiểm chứng tỉ lệ cache hit và req/s tới Postgres gốc theo [04-deployment-design.md](04-deployment-design.md) §2a
-- [ ] Kiểm tra chaos từ [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md): broker message gửi lại → đúng một vé; hold Redis hết hạn giữa lúc thanh toán → auto-refund, bộ đếm oversell vẫn = 0; kill một task / worker giải phóng → hồi phục + cảnh báo
+- [ ] Kiểm tra chaos từ [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md): broker message gửi lại → đúng một vé; hold Redis hết hạn giữa lúc thanh toán → đơn bị hủy, bộ đếm oversell vẫn = 0; kill một task / worker giải phóng → hồi phục + cảnh báo
 - [ ] Workflow GitHub Actions: lint + test + build cho từng service khi push
 
 ---

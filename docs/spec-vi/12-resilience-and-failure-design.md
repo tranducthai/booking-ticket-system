@@ -42,7 +42,7 @@ Mỗi bước đều có thể đảo ngược và được điều khiển bở
 
 **Cách khắc phục — ba lớp:**
 
-1. **Confirm có kiểm tra quyền sở hữu (đảm bảo cứng).** `confirmSeat(seatId, orderId)` chạy một Lua script nguyên tử: `if redis.call('GET', KEYS[1]) == ARGV[1] then <delete, proceed> else return 0`. Nếu trả về 0, tức hold đã bị mất → Booking Service **không** đánh dấu order là đã thanh toán xong; nó kích hoạt một lượt **auto-refund bù trừ** (luồng kiểu `RefundApproved`) và báo cho khách hàng. Oversell trở nên *bất khả thi*; trường hợp xấu nhất chỉ là một lượt auto-refund hiếm gặp, có thể kiểm toán.
+1. **Confirm có kiểm tra quyền sở hữu (đảm bảo cứng).** `confirmSeat(seatId, orderId)` chạy một Lua script nguyên tử: `if redis.call('GET', KEYS[1]) == ARGV[1] then <delete, proceed> else return 0`. Nếu trả về 0, tức hold đã bị mất → Booking Service **không** đánh dấu order là đã thanh toán xong; nó **hủy đơn** và ghi log khoản thanh toán để admin xử lý thủ công (không có hoàn tiền tự động). Oversell trở nên *bất khả thi*; trường hợp xấu nhất chỉ là một ca xử lý thủ công hiếm gặp, có thể kiểm toán.
 2. **Gia hạn hold khi bắt đầu thanh toán (làm cho việc mất hold trở nên hiếm).** `POST /payments` trước tiên gọi Event Service `POST /internal/seats/:id/extend-hold`, tăng TTL Redis đủ để phủ khung thời gian ở cổng thanh toán (ví dụ +15 phút) và gắn cờ order là `PAYMENT_IN_PROGRESS` để stale-hold sweeper bỏ qua nó. Việc gia hạn bị giới hạn (chỉ 1 lần) để không thể bị lợi dụng thành một hold vô thời hạn.
 3. **TTL cơ sở ngắn hơn + đồng hồ đếm ngược trực tiếp trên client (UX).** Hold cơ sở 5–7 phút; trang checkout hiện đồng hồ đếm ngược và chặn submit khi đã hết hạn, để khách hàng hiếm khi rơi vào cuộc đua này.
 
@@ -79,9 +79,9 @@ RabbitMQ trong thiết kế này là at-least-once và single-node. Cần có:
 
 ### 2.6 Bù trừ trong Saga — nếu bước bù trừ cũng thất bại thì sao
 
-Saga kiểu choreography: nếu việc sinh vé thất bại sau khi thanh toán đã thành công, một auto-refund bù trừ được publish. Nếu *bước đó* cũng thất bại:
+Saga kiểu choreography: nếu việc sinh vé thất bại sau khi thanh toán đã thành công, lỗi được retry và, nếu vẫn hỏng, được đưa ra để xử lý thủ công (không có hoàn tiền tự động). Với mọi bước bù trừ:
 - Các event bù trừ đều **idempotent** và **được retry với backoff** (qua pattern DLX → retry-with-delay), nên các lỗi tạm thời tự phục hồi.
-- Sau khi hết ngân sách retry, message rơi vào DLQ và bắn cảnh báo → xử lý thủ công. Điều này chấp nhận được *vì nó hiếm và có thể nhìn thấy*, và vì **nhà cung cấp thanh toán là nguồn sự thật về tiền**: một **job đối soát hằng ngày** so sánh bản ghi Payment Service với báo cáo settlement của nhà cung cấp và gắn cờ mọi khoản thu không có order hoàn tất tương ứng (→ hoàn tiền) hoặc mọi order hoàn tất không có khoản thu tương ứng (→ điều tra).
+- Sau khi hết ngân sách retry, message rơi vào DLQ và bắn cảnh báo → xử lý thủ công. Điều này chấp nhận được *vì nó hiếm và có thể nhìn thấy*, và vì **nhà cung cấp thanh toán là nguồn sự thật về tiền**: một **job đối soát hằng ngày** so sánh bản ghi Payment Service với báo cáo settlement của nhà cung cấp và gắn cờ mọi khoản thu không có order hoàn tất tương ứng (→ xử lý thủ công) hoặc mọi order hoàn tất không có khoản thu tương ứng (→ điều tra).
 - Báo cáo nên nói rõ: hệ thống hướng tới tính nhất quán **eventual**, với một phần đuôi cần can thiệp thủ công có giới hạn, không phải ACID phân tán.
 
 ### 2.7 Các failure mode của cổng thanh toán
@@ -95,7 +95,6 @@ Saga kiểu choreography: nếu việc sinh vé thất bại sau khi thanh toán
 | Webhook không bao giờ đến (bị mất) | **Poller đối soát**: mỗi 1–2 phút, Payment Service truy vấn PG để lấy trạng thái của mọi payment `PENDING` cũ hơn ~2 phút. Ngoài ra còn có `GET /payment/payments/:id` cho trang checkout poll. Webhook chỉ là một tối ưu, không bao giờ là con đường duy nhất tới `PAID` |
 | Webhook sai thứ tự (`FAILED` rồi mới đến `SUCCEEDED` muộn) | State machine chỉ tiến tới (`PENDING → SUCCEEDED`/`FAILED`, là trạng thái cuối); một webhook mâu thuẫn đến muộn được log và bỏ qua, việc đối soát là trọng tài |
 | Chữ ký không hợp lệ | Từ chối `4xx`, log lại, cảnh báo nếu tỉ lệ tăng đột biến (có ai đó đang dò) |
-| Hoàn tiền tới PG thất bại | Retry với backoff; hết ngân sách → DLQ + cảnh báo; `Refund.status` hiển thị cho khách hàng luôn giữ `PROCESSING`, không bao giờ âm thầm chuyển `COMPLETED` |
 
 ### 2.8 Redis là một điểm lỗi đơn (single point of failure)
 
@@ -123,6 +122,7 @@ Waiting room chỉ hoạt động nếu có thứ gì đó rút dần sorted set
 - **Vẫn còn mở:** nếu worker **chết, queue ngừng rút dần** — cần liveness check + restart nhanh (reconciliation của Swarm) và cảnh báo khi "độ sâu queue không giảm". Tốc độ thích ứng theo độ trễ/DB-pool (khác với giới hạn theo tồn kho ở trên) cũng vẫn còn mở. **TTL cho admission token đã có** (`ADMITTED_TTL_SECONDS`, 600s, khớp với cửa sổ giữ ghế) nhưng chưa refresh khi có hoạt động và chưa có thu hồi chủ động khi bỏ cuộc — slot của một user rảnh rỗi không được giải phóng sớm, chỉ hết hạn theo TTL; vì release không theo dõi "đang được vào" so với tồn kho (chỉ so với hàng đợi), tác động thấp hơn nghe có vẻ nhưng vẫn chưa phải thu hồi thật sự.
 
 ---
+- **Tự kích hoạt — đã xong.** Hàng đợi không còn phụ thuộc việc organizer bật `highDemand`: mỗi request vào trang sự kiện / sơ đồ ghế và mỗi lần giữ vé được tính vào tốc độ đến theo giây của sự kiện đó (`WaitingRoomService.noteArrival`, bộ đếm Redis); vượt `WAITING_ROOM_AUTO_THRESHOLD_PER_SEC` (mặc định 120) thì sự kiện bị chặn trong `WAITING_ROOM_AUTO_HOLD_SECONDS` (mặc định 300, gia hạn khi đám đông còn đến, sau đó tự tắt). booking-service lấy cờ hiệu lực từ `GET /internal/events/:id?forHold=1` và kiểm tra phòng chờ *trước* khi tra CCCD để một lần giữ vé bị từ chối chỉ tốn một lời gọi rẻ. Tốc độ cho vào: `WAITING_ROOM_RELEASE_BATCH` mỗi nhịp 5 s (mặc định 250). Đo trên máy dev (k6 `infra/k6/stress.js`): không có hàng đợi, đường giữ vé xuống cấp ở ~400 req/s; có hàng đợi, request bị từ chối giữ p95 ≈ 10–40 ms tới ~400 req/s, vượt ~800 req/s thì chính process gateway đơn là giới hạn (cần scale ngang).
 
 ## 3. Thiết kế xuyên suốt (cross-cutting)
 
@@ -207,7 +207,7 @@ Một lượt rà soát trung thực toàn bộ thiết kế ở trạng thái h
 
 | # | Vấn đề mà người review sẽ nêu ra | Có phải vấn đề thật không? | Biện hộ / cách khắc phục |
 |---|---|---|---|
-| 1 | "Bạn nói vé *không bao giờ* bị oversell, nhưng TTL hold Redis hết hạn trong khi user đang ở trang thanh toán." | **Có, là vấn đề thật** — code hiện tại oversell ở đây. | Được khắc phục ở §2.1: `confirmSeat` có kiểm tra quyền sở hữu (Lua `GET == orderId`) làm oversell trở nên bất khả thi; gia hạn hold khi bắt đầu thanh toán làm việc mất hold trở nên hiếm; auto-refund + đối soát bao phủ phần còn sót lại. Trình bày theo hướng "oversell là bất khả thi về mặt cấu trúc; một lượt mất hold hiếm gặp trở thành một lượt auto-refund". |
+| 1 | "Bạn nói vé *không bao giờ* bị oversell, nhưng TTL hold Redis hết hạn trong khi user đang ở trang thanh toán." | **Có, là vấn đề thật** — code hiện tại oversell ở đây. | Được khắc phục ở §2.1: `confirmSeat` có kiểm tra quyền sở hữu (Lua `GET == orderId`) làm oversell trở nên bất khả thi; gia hạn hold khi bắt đầu thanh toán làm việc mất hold trở nên hiếm; đơn bị hủy + đối soát bao phủ phần còn sót lại. Trình bày theo hướng "oversell là bất khả thi về mặt cấu trúc; một lượt mất hold hiếm gặp trở thành một đơn bị hủy được xử lý thủ công". |
 | 2 | "Broker giao at-least-once — idempotency của bạn ở đâu? Cho tôi xem điều gì xảy ra khi gửi lại." | **Có, là vấn đề thật** — `eventId` được định nghĩa nhưng không được dùng. | Được khắc phục ở §2.4: bảng `processed_events` ghi trong transaction của handler; việc sinh vé dùng khóa trên `orderItemId`. Demo bằng cách replay một message từ RabbitMQ UI và cho thấy đúng một vé/email. |
 | 3 | "Saga choreography không có bộ điều phối — làm sao bạn biết luồng đã hoàn tất? Nếu một bước bù trừ thất bại thì sao?" | Một phần — đây là một đánh đổi đã biết, nhưng cần có câu trả lời. | §2.6: các bước bù trừ đều idempotent + được retry + đưa vào DLQ + cảnh báo; một lượt đối soát hằng ngày với nhà cung cấp thanh toán là lớp chống lưng. Thiết kế hướng tới tính nhất quán **eventual** với một phần đuôi can thiệp thủ công có giới hạn — nói rõ điều này thay vì khẳng định ACID. |
 | 4 | "Redis nằm trên đường tới hạn cho lock, queue, cache, rate limit — và nó chỉ là một container." | **Có, là vấn đề thật.** | §2.8: AOF persistence ở local; Sentinel/ElastiCache trên AWS; **fail-closed** với các hold khi Redis không khả dụng (từ chối, không mạo hiểm oversell). Tách instance theo từng mối quan tâm để giới hạn bán kính ảnh hưởng. |

@@ -5,8 +5,7 @@ import { Link } from "react-router-dom";
 import { adminApi, fetchOrganizers } from "../../api/admin";
 import { apiErrorMessage } from "../../api/client";
 import { eventsApi } from "../../api/events";
-import { AvatarUpload } from "../../components/ui/AvatarUpload";
-import { Badge } from "../../components/ui/Badge";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { formatDateTime } from "../../lib/format";
@@ -58,31 +57,6 @@ export function AdminPartnersPage() {
     },
     onError: (err) => setError(apiErrorMessage(err, "Không thể gửi lời mời.")),
   });
-  const [editing, setEditing] = useState<{ id: string; fullName: string; phone: string; avatarUrl: string; description: string } | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
-  const editMutation = useMutation({
-    mutationFn: () => {
-      check(rules.length(editing!.fullName, "Tên đối tác", 2, 120), rules.phone(editing!.phone));
-      return adminApi.updatePartner(editing!.id, {
-        fullName: editing!.fullName.trim(),
-        phone: normalizePhone(editing!.phone) || null,
-        ...(editing!.avatarUrl ? { avatarUrl: editing!.avatarUrl } : {}),
-        organizerDescription: editing!.description.trim(),
-      });
-    },
-    onSuccess: () => {
-      setEditing(null);
-      setEditError(null);
-      void qc.invalidateQueries({ queryKey: ["admin", "organizers"] });
-      void qc.invalidateQueries({ queryKey: ["admin", "users"] });
-    },
-    onError: (err) => setEditError(apiErrorMessage(err, "Không thể lưu thông tin đối tác.")),
-  });
-  const verifyMutation = useMutation({
-    mutationFn: (id: string) => adminApi.verifyOrganizer(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "organizers"] }),
-  });
-
   const lockMutation = useMutation({
     mutationFn: ({ id, isLocked }: { id: string; isLocked: boolean }) => adminApi.lockUser(id, isLocked),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "organizers"] }),
@@ -157,15 +131,15 @@ export function AdminPartnersPage() {
       ) : list.length === 0 ? (
         <EmptyState title="Chưa có đối tác nào" />
       ) : (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-ink-50 text-left text-xs uppercase text-ink-400">
+        <div className="table-card">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Đối tác</th>
-                <th className="px-4 py-3">Sự kiện</th>
-                <th className="px-4 py-3">Tham gia</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th>Đối tác</th>
+                <th>Sự kiện</th>
+                <th>Tham gia</th>
+                <th>Trạng thái</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
@@ -173,8 +147,8 @@ export function AdminPartnersPage() {
                 const s = stats.get(o.id) ?? { total: 0, live: 0 };
                 return (
                   <Fragment key={o.id}>
-                  <tr className="border-t border-ink-100">
-                    <td className="px-4 py-3">
+                  <tr>
+                    <td>
                       <div className="flex items-center gap-3">
                         {o.avatarUrl ? (
                           <img src={o.avatarUrl} alt="" className="h-9 w-9 rounded-lg object-cover" />
@@ -194,111 +168,34 @@ export function AdminPartnersPage() {
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td>
                       <Link to={`/admin/events?partner=${o.id}`} className="font-semibold text-ink-800 hover:text-brand-600">
                         {s.total} sự kiện
                       </Link>
                       <p className="text-xs text-ink-400">{s.live} đang bán</p>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink-500">{formatDateTime(o.createdAt)}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone={o.isLocked ? "danger" : "success"}>{o.isLocked ? "Đã khóa" : "Hoạt động"}</Badge>
+                    <td className="whitespace-nowrap text-ink-500">{formatDateTime(o.createdAt)}</td>
+                    <td>
+                      <StatusBadge tone={o.isLocked ? "danger" : "success"}>{o.isLocked ? "Đã khóa" : "Hoạt động"}</StatusBadge>
                       {!o.isOrganizerVerified && (
                         <span className="ml-1">
-                          <Badge tone="warning">Chưa xác minh</Badge>
+                          <StatusBadge tone="warning">Chưa xác minh</StatusBadge>
                         </span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      {!o.isOrganizerVerified && (
-                        <button
-                          onClick={() => confirm(`Xác minh ban tổ chức ${o.fullName}? (đã kiểm tra thông tin liên hệ: ${o.phone ?? "—"})`) && verifyMutation.mutate(o.id)}
-                          disabled={verifyMutation.isPending}
-                          className="mr-3 font-semibold text-emerald-600 hover:underline"
-                        >
-                          Xác minh
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          setEditError(null);
-                          setEditing(editing?.id === o.id ? null : { id: o.id, fullName: o.fullName, phone: o.phone ?? "", avatarUrl: o.avatarUrl ?? "", description: o.organizerDescription ?? "" });
-                        }}
-                        className="mr-3 font-semibold text-ink-700 hover:underline"
-                      >
-                        {editing?.id === o.id ? "Đóng" : "Sửa"}
-                      </button>
-                      <Link to={`/admin/events/new?partner=${o.id}`} className="font-semibold text-brand-600 hover:underline">
-                        Tạo sự kiện
-                      </Link>
+                    <td className="whitespace-nowrap text-right">
                       <button
                         onClick={() => {
                           if (o.isLocked || confirm(`Khóa tài khoản ${o.fullName}? Đối tác sẽ không đăng nhập được.`)) {
                             lockMutation.mutate({ id: o.id, isLocked: !o.isLocked });
                           }
                         }}
-                        className="ml-3 text-ink-500 hover:underline"
+                        className="text-ink-500 hover:underline"
                       >
                         {o.isLocked ? "Mở khóa" : "Khóa"}
                       </button>
                     </td>
                   </tr>
-                  {editing?.id === o.id && (
-                    <tr className="bg-ink-50/60">
-                      <td colSpan={5} className="px-4 py-4">
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            setEditError(null);
-                            editMutation.mutate();
-                          }}
-                          className="grid gap-4 sm:grid-cols-3"
-                        >
-                          <div className="sm:col-span-3">
-                            <AvatarUpload label="Ảnh đại diện" kind="avatar" shape="square" value={editing.avatarUrl} onChange={(url) => setEditing({ ...editing, avatarUrl: url })} />
-                          </div>
-                          <div>
-                            <label className="label">Tên đơn vị / thương hiệu</label>
-                            <input required value={editing.fullName} onChange={(e) => setEditing({ ...editing, fullName: e.target.value })} className="input" />
-                          </div>
-                          <div>
-                            <label className="label">Email (không đổi được)</label>
-                            <input value={o.email} readOnly className="input bg-ink-100" />
-                          </div>
-                          <div>
-                            <label className="label">Số điện thoại</label>
-                            <input
-                              type="tel"
-                              inputMode="tel"
-                              maxLength={12}
-                              value={editing.phone}
-                              onChange={(e) => setEditing({ ...editing, phone: digitsOnly(e.target.value, true) })}
-                              className="input"
-                            />
-                          </div>
-                          <div className="sm:col-span-3">
-                            <label className="label">Thông tin ban tổ chức</label>
-                            <textarea
-                              value={editing.description}
-                              maxLength={5000}
-                              onChange={(e) => setEditing({ ...editing, description: e.target.value })}
-                              className="input min-h-[120px]"
-                            />
-                            <p className="mt-1 text-right text-xs text-ink-400">{editing.description.length} / 5000</p>
-                          </div>
-                          {editError && <p className="text-sm text-red-600 sm:col-span-3">{editError}</p>}
-                          <div className="flex gap-2 sm:col-span-3">
-                            <button type="submit" disabled={editMutation.isPending} className="btn-primary">
-                              {editMutation.isPending ? "Đang lưu..." : "Lưu"}
-                            </button>
-                            <button type="button" onClick={() => setEditing(null)} className="btn-secondary">
-                              Huỷ
-                            </button>
-                          </div>
-                        </form>
-                      </td>
-                    </tr>
-                  )}
                   </Fragment>
                 );
               })}

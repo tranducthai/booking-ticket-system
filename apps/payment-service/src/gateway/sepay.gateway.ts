@@ -9,8 +9,6 @@ import {
   PaymentGateway,
   QueryStatusInput,
   QueryStatusOutcome,
-  RefundInput,
-  RefundOutcome,
 } from "./payment-gateway.interface";
 
 interface SepayTransaction {
@@ -39,9 +37,6 @@ interface SepayTransaction {
  *     queryStatus — the reconciliation cron — finds the transfer through
  *     SePay's transaction API instead (needs SEPAY_API_TOKEN).
  *
- * Refunds: SePay only READS the bank account, it can't send money, so
- * refund() always reports failure — an admin has to transfer it back by hand.
- *
  * Payment code = SEPAY_PAYMENT_PREFIX + the first 12 hex digits of
  * Payment.id, uppercased (e.g. TBX1A2B3C4D5E6F). Configure the SAME prefix
  * in SePay ("Cấu hình công ty → Cấu hình chung → Mã thanh toán") so it fills
@@ -50,7 +45,6 @@ interface SepayTransaction {
  */
 @Injectable()
 export class SepayGateway implements PaymentGateway {
-  readonly manualRefund = true;
   private readonly logger = new Logger(SepayGateway.name);
   private readonly bank: string;
   private readonly accountNumber: string;
@@ -136,13 +130,6 @@ export class SepayGateway implements PaymentGateway {
       responseCode: "in",
       message: `Bank transfer received (${params.gateway ?? "bank"} ref ${params.referenceCode ?? "?"})`,
       raw,
-    };
-  }
-
-  async refund(_input: RefundInput): Promise<RefundOutcome> {
-    return {
-      success: false,
-      message: "SePay không hỗ trợ hoàn tiền tự động — cần chuyển khoản hoàn lại cho khách thủ công",
     };
   }
 

@@ -64,7 +64,7 @@ export class ActivityLogService {
     }
   }
 
-  /** A customer's own feed: what they did, and what happened to their orders/tickets/refunds. */
+  /** A customer's own feed: what they did, and what happened to their orders/tickets. */
   listMine(userId: string, query: ListActivityLogsDto) {
     return this.list({ OR: [{ actorId: userId }, { subjectUserId: userId }] }, query, false);
   }

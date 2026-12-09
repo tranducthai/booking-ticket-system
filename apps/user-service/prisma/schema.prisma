@@ -24,6 +24,7 @@ enum Role {
   CUSTOMER
   ORGANIZER
   ADMIN
+  CHECKER // gate staff: scans tickets at the door, created by an admin
 }
 
 model User {
@@ -57,6 +58,7 @@ model User {
   updatedAt            DateTime  @updatedAt
 
   passwordResetTokens PasswordResetToken[]
+  emailChangeTokens   EmailChangeToken[]
   sessions            Session[]
   oauthLoginCodes     OAuthLoginCode[]
 
@@ -83,6 +85,23 @@ model PasswordResetToken {
 }
 
 /// Admin-sent invitation to become a partner organizer. The account is only created when the invitee sets a password through the emailed link (PartnerInviteService.accept).
+/**
+ * Single-use "đổi email" token, emailed to the NEW address: following the link proves the owner can read that
+ * mailbox, and only then does User.email change. Only the SHA-256 of the token is stored.
+ */
+model EmailChangeToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  newEmail  String? // unused now: the new address is typed after the link in the CURRENT inbox is opened
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
 model PartnerInvite {
   id          String    @id @default(uuid())
   email       String
@@ -144,7 +163,7 @@ model Session {
   userAgent            String?
   expiresAt            DateTime
   revokedAt            DateTime?
-  revokedReason        String? // "logout" | "replaced" | "password_reset" | "locked" | "refresh_reuse"
+  revokedReason        String? // "logout" | "replaced" | "password_reset" | "locked" | "refresh_reuse" | "email_changed"
   createdAt            DateTime  @default(now())
 
   @@index([userId, revokedAt])

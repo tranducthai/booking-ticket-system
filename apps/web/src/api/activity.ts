@@ -16,7 +16,7 @@ export const EVENT_SCOPED_SOURCES: ActivitySource[] = ["event", "booking", "paym
 export const ACTIVITY_SOURCE_LABEL: Record<ActivitySource, string> = {
   user: "Tài khoản",
   event: "Sự kiện",
-  booking: "Đơn hàng",
+  booking: "Giao dịch",
   payment: "Thanh toán",
   ticket: "Vé",
 };

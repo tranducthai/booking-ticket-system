@@ -88,7 +88,7 @@ services:
     healthCheckPath: /health/live
     envVars:
       - fromGroup: app-secrets
-      # Supabase Storage (images + refund evidence) — buckets are created on boot.
+      # Supabase Storage (images) — the bucket is created on boot.
       - key: SUPABASE_URL
         value: https://mbqpfmcmyvkavjtblvdq.supabase.co
       - key: SUPABASE_SERVICE_ROLE_KEY
@@ -120,9 +120,7 @@ services:
         sync: false
       - key: EVENT_SERVICE_URL
         sync: false
-      - key: PAYMENT_SERVICE_URL
-        sync: false
-      - key: TICKET_SERVICE_URL # resale: lock/transfer the resold ticket
+      - key: TICKET_SERVICE_URL # resale lock/transfer, ticket cancel
         sync: false
 
   - type: web
@@ -135,11 +133,6 @@ services:
     healthCheckPath: /health/live
     envVars:
       - fromGroup: app-secrets
-      # Supabase Storage (images + refund evidence) — buckets are created on boot.
-      - key: SUPABASE_URL
-        value: https://mbqpfmcmyvkavjtblvdq.supabase.co
-      - key: SUPABASE_SERVICE_ROLE_KEY
-        sync: false
       # "live" = real gateways; with only SePay configured, pick "Chuyển khoản (VietQR)" at checkout.
       - key: PAYMENT_GATEWAY_MODE
         value: live
@@ -162,8 +155,6 @@ services:
       - key: BOOKING_SERVICE_URL
         sync: false
       - key: EVENT_SERVICE_URL
-        sync: false
-      - key: TICKET_SERVICE_URL
         sync: false
       - key: SELF_BASE_URL
         sync: false

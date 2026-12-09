@@ -1,7 +1,16 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-const PERKS = ["Tìm kiếm và mua vé điện tử nhanh chóng", "Tạo và quản lí sự kiện của riêng bạn dễ dàng"];
+import { AREA } from "../../lib/area";
+
+// Each site speaks to its own kind of account: buyers hear about buying, organizers about running events.
+const PERKS_BY_AREA = {
+  customer: ["Tìm kiếm và mua vé điện tử nhanh chóng", "Lưu và xuất trình vé điện tử ngay trên điện thoại"],
+  organization: ["Tạo và quản lí sự kiện của riêng bạn dễ dàng", "Theo dõi tình hình bán vé theo thời gian thực"],
+  admin: ["Duyệt sự kiện và quản lý tài khoản", "Theo dõi hoạt động toàn hệ thống"],
+  checker: ["Quét mã QR vé ngay tại cổng", "Xem lại các vé đã soát"],
+};
+const PERKS = PERKS_BY_AREA[AREA];
 
 /**
  * Shell of every sign-in style page (login, register, forgot/reset password):

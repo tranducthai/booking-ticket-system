@@ -87,6 +87,11 @@ model OrderItem {
   // Set when the ticket of this item was resold (ResaleListing SOLD): the seller
   // no longer holds it, so event-cancellation refunds skip it.
   transferredAt DateTime?
+  // Set when the holder canceled this ticket themselves (POST
+  // /orders/tickets/:ticketId/cancel) — no refund: the money stays paid, but
+  // the seat/GA slot goes back on sale and the ticket no longer counts
+  // against Event.maxTicketsPerAccount.
+  canceledAt    DateTime?
 
   @@index([orderId])
 }
@@ -161,6 +166,9 @@ model ResaleListing {
   reservedOrderId String? // the buyer's pending RESALE order
   buyerId         String?
   soldAt          DateTime?
+  // Set when an admin confirms the seller's money was transferred (by hand, outside the system).
+  paidOutAt       DateTime?
+  paidOutBy       String? // the admin's userId
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 

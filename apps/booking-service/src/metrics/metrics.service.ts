@@ -48,12 +48,6 @@ export class MetricsService {
     registers: [this.registry],
   });
 
-  readonly autoRefundsTotal = new client.Counter({
-    name: "auto_refunds_triggered_total",
-    help: "Compensating auto-refunds triggered after a lost hold at confirm",
-    registers: [this.registry],
-  });
-
   readonly dlqMessagesTotal = new client.Counter({
     name: "dlq_messages_total",
     help: "Messages routed to a dead-letter queue",

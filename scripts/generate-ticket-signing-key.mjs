@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// docs/spec/13-refund-and-anti-fraud-design.md §3.1 — prints a fresh Ed25519
+// Prints a fresh Ed25519
 // keypair for ticket-service's TICKET_SIGNING_PRIVATE_KEY. Keep the private
 // key in the secret store; the public half is served by GET /tickets/signing-keys.
 import { createHash, generateKeyPairSync } from "node:crypto";

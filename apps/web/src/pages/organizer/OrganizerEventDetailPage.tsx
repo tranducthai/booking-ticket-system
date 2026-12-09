@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { apiErrorMessage } from "../../api/client";
 import { bookingApi } from "../../api/booking";
-import { EVENT_STATUS_LABEL, eventsApi } from "../../api/events";
+import { eventStatusLabel, eventsApi } from "../../api/events";
 import type { EventItem } from "../../api/types";
 import { Badge } from "../../components/ui/Badge";
 import { PageSpinner } from "../../components/ui/Spinner";
@@ -12,12 +12,12 @@ import { formatDateTime, formatVnd } from "../../lib/format";
 import { SeatMapDesigner } from "../../components/organizer/SeatMapDesigner";
 import { ShowtimeManager } from "../../components/organizer/ShowtimeManager";
 import { TicketTypeManager } from "../../components/organizer/TicketTypeManager";
-import { DiscountCodeManager } from "../../components/organizer/DiscountCodeManager";
 import { ArtistLineupManager } from "../../components/organizer/ArtistLineupManager";
 import { EventDetailsEditor } from "../../components/organizer/EventDetailsEditor";
-import { LateSalesManager } from "../../components/organizer/LateSalesManager";
 import { EventLifecycleManager } from "../../components/organizer/EventLifecycleManager";
 import { RevenueTrendChart } from "../../components/stats/RevenueTrendChart";
+import { EventOverview } from "../../components/organizer/EventOverview";
+import { EventBuyersPanel } from "../../components/organizer/EventBuyersPanel";
 import { StatCard } from "../../components/stats/StatCard";
 import { categorySupportsLineup } from "../../lib/categories";
 import { check, rules } from "../../lib/validation";
@@ -25,7 +25,7 @@ import { check, rules } from "../../lib/validation";
 /**
  * One event's management page. The admin console reuses it (`asAdmin`) for
  * any partner's event: same editors (details, ticket types / seat map,
- * discount codes, lineup), plus who owns it, "publish now" instead of
+ * lineup), plus who owns it, "publish now" instead of
  * "submit for approval", and admin cancel — minus the organizer-only pages.
  */
 export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolean } = {}) {
@@ -46,10 +46,25 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
     setReason("");
     setError(null);
   };
+  const publicMutation = useMutation({
+    mutationFn: (isPublic: boolean) => eventsApi.setPublic(id, isPublic),
+    onSuccess: (updated) => {
+      qc.setQueryData(["event", id], (old: unknown) => ({ ...(old as object), isPublic: updated.isPublic }));
+      void qc.invalidateQueries({ queryKey: ["events"] });
+      void qc.invalidateQueries({ queryKey: ["admin"] });
+    },
+    onError: (err) => setError(apiErrorMessage(err, "Không thể đổi trạng thái công khai.")),
+  });
   const approveMutation = useMutation({
     mutationFn: () => eventsApi.approve(id),
     onSuccess: reviewed,
     onError: (err) => setError(apiErrorMessage(err, "Không thể duyệt sự kiện.")),
+  });
+  // Never went through review (the admin's own event, or one they take over): approve and make public at once.
+  const publishNowMutation = useMutation({
+    mutationFn: () => eventsApi.publishNow(id),
+    onSuccess: reviewed,
+    onError: (err) => setError(apiErrorMessage(err, "Không thể công khai sự kiện.")),
   });
   const rejectMutation = useMutation({
     mutationFn: () => {
@@ -66,19 +81,15 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
     onError: (err) => setError(apiErrorMessage(err, "Không thể gửi duyệt.")),
   });
 
-  const highDemandMutation = useMutation({
-    mutationFn: (enabled: boolean) => eventsApi.setHighDemand(id, enabled),
-    onSuccess: (updated) => qc.setQueryData(["event", id], updated),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể đổi trạng thái phòng chờ.")),
-  });
-
   const { data: stats } = useQuery({
     queryKey: ["orders", "stats", id],
     queryFn: () => bookingApi.stats({ eventId: id, days: 30 }),
-    enabled: !!event,
+    enabled: !!event && asAdmin,
   });
 
   if (isLoading || !event) return <PageSpinner />;
+  // An approved event is read-only for its organizer: every change (and publishing) is the admin's.
+  const readOnly = !asAdmin && event.status === "PUBLISHED";
 
   return (
     <div className="space-y-6">
@@ -89,12 +100,14 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
             <p className="mt-1 text-sm text-ink-500">
               {formatDateTime(event.startTime)} · {event.venueName}
             </p>
-            <Link
-              to={`${asAdmin ? "/admin" : "/organization"}/events/${event.id}/setup`}
-              className="mt-2 inline-block text-sm font-semibold text-brand-600 hover:underline"
-            >
-              Thiết lập theo từng bước (thông tin, vé, cài đặt, thanh toán) →
-            </Link>
+            {!readOnly && (
+              <Link
+                to={`${asAdmin ? "/admin" : "/organization"}/events/${event.id}/setup`}
+                className="mt-2 inline-block text-sm font-semibold text-brand-600 hover:underline"
+              >
+                Thiết lập theo từng bước (thông tin, vé, cài đặt, thanh toán) →
+              </Link>
+            )}
             {asAdmin && (
               <p className="mt-1 text-sm text-ink-500">
                 Ban tổ chức:{" "}
@@ -116,7 +129,7 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
                     : "neutral"
             }
           >
-            {EVENT_STATUS_LABEL[event.status]}
+            {eventStatusLabel(event)}
           </Badge>
         </div>
 
@@ -140,9 +153,15 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
             </div>
           ) : (
             <div className="mt-4 flex gap-2">
-              <button onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending} className="btn-primary">
-                {approveMutation.isPending ? "Đang duyệt..." : "Duyệt"}
-              </button>
+              {event.status === "PENDING_APPROVAL" ? (
+                <button onClick={() => approveMutation.mutate()} disabled={approveMutation.isPending} className="btn-primary">
+                  {approveMutation.isPending ? "Đang duyệt..." : "Duyệt"}
+                </button>
+              ) : (
+                <button onClick={() => publishNowMutation.mutate()} disabled={publishNowMutation.isPending} className="btn-primary">
+                  {publishNowMutation.isPending ? "Đang công khai..." : "Công khai"}
+                </button>
+              )}
               {event.status === "PENDING_APPROVAL" && (
                 <button onClick={() => setRejecting(true)} className="btn-secondary">
                   Từ chối
@@ -151,37 +170,41 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
             </div>
           ))}
 
+        {event.status === "PUBLISHED" && asAdmin && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-ink-50 px-4 py-3">
+            <div>
+              <p className="text-sm font-bold text-ink-800">{event.isPublic ? "Đang công khai trên web" : "Nháp — chưa đăng bán"}</p>
+              <p className="text-xs text-ink-500">
+                {event.isPublic ? "Người mua thấy và mua được vé của sự kiện này." : "Sự kiện đã được duyệt nhưng chưa hiện trên web — công khai để người mua thấy và mua vé."}
+              </p>
+            </div>
+            <button
+              onClick={() => publicMutation.mutate(!event.isPublic)}
+              disabled={publicMutation.isPending}
+              className={event.isPublic ? "btn-secondary" : "btn-primary"}
+            >
+              {publicMutation.isPending ? "Đang lưu..." : event.isPublic ? "Ngừng công khai" : "Công khai"}
+            </button>
+          </div>
+        )}
+
         <div className="mt-4 flex flex-wrap gap-2">
           {!asAdmin && (event.status === "DRAFT" || event.status === "REJECTED") && (
             <button onClick={() => submitMutation.mutate()} disabled={submitMutation.isPending} className="btn-primary">
               {submitMutation.isPending ? "Đang gửi..." : "Gửi duyệt sự kiện"}
             </button>
           )}
-          {(event.status === "PUBLISHED" || event.status === "CANCELED") && (
-            <a href={`/events/${event.id}`} target="_blank" rel="noreferrer" className="btn-secondary">
-              Xem trang công khai
-            </a>
-          )}
         </div>
 
-        <label className="mt-4 flex items-center gap-2 border-t border-ink-100 pt-4 text-sm text-ink-600">
-          <input
-            type="checkbox"
-            checked={event.highDemand}
-            disabled={highDemandMutation.isPending}
-            onChange={(e) => highDemandMutation.mutate(e.target.checked)}
-          />
-          Bật phòng chờ (waiting room) — dùng khi dự đoán lượng truy cập tăng đột biến
-        </label>
       </div>
 
       {/* Sales figures only mean something once the event has been on sale. */}
-      {stats && (event.status === "PUBLISHED" || event.status === "CANCELED") && (
+      {asAdmin && stats && (event.status === "PUBLISHED" || event.status === "CANCELED") && (
         <div className="card p-6">
           <h3 className="text-base font-bold text-ink-800">Doanh thu (30 ngày)</h3>
           <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <StatCard label="Doanh thu" value={formatVnd(stats.totalRevenue)} />
-            <StatCard label="Đơn đã thanh toán" value={String(stats.totalOrders)} />
+            <StatCard label="Giao dịch đã thanh toán" value={String(stats.totalOrders)} />
             <StatCard label="Vé đã bán" value={String(stats.totalTicketsSold)} />
           </div>
           <div className="mt-4">
@@ -190,9 +213,14 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
         </div>
       )}
 
-      <EventLifecycleManager event={event} asAdmin={asAdmin} />
+      <EventOverview event={event} />
 
-      <LateSalesManager event={event} />
+      <EventBuyersPanel event={event} showMoney={asAdmin} />
+
+      {(asAdmin || event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}
+
+      {!readOnly && (
+        <>
       <EventDetailsEditor key={event.id} event={event} />
 
       {event.ticketMode === "GENERAL" ? (
@@ -206,10 +234,11 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
         <div className="card p-6 text-sm text-ink-600">Sự kiện vào cửa tự do — không có vé hay sơ đồ ghế để thiết lập.</div>
       )}
 
-      <DiscountCodeManager eventId={event.id} />
 
       {categorySupportsLineup(event.category?.slug) && (
         <ArtistLineupManager eventId={event.id} lineup={event.lineup ?? []} />
+      )}
+        </>
       )}
     </div>
   );

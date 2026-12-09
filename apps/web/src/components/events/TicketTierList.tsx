@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { useState } from "react";
 import type { TicketType } from "../../api/types";
-import { formatVnd } from "../../lib/format";
+import { formatDateTime, formatVnd } from "../../lib/format";
+import { isBuyable, tierSale, type SaleDates } from "../../lib/saleWindow";
 import { Badge } from "../ui/Badge";
 import { RichText } from "../ui/RichText";
 
@@ -18,7 +19,12 @@ export function TicketTierList({
   quantities,
   onChange,
   maxTicketsPerAccount,
+  sales,
+  presaleHours = 0,
 }: {
+  /** The event's own sale dates — a category without dates of its own follows them. */
+  sales: SaleDates;
+  presaleHours?: number;
   tiers: TicketType[];
   quantities: Record<string, number>;
   onChange: (tierId: string, quantity: number) => void;
@@ -46,6 +52,9 @@ export function TicketTierList({
         const isOpen = open.has(tt.id);
         const limits = [tt.minPerOrder > 1 ? `tối thiểu ${tt.minPerOrder}` : null, tt.maxPerOrder != null ? `tối đa ${tt.maxPerOrder}` : null].filter(Boolean);
 
+        const sale = tierSale(tt, sales, presaleHours);
+        const buyable = isBuyable(sale);
+
         return (
           <div key={tt.id} className={clsx("rounded-xl border", soldOut ? "border-ink-100 bg-ink-50/70" : "border-ink-200 bg-white")}>
             <div className="flex items-center gap-3 px-4 py-3.5">
@@ -66,19 +75,28 @@ export function TicketTierList({
                   <span className={clsx("block truncate font-bold uppercase tracking-wide", soldOut ? "text-ink-400" : "text-ink-900")}>{tt.name}</span>
                   {!soldOut && (
                     <span className="block text-xs text-ink-400">
-                      Còn {remaining} vé{limits.length > 0 ? ` · Mỗi đơn ${limits.join(", ")}` : ""}
+                      Còn {remaining} vé{limits.length > 0 ? ` · Mỗi giao dịch ${limits.join(", ")}` : ""}
                       {tt.deliveryMethod === "PRINT_AT_HOME" ? " · Vé tự in" : ""}
                     </span>
                   )}
+                  {/* Each category has its own sale dates. */}
+                  <span className={clsx("mt-0.5 block text-xs font-semibold", sale.state === "notYet" ? "text-amber-700" : sale.state === "ended" ? "text-ink-400" : "text-brand-600")}>
+                    {sale.state === "notYet" && sale.opensAt && `Mở bán lúc ${formatDateTime(sale.opensAt.toISOString())}`}
+                    {sale.state === "presale" && sale.opensAt && `Bạn được mua sớm · mở bán chung lúc ${formatDateTime(sale.opensAt.toISOString())}`}
+                    {sale.state === "open" && (sale.opensAt ? `Đã mở bán từ ${formatDateTime(sale.opensAt.toISOString())}` : "Đang mở bán")}
+                    {sale.state === "ended" && "Đã ngừng bán"}
+                    {sale.state !== "ended" && sale.closesAt && ` · Ngừng bán ${formatDateTime(sale.closesAt.toISOString())}`}
+                  </span>
                 </span>
               </button>
 
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <span className={clsx("text-base font-extrabold", soldOut ? "text-ink-400" : "text-emerald-600")}>{Number(tt.price) === 0 ? "Miễn phí" : formatVnd(tt.price)}</span>
                 {soldOut && <Badge tone="danger">Hết vé</Badge>}
+                {!soldOut && sale.state === "notYet" && <Badge tone="warning">Chưa mở bán</Badge>}
               </div>
 
-              {!soldOut && (
+              {!soldOut && buyable && (
                 <QuantityStepper value={quantities[tt.id] ?? 0} min={tt.minPerOrder} max={cap} onChange={(v) => onChange(tt.id, v)} />
               )}
             </div>

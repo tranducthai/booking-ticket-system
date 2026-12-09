@@ -6,13 +6,14 @@ import { ResaleListingCard, useResaleContext } from "../components/resale/Resale
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange } from "../lib/format";
+import { resaleClosed } from "../lib/resale";
 
 /** One event's resale tickets — what you land on after picking the event on /resale. */
 export function ResaleEventPage() {
   const { eventId = "" } = useParams();
   const { data: event, isLoading: eventLoading } = useQuery({ queryKey: ["event", eventId], queryFn: () => eventsApi.getById(eventId), retry: false });
   const { data, isLoading } = useQuery({ queryKey: ["resale", "listings", "event", eventId], queryFn: () => resaleApi.list({ eventId, limit: 100 }) });
-  const listings = data?.data ?? [];
+  const listings = event && resaleClosed(event) ? [] : (data?.data ?? []);
   const ctx = useResaleContext(listings);
 
   if (eventLoading || isLoading) return <PageSpinner />;

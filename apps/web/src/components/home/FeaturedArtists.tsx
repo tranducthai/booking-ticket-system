@@ -24,13 +24,6 @@ export function FeaturedArtists({ artists }: { artists: Artist[] }) {
                   {a.name[0]?.toUpperCase()}
                 </div>
               )}
-              {a.isVerified && (
-                <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-white">
-                  <svg viewBox="0 0 24 24" fill="none" className="h-3 w-3">
-                    <path d="M5 13l4 4L19 7" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              )}
             </div>
             <p className="line-clamp-2 text-xs font-semibold text-ink-800">{a.name}</p>
           </Link>

@@ -11,6 +11,8 @@ import { QrSignerService } from "../qr/qr-signer.service";
 import { ListMineDto } from "./dto/list-mine.dto";
 
 export const EVENT_CANCELED_REASON = "EVENT_CANCELED";
+/** Ticket.cancelReason when the holder canceled it themselves (no refund). */
+export const USER_CANCELED = "USER_CANCELED";
 
 /**
  * A ticket as any LIST endpoint returns it: never the QR. Lesson from
@@ -92,8 +94,10 @@ export class TicketsService {
    *     same screenshot in the same millisecond can't both succeed — the
    *     old read-then-write let both through.
    */
-  async checkIn(eventId: string, code: string, actor: Actor) {
-    await this.assertCanManageEvent(eventId, actor);
+  /** Everything a gate checks before admitting a ticket — nothing is changed. Throws (and logs) a refusal. */
+  private async verifyForGate(eventId: string, code: string, actor: Actor) {
+    // Gate staff (CHECKER) may scan any event; an organizer only their own.
+    if (actor.role !== Role.CHECKER) await this.assertCanManageEvent(eventId, actor);
 
     const payload = this.qrSigner.parse(code);
     if (!payload) {
@@ -117,6 +121,38 @@ export class TicketsService {
     if (!nationalId) {
       return this.reject({ eventId, ticket }, "missing_national_id", "Chủ vé chưa cập nhật số CCCD trong tài khoản");
     }
+    return { ticket, nationalId };
+  }
+
+  /**
+   * Gate lookup: the scan is verified, then the holder's account details and past check-ins are returned.
+   * Read-only — nothing is marked used, and a ticket's status never turns the lookup into a refusal.
+   * Gate staff and admins see every check-in of the holder; an organizer only those of the event being scanned.
+   */
+  async previewCheckIn(eventId: string, code: string, actor: Actor) {
+    const { ticket, nationalId } = await this.verifyForGate(eventId, code, actor);
+    const seesAllEvents = actor.role === Role.CHECKER || actor.role === Role.ADMIN;
+    const [account, past] = await Promise.all([
+      this.userClient.findProfile(ticket.userId),
+      this.prisma.ticket.findMany({
+        where: { userId: ticket.userId, checkedInAt: { not: null }, ...(seesAllEvents ? {} : { eventId }) },
+        orderBy: { checkedInAt: "desc" },
+        take: 50,
+        select: { id: true, eventId: true, checkedInAt: true },
+      }),
+    ]);
+    return {
+      ticketId: ticket.id,
+      eventId: ticket.eventId,
+      nationalId,
+      account,
+      history: past.map((p) => ({ ticketId: p.id, eventId: p.eventId, checkedInAt: p.checkedInAt })),
+    };
+  }
+
+  /** Step 2: the staff confirmed — ticket goes ISSUED -> USED. */
+  async checkIn(eventId: string, code: string, actor: Actor) {
+    const { ticket, nationalId } = await this.verifyForGate(eventId, code, actor);
 
     const { count } = await this.prisma.ticket.updateMany({
       where: { id: ticket.id, status: TicketStatus.ISSUED, qrVersion: ticket.qrVersion },
@@ -139,6 +175,16 @@ export class TicketsService {
     });
     // The CCCD comes back so the gate can compare it with the visitor's ID card.
     return { ...withoutQr(await this.prisma.ticket.findUniqueOrThrow({ where: { id: ticket.id } })), nationalId };
+  }
+
+  /** The tickets this account admitted at the gate, newest first — the checker's history. */
+  async listCheckedInBy(userId: string, page = 1, limit = 20) {
+    const where = { checkedInBy: userId };
+    const [data, total] = await Promise.all([
+      this.prisma.ticket.findMany({ where, orderBy: { checkedInAt: "desc" }, skip: (page - 1) * limit, take: limit }),
+      this.prisma.ticket.count({ where }),
+    ]);
+    return { data: data.map(withoutQr), page, limit, total };
   }
 
   async attendees(eventId: string, actor: Actor) {
@@ -169,54 +215,6 @@ export class TicketsService {
     return rows.map((r) => r.userId);
   }
 
-  /**
-   * docs/spec/13 §2.2 — called synchronously by payment-service before it
-   * records a refund request. All-or-nothing: every ticket of the given
-   * order items must be ISSUED (not used, not canceled, not already
-   * locked), else nothing is locked. Idempotent for the same refundId.
-   */
-  async lockForRefund(orderItemIds: string[], refundId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      const tickets = await tx.ticket.findMany({ where: { orderItemId: { in: orderItemIds } } });
-      if (tickets.length === 0) {
-        throw new ConflictException("Đơn hàng chưa có vé được phát hành");
-      }
-      if (tickets.every((t) => t.status === TicketStatus.REFUND_PENDING && t.refundId === refundId)) {
-        return { locked: tickets.length };
-      }
-      const blocking = tickets.find((t) => t.status !== TicketStatus.ISSUED);
-      if (blocking) {
-        const label: Record<string, string> = {
-          [TicketStatus.USED]: "đã được check-in",
-          [TicketStatus.CANCELED]: "đã bị hủy",
-          [TicketStatus.REFUND_PENDING]: "đang có yêu cầu hoàn khác",
-          [TicketStatus.RESALE_LISTED]: "đang được rao bán lại",
-        };
-        throw new ConflictException(`Không thể hoàn: có vé ${label[blocking.status] ?? blocking.status}`);
-      }
-      const { count } = await tx.ticket.updateMany({
-        where: { orderItemId: { in: orderItemIds }, status: TicketStatus.ISSUED },
-        data: { status: TicketStatus.REFUND_PENDING, refundId },
-      });
-      if (count !== tickets.length) {
-        // A check-in landed between the read and the write — abort the whole lock.
-        throw new ConflictException("Trạng thái vé vừa thay đổi — thử lại");
-      }
-      return { locked: count };
-    });
-  }
-
-  /** Reverse of lockForRefund — on reject/withdraw. Safe to call repeatedly. */
-  async unlockForRefund(refundId: string) {
-    const { count } = await this.prisma.ticket.updateMany({
-      where: { refundId, status: TicketStatus.REFUND_PENDING },
-      data: { status: TicketStatus.ISSUED, refundId: null },
-    });
-    return { unlocked: count };
-  }
-
-  // ------------------------------------------------------------- resale (booking-service, internal)
-
   /** Lock an ISSUED ticket for a resale listing — the caller must own it. Returns what booking-service needs to price the listing. */
   async lockForResale(ticketId: string, userId: string) {
     const ticket = await this.prisma.ticket.findUnique({ where: { id: ticketId } });
@@ -232,6 +230,41 @@ export class TicketsService {
       throw new ConflictException(`Không thể bán lại: vé ${label[ticket.status] ?? ticket.status}`);
     }
     return { ticketId, orderItemId: ticket.orderItemId, eventId: ticket.eventId };
+  }
+
+  /**
+   * The holder cancels their own ticket — no refund. ISSUED only: a ticket
+   * that was used or is up for resale can't be canceled.
+   * The QR dies with it (qrVersion bump). booking-service then marks the
+   * order item and releases the seat/GA slot (OrderCanceled). Idempotent.
+   */
+  async cancelByOwner(ticketId: string, userId: string) {
+    const ticket = await this.prisma.ticket.findUnique({ where: { id: ticketId } });
+    if (!ticket || ticket.userId !== userId) throw new NotFoundException("Không tìm thấy vé của bạn");
+    const result = { ticketId, orderItemId: ticket.orderItemId, eventId: ticket.eventId };
+    if (ticket.status === TicketStatus.CANCELED && ticket.cancelReason === USER_CANCELED) return result;
+    const { count } = await this.prisma.ticket.updateMany({
+      where: { id: ticketId, status: TicketStatus.ISSUED },
+      data: { status: TicketStatus.CANCELED, cancelReason: USER_CANCELED, qrVersion: { increment: 1 } },
+    });
+    if (count === 0) {
+      const label: Record<string, string> = {
+        [TicketStatus.USED]: "đã được check-in",
+        [TicketStatus.CANCELED]: "đã bị hủy",
+        [TicketStatus.REFUND_PENDING]: "đang có yêu cầu hoàn",
+        [TicketStatus.RESALE_LISTED]: "đang được rao bán lại",
+      };
+      throw new ConflictException(`Không thể hủy: vé ${label[ticket.status] ?? ticket.status}`);
+    }
+    await this.activity.record({
+      action: "ticket.canceled_by_owner",
+      targetType: "ticket",
+      targetId: ticketId,
+      eventId: ticket.eventId,
+      subjectUserId: ticket.userId,
+      summary: `Vé #${ticketId.slice(0, 8)} đã được chủ vé hủy (không hoàn tiền)`,
+    });
+    return result;
   }
 
   /** Listing withdrawn / expired unsold — the seller's ticket works again. */

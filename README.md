@@ -61,7 +61,7 @@ Then open **http://localhost:3000** for the app (Vite dev server, proxies `/api`
 
 Each backend service exposes `GET /health/live` + `GET /health/ready` (backs the Docker healthcheck in `infra/swarm/docker-stack.yml`) and interactive API docs at `GET /docs` (Swagger — every service except `notification-service`, whose only REST surface is the in-app notification inbox, `/notifications/*`; its Socket.io gateway for live pushes isn't proxied through api-gateway, see `apps/notification-service/src/inbox/inbox.gateway.ts`).
 
-Default ports: gateway `4000`, user `3001`, event `3002`, booking `3003`, payment `3004`, ticket `3005`, notification `3006`, web `3000`.
+Default ports: gateway `4000`, user `3001`, event `3002`, booking `3003`, payment `3004`, ticket `3005`, notification `3006`. The web app runs as four independent sites: buyers `3000` (`dev`), organizers `3100` (`dev:organization`), admins `3200` (`dev:admin`), gate staff `3300` (`dev:checker`) — each on its own origin, so each keeps its own login.
 
 Payments run against a **mock gateway** by default (`PAYMENT_GATEWAY_MODE=mock` in `apps/payment-service/.env`) — no real VNPay account needed to exercise the full checkout flow; see `apps/payment-service/src/gateway/mock.gateway.ts`.
 
@@ -73,8 +73,8 @@ apps/
   api-gateway/          reverse proxy + JWT context
   user-service/         auth, profiles, admin user management
   event-service/        events, categories, seat maps, holds, discounts
-  booking-service/      cart hold, orders, payment/refund sagas
-  payment-service/      payment gateway (mock + VNPay sandbox), refunds
+  booking-service/      cart hold, orders, payment saga, ticket cancel
+  payment-service/      payment gateway (mock + VNPay sandbox + SePay)
   ticket-service/       QR generation/signing, check-in
   notification-service/ order-confirmed/e-ticket emails + in-app notification inbox (Socket.io)
 libs/
@@ -90,4 +90,4 @@ docs/spec-vi/             same docs, Vietnamese
 
 ## Status
 
-Following the phased roadmap in [docs/spec/11-implementation-roadmap.md](docs/spec/11-implementation-roadmap.md). Phases 0–7 (full backend Saga: register → browse → hold → pay → ticket → email → check-in → refund) and 3b/7b (frontend) are implemented and were run end-to-end at least once against real infra. Phase 8's Swagger + error envelope are wired; the deeper resilience items in 8b/8c (Redis read-through cache, circuit breakers, DLQ alerting, waiting room) are designed in [12-resilience-and-failure-design.md](docs/spec/12-resilience-and-failure-design.md) but not yet built. Phase 9 (Dockerfiles + Swarm stack) and Phase 10 (k6 scripts + CI) exist but haven't been run through a real deploy/load test — treat their numbers as unverified until someone does.
+Following the phased roadmap in [docs/spec/11-implementation-roadmap.md](docs/spec/11-implementation-roadmap.md). Phases 0–7 (full backend Saga: register → browse → hold → pay → ticket → email → check-in, plus holder ticket cancel — no refunds) and 3b/7b (frontend) are implemented and were run end-to-end at least once against real infra. Phase 8's Swagger + error envelope are wired; the deeper resilience items in 8b/8c (Redis read-through cache, circuit breakers, DLQ alerting, waiting room) are designed in [12-resilience-and-failure-design.md](docs/spec/12-resilience-and-failure-design.md) but not yet built. Phase 9 (Dockerfiles + Swarm stack) and Phase 10 (k6 scripts + CI) exist but haven't been run through a real deploy/load test — treat their numbers as unverified until someone does.

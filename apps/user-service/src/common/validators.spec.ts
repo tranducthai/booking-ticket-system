@@ -7,7 +7,7 @@ import { UpdateMeDto } from "../users/dto/update-me.dto";
 const errorsOf = (input: object) =>
   validateSync(plainToInstance(RegisterDto, input)).flatMap((e) => Object.values(e.constraints ?? {}));
 
-const valid = { email: "a@test.com", password: "Matkhau123456", fullName: "Nguyễn Văn A" };
+const valid = { email: "a@test.com", password: "Matkhau123456", fullName: "Nguyễn Văn A", nationalId: "012345678901", dateOfBirth: "1999-05-20" };
 
 describe("account input rules (RegisterDto)", () => {
   it("accepts a normal Vietnamese registration and normalizes the phone", () => {
@@ -18,6 +18,22 @@ describe("account input rules (RegisterDto)", () => {
 
   it.each(["0123456789", "091234567", "abc0912345", "+8412345678"])("rejects phone %s", (phone) => {
     expect(errorsOf({ ...valid, phone }).join()).toContain("Số điện thoại");
+  });
+
+  it("requires a CCCD and a date of birth from a buyer", () => {
+    const { nationalId: _n, dateOfBirth: _d, ...bare } = valid;
+    const m = errorsOf(bare);
+    expect(m).toContain("Số CCCD gồm đúng 12 chữ số");
+    expect(m).toContain("Ngày sinh không hợp lệ");
+  });
+
+  it.each(["12345", "01234567890a", "0123456789012"])("rejects CCCD %s", (nationalId) => {
+    expect(errorsOf({ ...valid, nationalId })).toContain("Số CCCD gồm đúng 12 chữ số");
+  });
+
+  it("does not ask an organizer for them", () => {
+    const { nationalId: _n, dateOfBirth: _d, ...bare } = valid;
+    expect(errorsOf({ ...bare, accountType: "ORGANIZER", phone: "0912345678" })).toEqual([]);
   });
 
   it("accepts +84 numbers", () => {

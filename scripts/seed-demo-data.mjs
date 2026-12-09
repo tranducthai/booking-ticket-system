@@ -5,8 +5,8 @@
  * open apps/web and actually have something to click through: categories,
  * organizers, events built from scripts/seed-data/real-events.json (real
  * public listings crawled with their sources, plus a few clearly-marked
- * placeholders), ticket types, seat maps, discount codes, and a handful of
- * completed / abandoned / failed / refunded / free orders.
+ * placeholders), ticket types, seat maps, and a handful of
+ * completed / abandoned / failed / canceled-ticket / free orders.
  *
  * Talks to the system exactly the way apps/web does — HTTP through the
  * gateway — so every write goes through the same validation and sagas a
@@ -83,7 +83,8 @@ async function registerOrLogin(email, fullName, password = PASSWORD) {
       if (String(err.message).includes("429")) throw err;
     }
   }
-  return api("POST", "/user/auth/register", { body: { email, password, fullName } });
+  // A buyer account needs a CCCD and a date of birth to register.
+  return api("POST", "/user/auth/register", { body: { email, password, fullName, nationalId: demoNationalId(email), dateOfBirth: "1995-06-15" } });
 }
 
 /** The well-known accounts (may already be ADMIN/ORGANIZER from earlier manual testing): existing ones keep their old password. */
@@ -287,19 +288,7 @@ async function main() {
     };
   }
 
-  // Refund rules are this demo platform's setting, not taken from the sources
-  // (most real listings are non-refundable): enabled on the theatre/classical
-  // nights so the per-ticket refund flow has something to run against.
-  const REFUNDABLE = new Set(["mahler", "nguyenDu", "doShow"]);
-  const STANDARD_REFUND = {
-    customerRefundable: true,
-    tiers: [
-      { minHoursBefore: 168, percent: 80 },
-      { minHoursBefore: 72, percent: 50 },
-      { minHoursBefore: 0, percent: 0 },
-    ],
-    evidenceRequiredFor: ["MEDICAL"],
-  };
+
 
   async function buildFromData(entry) {
     const { seed, source = {} } = entry;
@@ -326,7 +315,6 @@ async function main() {
       ...(seed.minAge != null ? { minAge: seed.minAge } : {}),
       ...(seed.maxTicketsPerAccount ? { maxTicketsPerAccount: seed.maxTicketsPerAccount } : {}),
       ...(seed.memberBenefits ? { memberBenefits: true } : {}),
-      refundPolicy: REFUNDABLE.has(entry.key) ? STANDARD_REFUND : { customerRefundable: false, tiers: [] },
     });
     const ticketTypes = [];
     if (seed.ticketMode === "GENERAL") {
@@ -336,7 +324,6 @@ async function main() {
     } else if (seatCanvas) {
       await api("POST", `/event/events/${event.id}/seat-map`, { token: organizer.accessToken, body: seatCanvas });
     }
-    if (seed.discount) await api("POST", `/event/events/${event.id}/discount-codes`, { token: organizer.accessToken, body: seed.discount });
     if (seed.status !== "DRAFT") await api("POST", `/event/events/${event.id}/submit`, { token: organizer.accessToken });
     if (seed.status === "PUBLISHED") await api("PATCH", `/event/events/${event.id}/approve`, { token: admin.accessToken });
     if (seed.status === "REJECTED") await api("PATCH", `/event/events/${event.id}/reject`, { token: admin.accessToken, body: { reason: seed.rejectReason } });
@@ -386,17 +373,7 @@ async function main() {
   });
   console.log("✓ membership cards (demo): Thanh Lam (paid), Phan Mạnh Quỳnh (free); member benefits on Ký ức Hà Nội");
 
-  // Artist page "Bài đăng" — demo posts (written by the admin, as the platform would on an artist's behalf).
-  await api("POST", `/event/artists/${artists["Thanh Lam"].id}/posts`, {
-    token: admin.accessToken,
-    body: { content: "Tháng 11 này Thanh Lam có hai đêm diễn tại Hà Nội: Diễm Xưa Giữa Mùa Thu (13/11, Trung tâm Nghệ thuật Âu Cơ) và Ký Ức Hà Nội (21/11, Cung Hữu nghị Việt Xô). Hẹn gặp mọi người! (bài đăng demo)" },
-  });
-  await api("POST", `/event/artists/${artists["Thanh Lam"].id}/posts`, {
-    token: admin.accessToken,
-    body: { content: "Dành cho thành viên: cổng check-in riêng mở sớm 30 phút trước giờ diễn ở cả hai đêm. (bài đăng demo)", membersOnly: true },
-  });
-
-  console.log("\nCreating orders (buy / abandon / fail / refund / free)...");
+  console.log("\nCreating orders (buy / abandon / fail / cancel ticket / free)...");
 
   // ---- 6. Orders — a spread of real outcomes -----------------------
   const cust = (email) => customers[email];
@@ -423,7 +400,7 @@ async function main() {
     return waitForOrderStatus(accessToken, order.id, outcome === "success" ? ["PAID", "TICKET_ISSUED"] : ["EXPIRED"]);
   }
 
-  async function buyGeneral(customerEmail, event, ticketTypeName, quantity, { discountCode, outcome = "success" } = {}) {
+  async function buyGeneral(customerEmail, event, ticketTypeName, quantity, { outcome = "success" } = {}) {
     const { accessToken } = cust(customerEmail);
     const ticketType = event.ticketTypes.find((t) => t.name === ticketTypeName);
     const order = await api("POST", "/booking/cart/hold", {
@@ -431,7 +408,6 @@ async function main() {
       headers: await queueSessionFor(event),
       body: { eventId: event.id, items: [{ ticketTypeId: ticketType.id, quantity }] },
     });
-    if (discountCode) await api("POST", `/booking/orders/${order.id}/apply-discount`, { token: accessToken, body: { code: discountCode } });
     const finalStatus = await pay(accessToken, order, "vnpay", outcome);
     console.log(`  - ${customerEmail} bought ${quantity}x "${ticketTypeName}" on "${event.title}" -> ${finalStatus.status}`);
     return finalStatus;
@@ -455,19 +431,18 @@ async function main() {
   await buySeats("hoa.pham@demo.local", events.muaRoi, "Hạng 1", 2);
   await buyGeneral("customer@test.com", events.kyUc1, "THU HÀ NỘI", 2);
   await buyGeneral("minh.nguyen@demo.local", events.hanoiMidnight, "21km (Half Marathon)", 1);
-  await buyGeneral("lan.tran@demo.local", events.candle, "Workshop làm nến thơm 150g", 4, { discountCode: "NHOM4" });
+  await buyGeneral("lan.tran@demo.local", events.candle, "Workshop làm nến thơm 150g", 4);
 
-  const refundable = await buySeats("duc.le@demo.local", events.doShow, "Dó Mơn", 1);
+  const toCancel = await buySeats("duc.le@demo.local", events.doShow, "Dó Mơn", 1);
   {
     const { accessToken } = cust("duc.le@demo.local");
-    // Refunds need issued tickets (they get locked while the request is open).
-    await waitForOrderStatus(accessToken, refundable.id, ["TICKET_ISSUED"]);
-    const refund = await api("POST", "/payment/refunds", {
-      token: accessToken,
-      body: { orderId: refundable.id, reasonCategory: "SCHEDULE_CONFLICT", reason: "Không thể tham dự do lịch trình thay đổi." },
-    });
-    await api("PATCH", `/payment/refunds/${refund.id}/approve`, { token: artspace.accessToken, body: {} });
-    console.log(`  - duc.le@demo.local requested an 80% refund on order ${refundable.id}, approved by the organizer`);
+    // A holder canceling their own ticket: no refund, the seat goes back on sale.
+    await waitForOrderStatus(accessToken, toCancel.id, ["TICKET_ISSUED"]);
+    const order = await api("GET", `/booking/orders/${toCancel.id}`, { token: accessToken });
+    const mine = await api("GET", `/ticket/tickets/mine?eventId=${events.doShow.id}&limit=100`, { token: accessToken });
+    const ticket = mine.data.find((t) => order.items.some((i) => i.id === t.orderItemId));
+    await api("POST", `/booking/orders/tickets/${ticket.id}/cancel`, { token: accessToken });
+    console.log(`  - duc.le@demo.local canceled ticket ${ticket.id} of order ${toCancel.id} (no refund)`);
   }
 
   // Free registration (0đ tickets): hold, then confirm without a payment.

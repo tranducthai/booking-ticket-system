@@ -7,13 +7,11 @@ import { PrismaService } from "../prisma/prisma.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 
 /**
- * docs/spec/13-refund-and-anti-fraud-design.md §2.3 — Booking's share of an
- * event cancellation is only the UNPAID orders: release their holds and
- * mark them CANCELED so nobody can finish paying for a dead event. Paid
- * orders are left alone here — payment-service refunds each one and the
- * resulting RefundApproved cancels them through the normal
- * RefundEventsConsumer path. A payment that lands after this ran is caught
- * by PaymentEventsConsumer's CANCELED -> auto-refund branch.
+ * Booking's share of an event cancellation is only the UNPAID orders:
+ * release their holds and mark them CANCELED so nobody can finish paying
+ * for a dead event. Paid orders are left as they are (there are no
+ * refunds; ticket-service voids their tickets). A payment that lands after
+ * this ran is logged by PaymentEventsConsumer for manual handling.
  */
 @Injectable()
 export class EventCanceledConsumer implements OnModuleInit {
@@ -61,7 +59,7 @@ export class EventCanceledConsumer implements OnModuleInit {
         targetId: order.id,
         eventId: order.eventId,
         subjectUserId: order.userId,
-        summary: `Đơn #${order.id.slice(0, 8)} chưa thanh toán bị hủy do sự kiện bị hủy`,
+        summary: `Giao dịch #${order.id.slice(0, 8)} chưa thanh toán bị hủy do sự kiện bị hủy`,
       });
     }
     this.logger.log(`Event ${envelope.payload.eventId} canceled — ${pending.length} unpaid order(s) canceled`);

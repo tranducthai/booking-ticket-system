@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { bookingApi, ORDER_STATUS_LABEL } from "../../api/booking";
+import { bookingApi } from "../../api/booking";
 import { eventsApi } from "../../api/events";
-import type { EventItem, OrderStatus, OrganizerStats, StatsBucket } from "../../api/types";
+import type { EventItem, OrganizerStats, StatsBucket, User } from "../../api/types";
 import { formatVnd } from "../../lib/format";
 import { StatCard } from "./StatCard";
 
@@ -76,25 +76,34 @@ const NUM = new Intl.NumberFormat("vi-VN");
 /**
  * Organizer statistics (admin: the same panel, system-wide — the server scopes it by role): scope (all events / one event) × period (all time /
  * a year / a month / a day) → summary cards, a trend chart, a per-event table
- * or the ticket-type split, and the order funnel.
+ * or the ticket-type split,.
  */
-export function OrganizerStatsPanel({ events, basePath = "/organization" }: { events: EventItem[]; basePath?: string }) {
+export function OrganizerStatsPanel({ events: allEvents, basePath = "/organization", organizers, showRevenue = false }: { events: EventItem[]; basePath?: string; organizers?: User[]; showRevenue?: boolean }) {
   const now = new Date();
+  const [organizerId, setOrganizerId] = useState(""); // admin only (`organizers` given)
   const [eventId, setEventId] = useState("");
   const [mode, setMode] = useState<Mode>("month");
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
   const [dayFrom, setDayFrom] = useState(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)));
   const [dayTo, setDayTo] = useState(ymd(now));
-  const [metric, setMetric] = useState<"revenue" | "orders" | "tickets">("revenue");
+  const [metric, setMetric] = useState<"revenue" | "orders" | "tickets">(showRevenue ? "revenue" : "tickets");
 
   const period = useMemo(() => periodOf(mode, year, month, dayFrom, dayTo), [mode, year, month, dayFrom, dayTo]);
   const { data } = useQuery({
-    queryKey: ["orders", "organizer-stats", eventId, mode, year, month, dayFrom, dayTo],
-    queryFn: () => bookingApi.organizerStats({ eventId: eventId || undefined, from: period.from?.toISOString(), to: period.to?.toISOString(), bucket: period.bucket }),
+    queryKey: ["orders", "organizer-stats", organizerId, eventId, mode, year, month, dayFrom, dayTo],
+    queryFn: () => bookingApi.organizerStats({ organizerId: organizerId || undefined, eventId: eventId || undefined, from: period.from?.toISOString(), to: period.to?.toISOString(), bucket: period.bucket }),
     placeholderData: (prev) => prev,
   });
   const { data: selectedEvent } = useQuery({ queryKey: ["event", eventId], queryFn: () => eventsApi.getById(eventId), enabled: !!eventId });
+
+  // The event list follows the chosen organizer (asked from the server: `allEvents` is only the first page).
+  const { data: organizerEvents } = useQuery({
+    queryKey: ["admin", "events", "of-organizer", organizerId],
+    queryFn: () => eventsApi.adminList({ organizerId, limit: 100 }),
+    enabled: !!organizerId,
+  });
+  const events = organizerId ? (organizerEvents?.data ?? []) : allEvents;
 
   const years = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
   const titleOf = (id: string) => events.find((e) => e.id === id)?.title ?? "Sự kiện đã xoá";
@@ -102,6 +111,26 @@ export function OrganizerStatsPanel({ events, basePath = "/organization" }: { ev
   return (
     <div className="space-y-5">
       <div className="card flex flex-wrap items-end gap-4 p-4">
+        {organizers && (
+          <div className="min-w-[220px] flex-1">
+            <label className="label">Ban tổ chức</label>
+            <select
+              value={organizerId}
+              onChange={(e) => {
+                setOrganizerId(e.target.value);
+                setEventId(""); // the chosen event may belong to someone else
+              }}
+              className="input"
+            >
+              <option value="">Tất cả ban tổ chức</option>
+              {organizers.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.fullName} ({o.email})
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <div className="min-w-[220px] flex-1">
           <label className="label">Sự kiện</label>
           <select value={eventId} onChange={(e) => setEventId(e.target.value)} className="input">
@@ -175,7 +204,7 @@ export function OrganizerStatsPanel({ events, basePath = "/organization" }: { ev
 
       {data && (
         <>
-          <Cards data={data} />
+          <Cards data={data} oneEvent={!!eventId} showRevenue={showRevenue} />
 
           <div className="card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -184,26 +213,27 @@ export function OrganizerStatsPanel({ events, basePath = "/organization" }: { ev
                 {(
                   [
                     ["revenue", "Doanh thu"],
-                    ["orders", "Đơn hàng"],
+                    ["orders", "Giao dịch"],
                     ["tickets", "Vé bán"],
                   ] as const
-                ).map(([v, l]) => (
+                )
+                  .filter(([v]) => showRevenue || v !== "revenue")
+                  .map(([v, l]) => (
                   <button key={v} type="button" onClick={() => setMetric(v)} className={`rounded-md px-3 py-1 ${metric === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-500"}`}>
                     {l}
                   </button>
                 ))}
               </div>
             </div>
-            <TrendChart key={`${eventId}|${mode}|${year}|${month}|${dayFrom}|${dayTo}`} data={data} period={period} metric={metric} />
+            <TrendChart key={`${organizerId}|${eventId}|${mode}|${year}|${month}|${dayFrom}|${dayTo}`} data={data} period={period} metric={metric} />
           </div>
 
-          <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+          <div>
             {eventId ? (
-              <TicketTypeTable data={data} event={selectedEvent} basePath={basePath} />
+              <TicketTypeTable data={data} event={selectedEvent} basePath={basePath} showRevenue={showRevenue} />
             ) : (
-              <EventTable data={data} titleOf={titleOf} onPick={setEventId} />
+              <EventTable data={data} titleOf={titleOf} onPick={setEventId} showRevenue={showRevenue} />
             )}
-            <Funnel byStatus={data.byStatus} />
           </div>
         </>
       )}
@@ -211,15 +241,55 @@ export function OrganizerStatsPanel({ events, basePath = "/organization" }: { ev
   );
 }
 
-function Cards({ data }: { data: OrganizerStats }) {
+/** The headline numbers in two groups: the money (admin only), then what was sold. */
+function Cards({ data, oneEvent, showRevenue }: { data: OrganizerStats; oneEvent: boolean; showRevenue: boolean }) {
   const t = data.totals;
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard label="Doanh thu" value={formatVnd(t.revenue)} />
-      <StatCard label="Đơn đã thanh toán" value={NUM.format(t.orders)} />
-      <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} />
-      <StatCard label="Số người mua" value={NUM.format(t.buyers)} />
+    <div className="space-y-5">
+      {showRevenue && <RevenueSummary totals={t} oneEvent={oneEvent} />}
+      <section>
+        {showRevenue && <h2 className="mb-2 text-sm font-bold text-ink-700">Giao dịch</h2>}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <StatCard label="Giao dịch đã thanh toán" value={NUM.format(t.orders)} />
+          <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} sub="Không tính vé đã hủy" />
+          <StatCard
+            label="Vé đã hủy"
+            value={NUM.format(t.ticketsCanceled)}
+            sub={t.ticketsSold + t.ticketsCanceled > 0 ? `${NUM.format(Math.round((t.ticketsCanceled / (t.ticketsSold + t.ticketsCanceled)) * 1000) / 10)}% số vé đã phát hành · không hoàn tiền` : "Chủ vé tự hủy, không hoàn tiền"}
+          />
+          <StatCard
+            label="Thẻ hội viên đã bán"
+            value={oneEvent ? "—" : NUM.format(t.membershipOrders)}
+            sub={oneEvent ? "Thẻ không bán theo sự kiện" : undefined}
+          />
+          <StatCard label="Số người mua" value={NUM.format(t.buyers)} />
+        </div>
+      </section>
     </div>
+  );
+}
+
+/** Total revenue and where it came from. */
+function RevenueSummary({ totals: t, oneEvent }: { totals: OrganizerStats["totals"]; oneEvent: boolean }) {
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-bold text-ink-700">Doanh thu</h2>
+      <div className="card grid divide-y divide-ink-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Tổng doanh thu</p>
+          <p className="mt-2 text-3xl font-extrabold text-brand-600">{formatVnd(t.revenue)}</p>
+        </div>
+        <div className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Từ bán vé</p>
+          <p className="mt-2 text-2xl font-extrabold text-ink-900">{formatVnd(t.ticketRevenue)}</p>
+        </div>
+        <div className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Từ thẻ hội viên</p>
+          <p className="mt-2 text-2xl font-extrabold text-ink-900">{oneEvent ? "—" : formatVnd(t.membershipRevenue)}</p>
+          {oneEvent && <p className="mt-1 text-xs text-ink-400">Thẻ không bán theo sự kiện</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -229,6 +299,7 @@ function TrendChart({ data, period, metric }: { data: OrganizerStats; period: Pe
   const bucket = period.bucket;
   // Daily bars are shown up to a month at a time (newest first); `back` = how many pages we've stepped back.
   const [back, setBack] = useState(0);
+  const [hovered, setHovered] = useState<string | null>(null);
   const byKey = new Map(data.series.map((r) => [keyOf(bucket, r.bucket), r]));
   let keys = period.keys;
   if (!keys) {
@@ -246,16 +317,15 @@ function TrendChart({ data, period, metric }: { data: OrganizerStats; period: Pe
     shown = keys.slice(Math.max(end - DAYS_PER_VIEW, 0), end);
   }
   const rows = shown.map((k) => ({ key: k, value: byKey.get(k)?.[metric] ?? 0 }));
-  const max = Math.max(...rows.map((r) => r.value), 1);
-  const fmt = (v: number) => (metric === "revenue" ? formatVnd(v) : NUM.format(v));
-  const width = 760;
-  const height = 240;
-  const pad4 = { top: 12, right: 8, bottom: 28, left: 8 };
-  const chartW = width - pad4.left - pad4.right;
-  const chartH = height - pad4.top - pad4.bottom;
-  const gap = rows.length > 40 ? 2 : 4;
-  const barW = Math.max((chartW - gap * (rows.length - 1)) / rows.length, 2);
-  const every = bucket === "day" ? 1 : Math.max(Math.ceil(rows.length / 12), 1); // every day gets its label
+  const unit = metric === "revenue" ? "doanh thu" : metric === "orders" ? "giao dịch" : "vé";
+  const full = (v: number) => (metric === "revenue" ? formatVnd(v) : `${NUM.format(v)} ${unit}`);
+  const short = (v: number) => (metric === "revenue" ? shortMoney(v) : NUM.format(v));
+  const top = axisTop(Math.max(...rows.map((r) => r.value), 0));
+  const ticks = [4, 3, 2, 1, 0].map((i) => (top / 4) * i);
+  const sum = rows.reduce((n, r) => n + r.value, 0);
+  const best = rows.reduce((m, r) => (r.value > m.value ? r : m), rows[0]);
+  // With few bars each one carries its number; with many (a month of days) they would collide — hover instead.
+  const labelled = rows.length <= 12;
 
   const pager = pages > 1 && (
     <div className="mt-3 flex items-center justify-end gap-2 text-xs font-semibold text-ink-600">
@@ -271,73 +341,131 @@ function TrendChart({ data, period, metric }: { data: OrganizerStats; period: Pe
     </div>
   );
 
+  const shownRow = rows.find((r) => r.key === hovered);
+
   return (
     <>
       {pager}
-    <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 w-full" role="img" aria-label="Biểu đồ thống kê theo thời gian">
-      {[0.25, 0.5, 0.75, 1].map((f) => (
-        <line key={f} x1={pad4.left} x2={width - pad4.right} y1={pad4.top + chartH * (1 - f)} y2={pad4.top + chartH * (1 - f)} className="stroke-ink-100" strokeWidth="1" />
-      ))}
-      {rows.map((r, i) => {
-        const h = (r.value / max) * chartH;
-        const x = pad4.left + i * (barW + gap);
-        return (
-          <g key={r.key}>
-            <rect x={x} y={pad4.top + chartH - h} width={barW} height={Math.max(h, r.value > 0 ? 2 : 0)} rx={2} className="fill-brand-400 hover:fill-brand-600">
-              <title>
-                {labelOf(bucket, r.key, false)}: {fmt(r.value)}
-              </title>
-            </rect>
-            {i % every === 0 && (
-              <text x={x + barW / 2} y={height - 8} textAnchor="middle" className="fill-ink-400 text-[10px]">
-                {labelOf(bucket, r.key, true)}
-              </text>
-            )}
-          </g>
-        );
-      })}
-      <text x={pad4.left} y={pad4.top - 2} className="fill-ink-400 text-[10px]">
-        Cao nhất: {fmt(max)}
-      </text>
-    </svg>
+      {/* What the chart says, in words — replaced by the bar under the pointer. */}
+      <p className="mt-3 min-h-[1.25rem] text-sm text-ink-600" aria-live="polite">
+        {shownRow ? (
+          <>
+            {labelOf(bucket, shownRow.key, false)}: <strong className="text-ink-900">{full(shownRow.value)}</strong>
+          </>
+        ) : sum === 0 ? (
+          "Không có số liệu trong khoảng đang xem."
+        ) : (
+          <>
+            Tổng <strong className="text-ink-900">{full(sum)}</strong> · Cao nhất: {labelOf(bucket, best.key, false)} (<strong className="text-ink-900">{full(best.value)}</strong>)
+          </>
+        )}
+      </p>
+
+      <div className="mt-4 flex gap-3" role="img" aria-label={`Biểu đồ ${unit} theo thời gian`}>
+        {/* Y axis */}
+        <div className="relative h-56 w-14 shrink-0 text-right text-xs text-ink-400">
+          {ticks.map((t) => (
+            <span key={t} className="absolute right-0 translate-y-1/2 whitespace-nowrap" style={{ bottom: `${(t / top) * 100}%` }}>
+              {short(t)}
+            </span>
+          ))}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="relative h-56">
+            {ticks.map((t) => (
+              <div key={t} className={`absolute inset-x-0 border-t ${t === 0 ? "border-ink-300" : "border-dashed border-ink-100"}`} style={{ bottom: `${(t / top) * 100}%` }} />
+            ))}
+            <div className="absolute inset-0 flex items-end gap-1">
+              {rows.map((r) => (
+                <div
+                  key={r.key}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                  onMouseEnter={() => setHovered(r.key)}
+                  onMouseLeave={() => setHovered(null)}
+                  title={`${labelOf(bucket, r.key, false)}: ${full(r.value)}`}
+                >
+                  {labelled && r.value > 0 && <span className="mb-1 whitespace-nowrap text-xs font-bold text-ink-800">{short(r.value)}</span>}
+                  <div
+                    className={`w-full max-w-[56px] rounded-t-md transition-colors ${hovered === r.key ? "bg-brand-600" : "bg-brand-400"}`}
+                    // The label sits above the bar, so the tallest one must leave room for it.
+                    style={{ height: r.value > 0 ? `max(${(r.value / top) * (labelled ? 90 : 100)}%, 3px)` : 0 }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* X axis */}
+          <div className="mt-2 flex gap-1 text-xs text-ink-500">
+            {rows.map((r) => (
+              <span key={r.key} className="min-w-0 flex-1 truncate text-center">
+                {labelled ? labelOf(bucket, r.key, false) : labelOf(bucket, r.key, true)}
+              </span>
+            ))}
+          </div>
+          {!labelled && <p className="mt-1 text-center text-xs text-ink-400">{bucket === "day" ? "Ngày" : bucket === "hour" ? "Giờ" : "Tháng"} — rê chuột vào cột để xem số</p>}
+        </div>
+      </div>
     </>
   );
 }
 
-function EventTable({ data, titleOf, onPick }: { data: OrganizerStats; titleOf: (id: string) => string; onPick: (id: string) => void }) {
-  const total = data.totals.revenue || 1;
+/** A round number at or above the highest bar, divisible into the axis's four steps. */
+function axisTop(max: number): number {
+  if (max <= 4) return 4; // counts: steps of 1
+  const step = max / 4;
+  const power = 10 ** Math.floor(Math.log10(step));
+  const nice = [1, 2, 2.5, 5, 10].map((m) => m * power).find((v) => v >= step && Number.isInteger(v)) ?? Math.ceil(step);
+  return nice * 4;
+}
+
+/** Axis / bar money: "170,4 tr", "1,2 tỷ", "399 N". The exact amount is in the text above the chart. */
+function shortMoney(v: number): string {
+  const one = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  if (v >= 1e9) return `${one(v / 1e9)} tỷ`;
+  if (v >= 1e6) return `${one(v / 1e6)} tr`;
+  if (v >= 1e3) return `${one(v / 1e3)} N`;
+  return one(v);
+}
+
+function EventTable({ data, titleOf, onPick, showRevenue }: { data: OrganizerStats; titleOf: (id: string) => string; onPick: (id: string) => void; showRevenue: boolean }) {
+  // The bar under each title: share of the revenue, or of the tickets sold when money is hidden.
+  const share = (r: OrganizerStats["byEvent"][number]) => (showRevenue ? r.revenue / (data.totals.revenue || 1) : r.tickets / (data.totals.ticketsSold || 1));
   return (
     <div className="card overflow-hidden">
       <p className="px-5 pb-2 pt-5 text-sm font-bold text-ink-700">Theo sự kiện</p>
       {data.byEvent.length === 0 ? (
-        <p className="px-5 pb-6 text-sm text-ink-400">Chưa có đơn hàng nào trong khoảng thời gian này.</p>
+        <p className="px-5 pb-6 text-sm text-ink-400">Chưa có giao dịch nào trong khoảng thời gian này.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-ink-50 text-left text-xs uppercase text-ink-400">
+        <div className="overflow-x-auto px-3 pb-3">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-5 py-2.5">Sự kiện</th>
-                <th className="px-3 py-2.5 text-right">Doanh thu</th>
-                <th className="px-3 py-2.5 text-right">Đơn</th>
-                <th className="px-3 py-2.5 text-right">Vé</th>
-                <th className="px-5 py-2.5 text-right">Người mua</th>
+                <th>Sự kiện</th>
+                {showRevenue && <th className="text-right">Doanh thu</th>}
+                <th className="text-right">Giao dịch</th>
+                <th className="text-right">Vé</th>
+                <th className="text-right">Vé hủy</th>
+                <th className="text-right">Người mua</th>
               </tr>
             </thead>
             <tbody>
               {data.byEvent.map((r) => (
-                <tr key={r.eventId} className="border-t border-ink-100">
-                  <td className="max-w-[260px] px-5 py-3">
+                <tr key={r.eventId}>
+                  <td className="max-w-[260px]">
                     <button onClick={() => onPick(r.eventId)} className="block truncate text-left font-semibold text-ink-900 hover:text-brand-600" title="Chỉ xem sự kiện này">
                       {titleOf(r.eventId)}
                     </button>
                     <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-ink-100">
-                      <div className="h-full rounded-full bg-brand-400" style={{ width: `${Math.max((r.revenue / total) * 100, 1)}%` }} />
+                      <div className="h-full rounded-full bg-brand-400" style={{ width: `${Math.max(share(r) * 100, 1)}%` }} />
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right font-semibold">{formatVnd(r.revenue)}</td>
-                  <td className="px-3 py-3 text-right">{NUM.format(r.orders)}</td>
-                  <td className="px-3 py-3 text-right">{NUM.format(r.tickets)}</td>
-                  <td className="px-5 py-3 text-right">{NUM.format(r.buyers)}</td>
+                  {showRevenue && <td className="whitespace-nowrap text-right font-semibold">{formatVnd(r.revenue)}</td>}
+                  <td className="text-right">{NUM.format(r.orders)}</td>
+                  <td className="text-right">{NUM.format(r.tickets)}</td>
+                  <td className={`text-right ${r.canceled > 0 ? "text-red-600" : "text-ink-400"}`}>{NUM.format(r.canceled)}</td>
+                  <td className="text-right">{NUM.format(r.buyers)}</td>
                 </tr>
               ))}
             </tbody>
@@ -348,8 +476,17 @@ function EventTable({ data, titleOf, onPick }: { data: OrganizerStats; titleOf: 
   );
 }
 
-function TicketTypeTable({ data, event, basePath }: { data: OrganizerStats; event?: EventItem; basePath: string }) {
-  const total = data.byTicketType.reduce((a, r) => a + r.revenue, 0) || 1;
+function TicketTypeTable({ data, event, basePath, showRevenue }: { data: OrganizerStats; event?: EventItem; basePath: string; showRevenue: boolean }) {
+  // How many there are to sell: the ticket type's stock, or for seats picked on the map, the number of seats on it.
+  const { data: layout } = useQuery({
+    queryKey: ["seat-map-layout", event?.id],
+    queryFn: () => eventsApi.seatMap.getLayout(event!.id),
+    enabled: !!event && data.byTicketType.some((r) => r.seat && !r.ticketTypeId),
+    retry: false,
+  });
+  const seatCount = layout?.zones.filter((z) => !z.isGeneral).reduce((n, z) => n + z.seats.length, 0);
+  const capacityOf = (r: OrganizerStats["byTicketType"][number]) =>
+    r.ticketTypeId ? event?.ticketTypes?.find((t) => t.id === r.ticketTypeId)?.quantityTotal : r.seat ? seatCount : undefined;
   const nameOf = (r: OrganizerStats["byTicketType"][number]) =>
     r.ticketTypeId ? (event?.ticketTypes?.find((t) => t.id === r.ticketTypeId)?.name ?? "Hạng vé đã xoá") : r.seat ? "Ghế chọn trên sơ đồ" : "Vé";
   return (
@@ -371,58 +508,22 @@ function TicketTypeTable({ data, event, basePath }: { data: OrganizerStats; even
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="font-semibold text-ink-900">{nameOf(r)}</span>
                 <span className="shrink-0 text-ink-500">
-                  {NUM.format(r.quantity)} vé · <strong className="text-ink-800">{formatVnd(r.revenue)}</strong>
+                  {NUM.format(r.quantity)}
+                  {capacityOf(r) !== undefined && `/${NUM.format(capacityOf(r)!)}`} vé
+                  {r.canceled > 0 && <span className="text-red-600"> · {NUM.format(r.canceled)} đã hủy</span>}
+                  {showRevenue && (
+                    <>
+                      {" "}· <strong className="text-ink-800">{formatVnd(r.revenue)}</strong>
+                    </>
+                  )}
                 </span>
               </div>
               <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ink-100">
-                <div className="h-full rounded-full bg-brand-400" style={{ width: `${Math.max((r.revenue / total) * 100, 2)}%` }} />
+                <div className="h-full rounded-full bg-brand-400" style={{ width: `${Math.min(Math.max((r.quantity / (capacityOf(r) || r.quantity || 1)) * 100, 1), 100)}%` }} />
               </div>
             </div>
           ))}
         </div>
-      )}
-    </div>
-  );
-}
-
-const FUNNEL_COLOR: Partial<Record<OrderStatus, string>> = {
-  TICKET_ISSUED: "bg-emerald-500",
-  PAID: "bg-emerald-400",
-  PENDING_PAYMENT: "bg-amber-400",
-  EXPIRED: "bg-ink-300",
-  CANCELED: "bg-red-400",
-};
-
-/** What happened to the orders placed in the period: paid, still pending, expired, canceled. */
-function Funnel({ byStatus }: { byStatus: Record<string, number> }) {
-  const rows = (Object.keys(FUNNEL_COLOR) as OrderStatus[]).map((s) => ({ status: s, n: byStatus[s] ?? 0 })).filter((r) => r.n > 0);
-  const total = rows.reduce((a, r) => a + r.n, 0);
-  return (
-    <div className="card p-5">
-      <p className="text-sm font-bold text-ink-700">Tình trạng đơn hàng</p>
-      {total === 0 ? (
-        <p className="mt-3 text-sm text-ink-400">Chưa có đơn hàng nào.</p>
-      ) : (
-        <>
-          <div className="mt-4 flex h-3 overflow-hidden rounded-full bg-ink-100">
-            {rows.map((r) => (
-              <div key={r.status} className={FUNNEL_COLOR[r.status]} style={{ width: `${(r.n / total) * 100}%` }} title={`${ORDER_STATUS_LABEL[r.status]}: ${r.n}`} />
-            ))}
-          </div>
-          <ul className="mt-4 space-y-2 text-sm">
-            {rows.map((r) => (
-              <li key={r.status} className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-ink-600">
-                  <span className={`h-2.5 w-2.5 rounded-full ${FUNNEL_COLOR[r.status]}`} />
-                  {ORDER_STATUS_LABEL[r.status]}
-                </span>
-                <span className="font-semibold text-ink-900">
-                  {NUM.format(r.n)} <span className="font-normal text-ink-400">({Math.round((r.n / total) * 100)}%)</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
       )}
     </div>
   );

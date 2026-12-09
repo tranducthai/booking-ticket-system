@@ -5,7 +5,7 @@
 
 ## 1. Database design (ERD)
 
-13 tables: `USERS`, `CATEGORIES`, `EVENTS`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `ORDERS`, `ORDER_ITEMS`, `TICKETS`, `PAYMENTS`, `DISCOUNT_CODES`, `REFUNDS`.
+12 tables: `USERS`, `CATEGORIES`, `EVENTS`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `ORDERS`, `ORDER_ITEMS`, `TICKETS`, `PAYMENTS`, `DISCOUNT_CODES` (no refund table is in use — tickets are never refunded).
 
 *(The full ERD diagram was shown during the discussion — it can be rebuilt with dbdiagram.io or MySQL Workbench for the report. Field-level schema per table is in [07-database-schema.md](07-database-schema.md).)*
 
@@ -32,7 +32,6 @@ The `EVENTS.ticket_mode` column (value `general` or `seatmap`) tells the app whe
 | `ORDER_ITEMS` | Each ticket/seat within an order — the bridge between the 2 ticketing models |
 | `TICKETS` | Electronic QR ticket — 1-to-1 with `ORDER_ITEMS` |
 | `PAYMENTS` | Separated from `ORDERS` to support multiple payment attempts for the same order |
-| `REFUNDS` | Refund requests, linked to `ORDERS` |
 | `DISCOUNT_CODES` | Discount codes per event |
 
 ### Implementation notes
@@ -55,7 +54,7 @@ Client → API Gateway → 6 business microservices → Message broker.
 | **User Service** | `USERS` | Register/login, JWT, 3-role access control |
 | **Event Service** | `EVENTS`, `CATEGORIES`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `DISCOUNT_CODES` | Source of truth for event structure & seat maps, event search/filtering |
 | **Booking Service** | `ORDERS`, `ORDER_ITEMS` | Cart, temporary holds via Redis (TTL), kicks off the booking flow and updates order status when it receives events from the broker |
-| **Payment Service** | `PAYMENTS`, `REFUNDS` | Integrates with the external payment gateway, handles webhooks, refunds |
+| **Payment Service** | `PAYMENTS` | Integrates with the external payment gateway, handles webhooks (no refunds) |
 | **Ticket Service** | `TICKETS` | Generates digitally-signed QR codes, handles event check-in |
 | **Notification Service** | (owns no business table) | Listens to system events, sends email/SMS |
 
@@ -75,7 +74,7 @@ Client → API Gateway → 6 business microservices → Message broker.
 
 Full payload shapes and the rationale for this 3-hop chain (rather than everyone listening to `PaymentSucceeded` directly) are in [09-event-contracts.md](09-event-contracts.md); the concrete REST endpoints behind steps 1-2 are in [08-api-contracts.md](08-api-contracts.md).
 
-If a step fails (e.g. ticket generation errors out), the system can retry or publish a compensating event (e.g. an automatic refund) without services calling each other directly in a chain — this is a technical point worth emphasizing in the report, as it demonstrates understanding of the **Saga pattern**, an important topic when designing microservices with transactions spanning multiple services.
+If a step fails (e.g. ticket generation errors out), the system can retry or publish a compensating event (e.g. cancel the order and flag the payment for manual handling) without services calling each other directly in a chain — this is a technical point worth emphasizing in the report, as it demonstrates understanding of the **Saga pattern**, an important topic when designing microservices with transactions spanning multiple services.
 
 **Terminology note:** this is **choreography-style Saga** — each service independently listens to events on the broker and decides its own next action, with **no central service orchestrating** the whole flow. This is distinct from **orchestration-style Saga**, where an orchestrator (e.g. Booking Service itself) calls each service in sequence and issues commands, and also decides the compensating steps on failure. This is a question the defense committee likes to ask whenever the word "Saga" appears in the report — the correct answer here is that the system uses choreography.
 

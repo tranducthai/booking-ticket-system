@@ -12,6 +12,14 @@ import { TicketsService } from "./tickets.service";
 export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
+  /** Static route: must stay above "tickets/:id". */
+  @Get("tickets/checked-in/mine")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.CHECKER, Role.ORGANIZER, Role.ADMIN)
+  checkedInByMe(@CurrentActor() actor: Actor, @Query() query: ListMineDto) {
+    return this.ticketsService.listCheckedInBy(actor.userId!, query.page, query.limit);
+  }
+
   @Get("tickets/mine")
   @UseGuards(RequireAuthGuard)
   listMine(@CurrentActor() actor: Actor, @Query() query: ListMineDto) {
@@ -35,15 +43,22 @@ export class TicketsController {
   }
 
   /**
-   * "Check-in staff" isn't a separate role in the 3-role system
-   * (docs/spec/01-business-analysis.md §2) — organizers perform check-in
-   * themselves or hand a logged-in staff account an ORGANIZER-scoped token.
+   * Gate staff have their own CHECKER role (created by an admin); organizers and
+   * admins can still scan too.
    * Scoped by event in the path so the gate can only admit tickets of the
    * event it is working (docs/spec/13 §3.3).
    */
+  /** Gate lookup: verify a scan and return the holder's account and check-in history; nothing is marked used. */
+  @Post("events/:eventId/check-in/preview")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN, Role.CHECKER)
+  previewCheckIn(@Param("eventId") eventId: string, @CurrentActor() actor: Actor, @Body() dto: CheckInDto) {
+    return this.ticketsService.previewCheckIn(eventId, dto.code, actor);
+  }
+
   @Post("events/:eventId/check-in")
   @UseGuards(RequireAuthGuard, RolesGuard)
-  @Roles(Role.ORGANIZER, Role.ADMIN)
+  @Roles(Role.ORGANIZER, Role.ADMIN, Role.CHECKER)
   checkIn(@Param("eventId") eventId: string, @CurrentActor() actor: Actor, @Body() dto: CheckInDto) {
     return this.ticketsService.checkIn(eventId, dto.code, actor);
   }

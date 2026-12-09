@@ -26,7 +26,7 @@ export class ListActivityLogsDto {
   @IsUUID()
   subjectUserId?: string;
 
-  /** Prefix match: "refund" matches refund.requested, refund.approved, ... */
+  /** Prefix match: "payment" matches payment.started, payment.succeeded, ... */
   @IsOptional()
   @IsString()
   @MaxLength(100)

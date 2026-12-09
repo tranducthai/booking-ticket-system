@@ -1,18 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { EVENT_STATUS_LABEL, EVENT_STATUS_TONE, eventsApi, type AdminEventRow } from "../../api/events";
+import { EVENT_STATUS_TONE, eventStatusLabel, eventsApi, type AdminEventRow } from "../../api/events";
 import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
+import { Pagination } from "../../components/ui/Pagination";
 
-type Tab = "upcoming" | "past" | "pending" | "draft" | "closed";
+type Tab = "upcoming" | "past" | "pending" | "closed";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "upcoming", label: "Sắp tới" },
   { value: "past", label: "Đã qua" },
   { value: "pending", label: "Chờ duyệt" },
-  { value: "draft", label: "Nháp" },
   { value: "closed", label: "Từ chối / Đã hủy" },
 ];
 
@@ -21,8 +21,7 @@ const PAGE_SIZE = 6;
 /** Status decides the tab first; only a published event is split into upcoming/past by its end time. */
 function tabOf(e: AdminEventRow, now: number): Tab {
   switch (e.status) {
-    case "DRAFT":
-      return "draft";
+    case "DRAFT": // not submitted yet: listed with the pending ones, so it can still be opened and finished
     case "PENDING_APPROVAL":
       return "pending";
     case "REJECTED":
@@ -97,17 +96,15 @@ export function OrganizerEventsPage() {
           </button>
         </form>
 
-        <div className="flex flex-wrap gap-1 rounded-full bg-ink-100 p-1">
+        <div className="segmented">
           {TABS.map((t) => (
             <button
               key={t.value}
               onClick={() => switchTab(t.value)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${
-                tab === t.value ? "bg-brand-500 text-white shadow" : "text-ink-600 hover:text-ink-900"
-              }`}
+              className={`segment ${tab === t.value ? "segment-active" : ""}`}
             >
               {t.label}
-              <span className={`ml-1.5 text-xs ${tab === t.value ? "text-white/80" : "text-ink-400"}`}>{count(t.value)}</span>
+              <span className="ml-1.5 text-xs text-ink-400">{count(t.value)}</span>
             </button>
           ))}
         </div>
@@ -127,21 +124,7 @@ export function OrganizerEventsPage() {
         </div>
       )}
 
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-1">
-          <PageButton disabled={current === 1} onClick={() => setPage(current - 1)}>
-            ‹
-          </PageButton>
-          {Array.from({ length: pages }, (_, i) => i + 1).map((p) => (
-            <PageButton key={p} active={p === current} onClick={() => setPage(p)}>
-              {p}
-            </PageButton>
-          ))}
-          <PageButton disabled={current === pages} onClick={() => setPage(current + 1)}>
-            ›
-          </PageButton>
-        </div>
-      )}
+      <Pagination page={current} pages={pages} onChange={setPage} />
     </div>
   );
 }
@@ -151,30 +134,31 @@ function EventCard({ event: e }: { event: AdminEventRow }) {
   const location = e.isOnline ? "Online Event" : [e.venueName, e.province].filter(Boolean).join(" · ");
   const pct = e.ticketsTotal > 0 ? Math.round((e.ticketsSold / e.ticketsTotal) * 100) : 0;
   const actions = [
-    { to: base, label: "Tổng quan" },
-    { to: `${base}/attendees`, label: "Khách tham dự" },
-    { to: `${base}/check-in`, label: "Check-in" },
-    { to: `${base}/refunds`, label: "Hoàn vé" },
-    ...(e.ticketMode === "FREE_ENTRY" ? [] : [{ to: `${base}/setup?buoc=2`, label: e.ticketMode === "SEATMAP" ? "Sơ đồ ghế" : "Loại vé" }]),
-    { to: `${base}/setup`, label: "Chỉnh sửa" },
+    // An approved event is edited by the admin only.
+    ...(e.status === "PUBLISHED"
+      ? []
+      : [
+          ...(e.ticketMode === "FREE_ENTRY" ? [] : [{ to: `${base}/setup?buoc=2`, label: e.ticketMode === "SEATMAP" ? "Sơ đồ ghế" : "Loại vé" }]),
+          { to: `${base}/setup`, label: "Chỉnh sửa" },
+        ]),
   ];
 
   return (
-    <div className="card overflow-hidden">
-      <div className="flex flex-col gap-4 p-4 sm:flex-row">
-        <Link to={base} className="block shrink-0 overflow-hidden rounded-xl bg-ink-100 sm:w-64">
+    <div className="card overflow-hidden transition-shadow hover:shadow-pop">
+      <div className="relative flex flex-col gap-4 p-4 sm:flex-row">
+        <div className="shrink-0 overflow-hidden rounded-xl bg-ink-100 sm:w-64">
           {e.bannerUrl ? (
             <img src={e.bannerUrl} alt="" className="aspect-[16/9] h-full w-full object-cover" />
           ) : (
             <div className="flex aspect-[16/9] items-center justify-center text-xs text-ink-400">Chưa có ảnh bìa</div>
           )}
-        </Link>
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <Link to={base} className="text-lg font-bold text-ink-900 hover:text-brand-600">
+            <Link to={base} className="text-lg font-bold text-ink-900 after:absolute after:inset-0 hover:text-brand-600">
               {e.title}
             </Link>
-            <Badge tone={EVENT_STATUS_TONE[e.status]}>{EVENT_STATUS_LABEL[e.status]}</Badge>
+            <Badge tone={e.status === "PUBLISHED" && !e.isPublic ? "warning" : EVENT_STATUS_TONE[e.status]}>{eventStatusLabel(e)}</Badge>
           </div>
           <p className="mt-2 flex items-center gap-2 text-sm font-medium text-brand-600">
             <span aria-hidden>🗓</span>
@@ -197,6 +181,7 @@ function EventCard({ event: e }: { event: AdminEventRow }) {
           )}
         </div>
       </div>
+      {actions.length > 0 && (
       <div className="flex flex-wrap border-t border-ink-100 bg-ink-50/60">
         {actions.map((a) => (
           <Link
@@ -208,20 +193,7 @@ function EventCard({ event: e }: { event: AdminEventRow }) {
           </Link>
         ))}
       </div>
+      )}
     </div>
-  );
-}
-
-function PageButton({ children, active, disabled, onClick }: { children: React.ReactNode; active?: boolean; disabled?: boolean; onClick: () => void }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`h-9 min-w-9 rounded-lg px-3 text-sm font-semibold disabled:opacity-40 ${
-        active ? "bg-brand-500 text-white" : "bg-white text-ink-600 hover:bg-ink-100"
-      }`}
-    >
-      {children}
-    </button>
   );
 }

@@ -1,27 +1,76 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { EXCHANGES, OrderCanceledPayload, ROUTING_KEYS } from "@booking-ticket-system/event-contracts";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { vnd } from "../activity-log/format";
 import { Prisma, OrderKind, OrderStatus } from "../generated/prisma";
 import { Role } from "../auth/role";
 import { EventServiceClient } from "../event-client/event-service.client";
+import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { ApplyDiscountDto } from "./dto/apply-discount.dto";
+import { TicketServiceClient } from "../ticket-client/ticket-service.client";
+import { UserServiceClient } from "../user-client/user-service.client";
 import { GetOrderStatsDto } from "./dto/get-order-stats.dto";
+import { PAID_ORDER_WHERE, paidOrderSql } from "../stats/paid-orders";
 import { ListOrdersDto } from "./dto/list-orders.dto";
 import { HoldsReleaseService } from "./holds-release.service";
 import { OrderFulfillmentService } from "./order-fulfillment.service";
 
-const PAID_STATUSES: OrderStatus[] = [OrderStatus.PAID, OrderStatus.TICKET_ISSUED];
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly activity: ActivityLogService,
     private readonly eventClient: EventServiceClient,
     private readonly holdsRelease: HoldsReleaseService,
     private readonly fulfillment: OrderFulfillmentService,
+    private readonly rabbit: RabbitMqService,
+    private readonly ticketClient: TicketServiceClient,
+    private readonly users: UserServiceClient,
   ) {}
+
+  /**
+   * An event's buyer list (organizer of the event, or admin): every paid ticket order — first sales and resale
+   * purchases — with the buyer's contact and what they bought. The caller hides money from an organizer.
+   */
+  async eventBuyers(eventId: string, actor: { userId: string; role: Role }) {
+    if (actor.role !== Role.ADMIN) {
+      const event = await this.eventClient.getEvent(eventId);
+      if (event.organizerId !== actor.userId) throw new ForbiddenException("Bạn không sở hữu sự kiện này");
+    }
+    const orders = await this.prisma.order.findMany({
+      where: { AND: [{ eventId, kind: { in: [OrderKind.TICKETS, OrderKind.RESALE] } }, PAID_ORDER_WHERE] },
+      include: { items: true },
+      orderBy: { createdAt: "desc" },
+    });
+    const contacts = await this.users.contacts([...new Set(orders.map((o) => o.userId))]);
+    return orders.map((o) => {
+      const c = contacts.get(o.userId);
+      return {
+        orderId: o.id,
+        kind: o.kind,
+        status: o.status,
+        createdAt: o.createdAt,
+        userId: o.userId,
+        fullName: c?.fullName ?? null,
+        email: c?.email ?? null,
+        phone: c?.phone ?? null,
+        totalAmount: Number(o.totalAmount),
+        items: o.items.map((i) => ({
+          id: i.id,
+          ticketTypeId: i.ticketTypeId,
+          seatId: i.seatId,
+          quantity: i.quantity,
+          price: Number(i.price),
+          canceledAt: i.canceledAt,
+          refundedAt: i.refundedAt,
+          transferredAt: i.transferredAt,
+        })),
+      };
+    });
+  }
 
   async findOwned(orderId: string, userId: string) {
     const order = await this.getOwnedOrder(orderId, userId);
@@ -31,24 +80,6 @@ export class OrdersService {
   /** Customer's own orders, paginated (docs/spec/08-api-contracts.md §3). */
   async listMine(userId: string, query: ListOrdersDto) {
     return this.paginate({ userId }, query);
-  }
-
-  async findById(orderId: string) {
-    const order = await this.prisma.order.findUnique({ where: { id: orderId }, include: { items: true } });
-    if (!order) {
-      throw new NotFoundException("Order not found");
-    }
-    return order;
-  }
-
-  async listPaidForEvent(eventId: string) {
-    const orders = await this.prisma.order.findMany({
-      where: { eventId, status: { in: PAID_STATUSES } },
-      // item ids: an event cancellation refunds only the tickets a per-ticket refund hasn't already paid back
-      // — and not the ones resold (the buyer's RESALE order is refunded instead).
-      select: { id: true, userId: true, totalAmount: true, items: { where: { transferredAt: null }, select: { id: true } } },
-    });
-    return orders.filter((o) => o.items.length > 0);
   }
 
   /**
@@ -72,43 +103,6 @@ export class OrdersService {
     return this.paginate(where, query);
   }
 
-  async applyDiscount(orderId: string, userId: string, dto: ApplyDiscountDto) {
-    const order = await this.getOwnedOrder(orderId, userId);
-    if (order.status !== OrderStatus.PENDING_PAYMENT) {
-      throw new BadRequestException("Discount codes can only be applied before payment");
-    }
-    if (!order.eventId || order.kind === OrderKind.RESALE) {
-      throw new BadRequestException("Mã giảm giá chỉ áp dụng cho vé mua từ ban tổ chức");
-    }
-
-    const result = await this.eventClient.validateDiscountCode(order.eventId, dto.code);
-    if (!result.valid) {
-      throw new BadRequestException(result.reason);
-    }
-
-    // The code applies to what's left after the membership-card discount.
-    const subtotal = Number(order.subtotal) - Number(order.memberDiscountAmount);
-    const rawDiscount = result.discountType === "PERCENT" ? subtotal * (result.value / 100) : result.value;
-    const discountAmount = Math.min(rawDiscount, subtotal);
-    const totalAmount = subtotal - discountAmount;
-
-    const updated = await this.prisma.order.update({
-      where: { id: orderId },
-      data: { discountCode: dto.code, discountAmount, totalAmount },
-      include: { items: true },
-    });
-    await this.activity.record({
-      action: "order.discount_applied",
-      targetType: "order",
-      targetId: orderId,
-      eventId: order.eventId,
-      subjectUserId: userId,
-      summary: `Áp mã ${dto.code}, giảm ${vnd(discountAmount)} (đơn #${orderId.slice(0, 8)})`,
-      metadata: { code: dto.code, discountAmount },
-    });
-    return updated;
-  }
-
   /**
    * Called by Payment Service (via its internal BookingServiceClient) the
    * moment a payment attempt actually starts — docs/spec/12-resilience-and-failure-design.md
@@ -130,7 +124,7 @@ export class OrdersService {
 
     // The hold lasts exactly the 10 minutes of the checkout countdown — no extension once a payment starts.
     if (order.expiresAt && order.expiresAt.getTime() <= Date.now()) {
-      throw new BadRequestException("Đơn hàng đã hết thời gian giữ vé — vui lòng đặt lại");
+      throw new BadRequestException("Giao dịch đã hết thời gian giữ vé — vui lòng đặt lại");
     }
 
     await this.prisma.order.update({ where: { id: order.id }, data: { paymentInProgress: true } });
@@ -140,7 +134,7 @@ export class OrdersService {
   /**
    * Customer-initiated cancel before payment. Releases synchronously (rather
    * than via the OrderCanceled broker event, which is reserved for the
-   * post-payment/refund path — see sagas/refund-events.consumer.ts) because
+   * post-payment path — see cancelTicket()) because
    * nothing downstream has any state yet: no Ticket exists, and the seat map
    * should flip back to Available immediately for anyone watching it.
    */
@@ -163,9 +157,52 @@ export class OrdersService {
       targetId: orderId,
       eventId: order.eventId,
       subjectUserId: userId,
-      summary: `Hủy đơn #${orderId.slice(0, 8)} trước khi thanh toán`,
+      summary: `Hủy giao dịch #${orderId.slice(0, 8)} trước khi thanh toán`,
     });
     return canceled;
+  }
+
+  /**
+   * The holder cancels one issued ticket — no refund. ticket-service voids
+   * the ticket first (ISSUED only, so a used / resale-listed
+   * ticket is refused there); then the order item is marked canceledAt and
+   * OrderCanceled (partial) goes out: event-service
+   * puts the seat / GA slot back on sale. The order keeps its status and its
+   * money; the canceled ticket stops counting against maxTicketsPerAccount
+   * (cart.service.ts), so the buyer can get another one.
+   * Retrying is safe: both steps are no-ops once done.
+   */
+  async cancelTicket(ticketId: string, userId: string) {
+    const ticket = await this.ticketClient.ownerCancel(ticketId, userId);
+    const item = await this.prisma.orderItem.findUnique({ where: { id: ticket.orderItemId }, include: { order: true } });
+    if (!item || item.order.userId !== userId || !item.order.eventId) {
+      this.logger.error(`Ticket ${ticketId} canceled but its order item ${ticket.orderItemId} isn't one of user ${userId}'s event orders`);
+      throw new NotFoundException("Không tìm thấy giao dịch của vé");
+    }
+    const { count } = await this.prisma.orderItem.updateMany({
+      where: { id: item.id, canceledAt: null, refundedAt: null },
+      data: { canceledAt: new Date() },
+    });
+    if (count === 1) {
+      await this.activity.record({
+        action: "order.ticket_canceled",
+        targetType: "order",
+        targetId: item.orderId,
+        eventId: item.order.eventId,
+        subjectUserId: userId,
+        summary: `Giao dịch #${item.orderId.slice(0, 8)}: chủ vé hủy vé #${ticketId.slice(0, 8)} (không hoàn tiền)`,
+        metadata: { ticketId, orderItemId: item.id },
+      });
+      const payload: OrderCanceledPayload = {
+        orderId: item.orderId,
+        userId,
+        eventId: item.order.eventId,
+        items: [{ orderItemId: item.id, ticketTypeId: item.ticketTypeId ?? undefined, seatId: item.seatId ?? undefined, quantity: item.quantity }],
+        partial: true,
+      };
+      await this.rabbit.publish(EXCHANGES.BOOKING, ROUTING_KEYS.ORDER_CANCELED, payload);
+    }
+    return { ticketId, orderItemId: item.id, orderId: item.orderId, canceled: true };
   }
 
   /**
@@ -178,19 +215,19 @@ export class OrdersService {
   async confirmFree(orderId: string, userId: string) {
     const order = await this.getOwnedOrder(orderId, userId);
     if (order.status !== OrderStatus.PENDING_PAYMENT) {
-      throw new BadRequestException("Đơn hàng không ở trạng thái chờ xác nhận");
+      throw new BadRequestException("Giao dịch không ở trạng thái chờ xác nhận");
     }
     if (Number(order.totalAmount) !== 0) {
-      throw new BadRequestException("Đơn hàng có phí — vui lòng thanh toán");
+      throw new BadRequestException("Giao dịch có phí — vui lòng thanh toán");
     }
     if (order.expiresAt && order.expiresAt.getTime() <= Date.now()) {
-      throw new BadRequestException("Đơn giữ chỗ đã hết hạn — vui lòng đăng ký lại");
+      throw new BadRequestException("Giao dịch giữ chỗ đã hết hạn — vui lòng đăng ký lại");
     }
     const { count } = await this.prisma.order.updateMany({
       where: { id: orderId, status: OrderStatus.PENDING_PAYMENT, paymentInProgress: false },
       data: { paymentInProgress: true },
     });
-    if (count === 0) throw new ConflictException("Đơn hàng đang được xử lý");
+    if (count === 0) throw new ConflictException("Giao dịch đang được xử lý");
     try {
       await this.fulfillment.markPaid(order, { method: "free", free: true });
     } catch (err) {
@@ -240,12 +277,13 @@ export class OrdersService {
   private async computeStats(where: Prisma.OrderWhereInput, eventId: string | undefined, days: number) {
     // A resale is money between two customers (the ticket was already counted when first sold).
     where = { ...where, kind: { not: OrderKind.RESALE } };
-    const paidWhere: Prisma.OrderWhereInput = { ...where, status: { in: PAID_STATUSES } };
-    const [revenueAgg, statusGroups, ticketsAgg, dailyRevenue] = await Promise.all([
+    const paidWhere: Prisma.OrderWhereInput = { AND: [where, PAID_ORDER_WHERE] };
+    const [revenueAgg, statusGroups, ticketsAgg, dailyRevenue, paidOrders] = await Promise.all([
       this.prisma.order.aggregate({ where: paidWhere, _sum: { totalAmount: true, refundedAmount: true } }),
       this.prisma.order.groupBy({ by: ["status"], where, _count: { _all: true } }),
       this.prisma.orderItem.aggregate({ where: { order: paidWhere, refundedAt: null }, _sum: { quantity: true } }),
       this.dailyRevenue(eventId, days),
+      this.prisma.order.count({ where: paidWhere }),
     ]);
 
     const byStatus = Object.fromEntries(Object.values(OrderStatus).map((s) => [s, 0])) as Record<OrderStatus, number>;
@@ -253,7 +291,7 @@ export class OrdersService {
 
     return {
       totalRevenue: Number(revenueAgg._sum.totalAmount ?? 0) - Number(revenueAgg._sum.refundedAmount ?? 0),
-      totalOrders: byStatus[OrderStatus.PAID] + byStatus[OrderStatus.TICKET_ISSUED],
+      totalOrders: paidOrders,
       totalTicketsSold: ticketsAgg._sum.quantity ?? 0,
       byStatus,
       dailyRevenue,
@@ -263,19 +301,14 @@ export class OrdersService {
   /** Prisma has no date_trunc — raw SQL is the only way to bucket by day without pulling every row into Node. */
   private async dailyRevenue(eventId: string | undefined, days: number) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-    const rows = eventId
-      ? await this.prisma.$queryRaw<Array<{ day: Date; revenue: Prisma.Decimal; orders: number }>>`
-          SELECT date_trunc('day', "createdAt") AS day, COALESCE(SUM("totalAmount" - "refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders
-          FROM ${this.prisma.table("Order")}
-          WHERE status IN ('PAID', 'TICKET_ISSUED') AND "kind" <> 'RESALE' AND "createdAt" >= ${since} AND "eventId" = ${eventId}
-          GROUP BY day ORDER BY day ASC
-        `
-      : await this.prisma.$queryRaw<Array<{ day: Date; revenue: Prisma.Decimal; orders: number }>>`
-          SELECT date_trunc('day', "createdAt") AS day, COALESCE(SUM("totalAmount" - "refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders
-          FROM ${this.prisma.table("Order")}
-          WHERE status IN ('PAID', 'TICKET_ISSUED') AND "kind" <> 'RESALE' AND "createdAt" >= ${since}
-          GROUP BY day ORDER BY day ASC
-        `;
+    const paid = paidOrderSql(this.prisma.table("OrderItem"));
+    const scope = eventId ? Prisma.sql`o."eventId" = ${eventId}` : Prisma.sql`TRUE`;
+    const rows = await this.prisma.$queryRaw<Array<{ day: Date; revenue: Prisma.Decimal; orders: number }>>`
+      SELECT date_trunc('day', o."createdAt") AS day, COALESCE(SUM(o."totalAmount" - o."refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders
+      FROM ${this.prisma.table("Order")} o
+      WHERE ${paid} AND o."kind" <> 'RESALE' AND o."createdAt" >= ${since} AND ${scope}
+      GROUP BY day ORDER BY day ASC
+    `;
     return rows.map((r) => ({ date: r.day.toISOString().slice(0, 10), revenue: Number(r.revenue), orders: r.orders }));
   }
 
@@ -283,10 +316,10 @@ export class OrdersService {
   private async topEventsByRevenue(days: number) {
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const rows = await this.prisma.$queryRaw<Array<{ eventId: string; revenue: Prisma.Decimal; orders: number }>>`
-      SELECT "eventId", COALESCE(SUM("totalAmount" - "refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders
-      FROM ${this.prisma.table("Order")}
-      WHERE status IN ('PAID', 'TICKET_ISSUED') AND "createdAt" >= ${since} AND "eventId" IS NOT NULL AND "kind" <> 'RESALE'
-      GROUP BY "eventId" ORDER BY revenue DESC LIMIT 5
+      SELECT o."eventId", COALESCE(SUM(o."totalAmount" - o."refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders
+      FROM ${this.prisma.table("Order")} o
+      WHERE ${paidOrderSql(this.prisma.table("OrderItem"))} AND o."createdAt" >= ${since} AND o."eventId" IS NOT NULL AND o."kind" <> 'RESALE'
+      GROUP BY o."eventId" ORDER BY revenue DESC LIMIT 5
     `;
     return rows.map((r) => ({ eventId: r.eventId, revenue: Number(r.revenue), orders: r.orders }));
   }

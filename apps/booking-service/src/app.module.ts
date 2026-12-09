@@ -7,7 +7,6 @@ import { HealthController } from "./health/health.controller";
 import { HoldsSweeperModule } from "./holds-sweeper/holds-sweeper.module";
 import { MetricsModule } from "./metrics/metrics.module";
 import { OrdersModule } from "./orders/orders.module";
-import { PaymentClientModule } from "./payment-client/payment-client.module";
 import { TicketClientModule } from "./ticket-client/ticket-client.module";
 import { UserClientModule } from "./user-client/user-client.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -22,7 +21,6 @@ import { SagasModule } from "./sagas/sagas.module";
     RabbitMqModule,
     MetricsModule,
     EventClientModule,
-    PaymentClientModule,
     TicketClientModule,
     UserClientModule,
     CartModule,

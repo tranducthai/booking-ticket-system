@@ -1,6 +1,6 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens — inspired by Ticketbox's warm red/orange-on-white energy
+// Design tokens — inspired by Ticketbox's red/orange-on-white energy (the palette has since moved to blue)
 // (docs/spec/05-project-structure-and-tech-stack.md §2 picked Tailwind)
 // but with this project's own palette, not a copy of their exact brand.
 export default {
@@ -16,16 +16,16 @@ export default {
       },
       colors: {
         brand: {
-          50: "#FFF3EE",
-          100: "#FFE3D6",
-          200: "#FFC4AC",
-          300: "#FF9E78",
-          400: "#FF6F42",
-          500: "#E8462A", // primary
-          600: "#CC3620",
-          700: "#A8291A",
-          800: "#7E1F15",
-          900: "#571510",
+          50: "#EFF6FF",
+          100: "#DBEAFE",
+          200: "#BFDBFE",
+          300: "#93C5FD",
+          400: "#60A5FA",
+          500: "#2563EB", // primary
+          600: "#1D4ED8",
+          700: "#1E40AF",
+          800: "#1E3A8A",
+          900: "#172554",
         },
         ink: {
           50: "#F5F6FA",
@@ -50,7 +50,7 @@ export default {
       },
       boxShadow: {
         card: "0 1px 2px rgba(17,18,29,.04), 0 8px 24px -12px rgba(17,18,29,.16)",
-        pop: "0 4px 12px -2px rgba(232,70,42,.35)",
+        pop: "0 4px 12px -2px rgba(37,99,235,.35)",
       },
       borderRadius: {
         xl2: "1.25rem",

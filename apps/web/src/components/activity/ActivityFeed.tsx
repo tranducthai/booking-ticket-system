@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { ACTIVITY_SOURCE_LABEL, type ActivityLog, type ActivityScope, type ActivitySource } from "../../api/activity";
 import { useAuth } from "../../auth/AuthContext";
 import { useActivityFeed } from "../../hooks/useActivityFeed";
@@ -85,11 +84,6 @@ function ActivityRow({ log, showTechnical }: { log: ActivityLog; showTechnical: 
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-500">
             <Badge tone={SOURCE_TONE[log.source]}>{ACTIVITY_SOURCE_LABEL[log.source]}</Badge>
             <span>{actor}</span>
-            {log.eventId && (
-              <Link to={`/events/${log.eventId}`} className="text-brand-600 hover:underline">
-                Xem sự kiện
-              </Link>
-            )}
             {hasDetails && (
               <button onClick={() => setOpen((v) => !v)} className="font-semibold text-ink-500 hover:text-ink-700">
                 {open ? "Ẩn chi tiết" : "Chi tiết"}

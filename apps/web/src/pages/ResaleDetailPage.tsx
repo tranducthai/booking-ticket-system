@@ -2,7 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../api/client";
-import { resaleApi } from "../api/resale";
+import { resaleApi, sellerStatusLabel } from "../api/resale";
 import { useAuth } from "../auth/AuthContext";
 import { useResaleContext } from "../components/resale/ResaleListingCard";
 import { Badge } from "../components/ui/Badge";
@@ -19,7 +19,8 @@ export function ResaleDetailPage() {
   const { data: listing, isLoading, isError } = useQuery({ queryKey: ["resale", "listing", id], queryFn: () => resaleApi.get(id), retry: false });
   // The public listing hides who the seller is, so ask for the viewer's own listings: their own ticket has no Buy button.
   const { data: mine } = useQuery({ queryKey: ["resale", "mine"], queryFn: resaleApi.mine, enabled: isAuthenticated });
-  const isOwn = !!mine?.some((l) => l.id === id);
+  const ownListing = mine?.find((l) => l.id === id);
+  const isOwn = !!ownListing;
   const ctx = useResaleContext(listing ? [listing] : []);
   const buy = useMutation({
     mutationFn: () => resaleApi.buy(id),
@@ -62,13 +63,19 @@ export function ResaleDetailPage() {
 
           <dl className="mt-5 space-y-3 text-sm">
             <Row label="Số lượng">1 vé</Row>
-            {event && <Row label="Suất diễn">{formatDateTimeRange(event.startTime, event.endTime)}</Row>}
+            {event && <Row label="Buổi">{formatDateTimeRange(event.startTime, event.endTime)}</Row>}
             {event && <Row label="Địa điểm">{event.isOnline ? `Trực tuyến · ${event.venueName}` : `${event.venueName} · ${event.venueAddress}`}</Row>}
             <Row label="Khu vực">{ctx.zoneLabel(listing)}</Row>
             <Row label="Giá gốc">{formatVnd(listing.facePrice)}</Row>
+            {/* Only the seller's own listing carries the payout (the public one leaves the fee out). */}
+            {ownListing && ownListing.status !== "CANCELED" && (
+              <Row label="Giá thực nhận">
+                <span className="text-emerald-700">{formatVnd(ownListing.payoutAmount ?? 0)}</span>
+              </Row>
+            )}
             <Row label="Trạng thái">
-              <Badge tone={available ? "success" : "neutral"}>
-                {available ? "Đang bán" : listing.status === "RESERVED" ? "Có người đang thanh toán" : "Đã bán"}
+              <Badge tone={available || ownListing?.paidOutAt ? "success" : "neutral"}>
+                {sellerStatusLabel(ownListing ?? listing)}
               </Badge>
             </Row>
           </dl>

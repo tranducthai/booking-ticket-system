@@ -11,7 +11,6 @@ import {
 import { MetricsService } from "../metrics/metrics.service";
 import { HoldsReleaseService } from "../orders/holds-release.service";
 import { OrderFulfillmentService } from "../orders/order-fulfillment.service";
-import { PaymentServiceClient } from "../payment-client/payment-service.client";
 import { PrismaService } from "../prisma/prisma.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 
@@ -28,7 +27,6 @@ export class PaymentEventsConsumer implements OnModuleInit {
     private readonly rabbit: RabbitMqService,
     private readonly prisma: PrismaService,
     private readonly activity: ActivityLogService,
-    private readonly paymentClient: PaymentServiceClient,
     private readonly holdsRelease: HoldsReleaseService,
     private readonly metrics: MetricsService,
     private readonly fulfillment: OrderFulfillmentService,
@@ -56,27 +54,21 @@ export class PaymentEventsConsumer implements OnModuleInit {
     const order = await this.prisma.order.findUnique({ where: { id: envelope.payload.orderId }, include: { items: true } });
     if (!order) {
       // The 10-minute window closed and the unpaid order was deleted, but the money arrived anyway (a bank
-      // transfer started before it ran out): hand it back — for SePay that leaves a refund for the admin to transfer.
-      this.logger.error(`PaymentSucceeded for deleted/unknown order ${envelope.payload.orderId} — triggering compensating auto-refund`);
-      this.metrics.autoRefundsTotal.inc();
-      await this.paymentClient.autoRefund(envelope.payload.orderId, "System: order expired before payment arrived").catch(() => undefined);
+      // transfer started before it ran out). No automatic refund — left for an admin to settle by hand.
+      this.logger.error(`PaymentSucceeded for deleted/unknown order ${envelope.payload.orderId} — payment needs manual handling`);
       return;
     }
     if (order.status === OrderStatus.CANCELED || order.status === OrderStatus.EXPIRED) {
-      // Money moved for an order that's already dead — the customer
-      // canceled it, or its event was canceled (EventCanceledConsumer),
-      // while they were on the gateway page. Hand the money back;
-      // RefundApproved will find the order already CANCELED and no-op.
-      this.logger.error(`PaymentSucceeded for already-CANCELED order ${order.id} — triggering compensating auto-refund`);
-      this.metrics.autoRefundsTotal.inc();
-      await this.paymentClient.autoRefund(order.id, "System: order was canceled before payment completed").catch(() => undefined);
+      // Money moved for an order that's already dead — the customer canceled it, or its event was canceled
+      // (EventCanceledConsumer), while they were on the gateway page. No automatic refund.
+      this.logger.error(`PaymentSucceeded for already-${order.status} order ${order.id} — payment needs manual handling`);
       await this.activity.record({
-        action: "order.auto_refunded",
+        action: "order.paid_after_cancel",
         targetType: "order",
         targetId: order.id,
         eventId: order.eventId,
         subjectUserId: order.userId,
-        summary: `Thanh toán đến sau khi đơn #${order.id.slice(0, 8)} đã hủy — hoàn tiền tự động`,
+        summary: `Thanh toán đến sau khi giao dịch #${order.id.slice(0, 8)} đã hủy — cần xử lý thủ công`,
       });
       return;
     }
@@ -110,7 +102,7 @@ export class PaymentEventsConsumer implements OnModuleInit {
       targetId: order.id,
       eventId: order.eventId,
       subjectUserId: order.userId,
-      summary: `Thanh toán thất bại, đơn #${order.id.slice(0, 8)} đã hủy giữ chỗ`,
+      summary: `Thanh toán thất bại, giao dịch #${order.id.slice(0, 8)} đã hủy giữ chỗ`,
       metadata: { reason: envelope.payload.reason },
     });
   }

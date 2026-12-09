@@ -164,7 +164,6 @@ model Event {
   status         EventStatus @default(DRAFT)
   salesStartTime DateTime?
   salesEndTime   DateTime?
-  refundPolicy   Json?       // RefundPolicy in libs/event-contracts: { customerRefundable, tiers, evidenceRequiredFor?, autoApprove? } — autoApprove: eligible requests are approved & paid out at once
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -280,7 +279,7 @@ model Order {
   discountCode   String?
   discountAmount Decimal     @default(0) @db.Decimal(12, 2)
   totalAmount    Decimal     @db.Decimal(12, 2)
-  refundedAmount Decimal     @default(0) @db.Decimal(12, 2) // sum of per-ticket refunds so far — revenue = totalAmount - refundedAmount
+  refundedAmount Decimal     @default(0) @db.Decimal(12, 2) // legacy: refunds paid before the refund flow was removed — revenue = totalAmount - refundedAmount
   expiresAt      DateTime?   // hold expiry for the whole order (mirrors the Redis TTL)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -300,7 +299,8 @@ model OrderItem {
   seatId       String? // ID-only reference into event-service — set for Seat Map
   price        Decimal @db.Decimal(12, 2) // snapshot at purchase time, never re-read from event-service
   quantity     Int     @default(1)        // 1 per admission (one ticket/QR each, cancelable one by one); older GA rows may be > 1
-  refundedAt   DateTime?                  // this ticket was paid back (per-ticket refund); the order is CANCELED only once every item is
+  refundedAt   DateTime?                  // legacy: paid back by a refund before the refund flow was removed
+  canceledAt   DateTime?                  // the holder canceled this ticket (no refund): seat/slot back on sale, no longer counts against maxTicketsPerAccount
 
   @@index([orderId])
 }
@@ -318,20 +318,15 @@ ALTER TABLE "OrderItem"
 
 ---
 
-## 4. `payment-service` — owns `PAYMENTS`, `REFUNDS`
+## 4. `payment-service` — owns `PAYMENTS`
+
+There is no refund flow. The `Refund` / `RefundAuditLog` tables still exist in the database only to keep historical rows; nothing reads or writes them.
 
 ```prisma
 enum PaymentStatus {
   PENDING
   SUCCEEDED
   FAILED
-}
-
-enum RefundStatus {
-  REQUESTED
-  APPROVED
-  REJECTED
-  COMPLETED
 }
 
 model Payment {
@@ -345,28 +340,7 @@ model Payment {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  refunds Refund[]
-
   @@index([orderId])
-}
-
-model Refund {
-  id          String       @id @default(uuid())
-  paymentId   String
-  payment     Payment      @relation(fields: [paymentId], references: [id])
-  orderId     String       // ID-only reference into booking-service, denormalized for lookup
-  orderItemIds String[]    // the tickets (order items) this refund pays back; empty = the whole order. An order may have several Refunds; a ticket belongs to at most one open/completed one
-  reason      String
-  amount      Decimal      @db.Decimal(12, 2)
-  feeAmount   Decimal      @default(0) @db.Decimal(12, 2)
-  status      RefundStatus @default(REQUESTED)
-  requestedBy String       // userId
-  decidedBy   String?      // organizer/admin userId
-  createdAt   DateTime     @default(now())
-  decidedAt   DateTime?
-
-  @@index([orderId])
-  @@index([status])
 }
 ```
 
@@ -416,7 +390,6 @@ Purely a broker consumer (see [09-event-contracts.md](09-event-contracts.md)); n
 | `OrderItem.ticketTypeId` | booking-service | `TicketType.id` (event-service) |
 | `OrderItem.seatId` | booking-service | `Seat.id` (event-service) |
 | `Payment.orderId` | payment-service | `Order.id` (booking-service) |
-| `Refund.orderId` | payment-service | `Order.id` (booking-service) |
 | `Ticket.orderItemId` | ticket-service | `OrderItem.id` (booking-service) |
 | `Ticket.eventId` | ticket-service | `Event.id` (event-service) |
 | `Ticket.userId` | ticket-service | `User.id` (user-service) |

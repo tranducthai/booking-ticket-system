@@ -54,73 +54,6 @@ export interface TicketIssuedPayload {
   tickets: TicketIssuedItem[];
 }
 
-export interface RefundApprovedPayload {
-  refundId: string;
-  orderId: string;
-  amount: number;
-  approvedAt: string;
-  /** Who to notify — omitted for system-initiated compensating refunds (docs/spec/12-resilience-and-failure-design.md "auto-refund") where no authenticated actor requested it. */
-  userId?: string;
-  /**
-   * The tickets (order items) this refund pays back. Absent or empty = the
-   * whole order (older publishers, canceled-event and auto-refunds). When it
-   * covers only part of the order, booking-service cancels just those items
-   * and the order stays active.
-   */
-  orderItemIds?: string[];
-  /** docs/spec/13-refund-and-anti-fraud-design.md §2 — lets the notification copy distinguish "your request was approved" from "the event was canceled". Omitted by older publishers. */
-  kind?: RefundKind;
-}
-
-/** docs/spec/13-refund-and-anti-fraud-design.md §2 "refund kinds" — mirrors payment-service's RefundKind enum. */
-export type RefundKind = "CUSTOMER_REQUEST" | "EVENT_CANCELED" | "EVENT_POSTPONED" | "SYSTEM_ERROR";
-
-export interface RefundRejectedPayload {
-  refundId: string;
-  orderId: string;
-  userId: string;
-  reason: string;
-  /** true once an admin rejected an escalated request — no further appeal possible. */
-  final: boolean;
-}
-
-export interface RefundInfoRequestedPayload {
-  refundId: string;
-  orderId: string;
-  userId: string;
-  message: string;
-}
-
-/**
- * Per-event refund policy stored as `Event.refundPolicy` (event-service) and
- * evaluated by payment-service at request time — docs/spec/13-refund-and-anti-fraud-design.md §2.
- * Only governs CUSTOMER-initiated refunds: event cancellation/postponement
- * always refund 100% regardless of what the organizer configured here.
- */
-export interface RefundPolicyTier {
-  /** Applies when the request is made at least this many hours before the event starts. */
-  minHoursBefore: number;
-  /** 0-100, share of the amount paid that is refunded. */
-  percent: number;
-}
-
-export interface RefundPolicy {
-  customerRefundable: boolean;
-  /** Evaluated highest minHoursBefore first; the first tier the request satisfies wins. */
-  tiers: RefundPolicyTier[];
-  /**
-   * Organizer opt-in: a customer request that fits a tier (and needs no
-   * evidence) is approved by the system and paid out at once, no review.
-   * Absent = false (requests wait for the organizer, as before).
-   */
-  autoApprove?: boolean;
-}
-
-export type RefundReasonCategory = "PERSONAL" | "SCHEDULE_CONFLICT" | "MEDICAL" | "EVENT_ISSUE" | "OTHER";
-
-/** Used when an event has no refundPolicy — same default as Ticketbox: no customer-initiated refunds after payment. */
-export const DEFAULT_REFUND_POLICY: RefundPolicy = { customerRefundable: false, tiers: [] };
-
 export interface EventCanceledPayload {
   eventId: string;
   organizerId: string;
@@ -135,8 +68,6 @@ export interface EventPostponedPayload {
   title: string;
   previousStartTime: string;
   newStartTime: string;
-  /** Ticket holders may claim a 100% refund until this moment. */
-  refundWindowEndsAt: string;
 }
 
 export interface EventApprovedPayload {
@@ -165,7 +96,7 @@ export interface OrderCanceledPayload {
   eventId: string;
   /** Only these items are canceled — consumers act per item, never on "the whole order". */
   items: OrderCanceledItem[];
-  /** true when some tickets of the order were refunded but the order itself stays active. */
+  /** true when only some tickets of the order were canceled (by their holder) and the order itself stays active. */
   partial?: boolean;
 }
 
@@ -175,7 +106,7 @@ export interface QrPayload {
   eventId: string;
   orderItemId: string;
   issuedAt: string;
-  /** Bumped every time the QR is reissued (docs/spec/13-refund-and-anti-fraud-design.md §3) — a QR whose version is behind the ticket's is dead. Absent on v1 (HMAC) payloads, which count as version 1. */
+  /** Bumped every time the QR is reissued — a QR whose version is behind the ticket's is dead. Absent on v1 (HMAC) payloads, which count as version 1. */
   qrVersion?: number;
   /** Số CCCD of the ticket holder at issue time; printed in the QR so the gate can compare it with the ID card. Absent on older tickets. */
   nationalId?: string;
@@ -203,6 +134,16 @@ export interface PasswordResetRequestedPayload {
   expiresAt: string;
 }
 
+/** "Đổi email": the one-time link, sent to the CURRENT address (user-service EmailChangeService); it opens the page where the new email is typed. Single-use, expires at expiresAt. */
+export interface EmailChangeRequestedPayload {
+  userId: string;
+  /** The account's current email — the recipient. */
+  email: string;
+  fullName: string;
+  changeUrl: string;
+  expiresAt: string;
+}
+
 /**
  * Routing keys / exchange names — 1 topic exchange per publishing service,
  * routing key = event name. Queue naming convention for consumers:
@@ -221,14 +162,12 @@ export const ROUTING_KEYS = {
   PAYMENT_FAILED: "payment-failed",
   ORDER_PAID: "order-paid",
   TICKET_ISSUED: "ticket-issued",
-  REFUND_APPROVED: "refund-approved",
   ORDER_CANCELED: "order-canceled",
   EVENT_APPROVED: "event-approved",
   EVENT_REJECTED: "event-rejected",
   EVENT_CANCELED: "event-canceled",
   EVENT_POSTPONED: "event-postponed",
-  REFUND_REJECTED: "refund-rejected",
-  REFUND_INFO_REQUESTED: "refund-info-requested",
   PASSWORD_RESET_REQUESTED: "password-reset-requested",
+  EMAIL_CHANGE_REQUESTED: "email-change-requested",
   PARTNER_INVITED: "partner-invited",
 } as const;

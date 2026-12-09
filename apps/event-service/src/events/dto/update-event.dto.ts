@@ -1,7 +1,6 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDate, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsDate, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from "class-validator";
 import { IsAfter, IsFuture, trimString } from "../../common/validators";
-import { RefundPolicyDto } from "./refund-policy.dto";
 
 export class UpdateEventDto {
   @IsOptional()
@@ -134,9 +133,4 @@ export class UpdateEventDto {
   @Max(99)
   minAge?: number | null;
 
-  /** docs/spec/13-refund-and-anti-fraud-design.md §2.1 — null means "no customer-initiated refunds" (DEFAULT_REFUND_POLICY). Locked once the event leaves DRAFT/REJECTED. */
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RefundPolicyDto)
-  refundPolicy?: RefundPolicyDto;
 }

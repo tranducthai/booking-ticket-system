@@ -72,7 +72,7 @@ export class TicketIssuedConsumer implements OnModuleInit {
       userId,
       type: NotificationType.TICKET_ISSUED,
       title: "Vé điện tử đã sẵn sàng",
-      body: `${tickets.length === 1 ? "Vé điện tử" : `${tickets.length} vé điện tử`} cho đơn hàng #${orderId.slice(0, 8)} đã sẵn sàng.`,
+      body: `${tickets.length === 1 ? "Vé điện tử" : `${tickets.length} vé điện tử`} cho giao dịch #${orderId.slice(0, 8)} đã sẵn sàng.`,
       data: { orderId },
     });
   }

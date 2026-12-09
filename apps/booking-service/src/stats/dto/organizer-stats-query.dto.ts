@@ -7,6 +7,11 @@ export class OrganizerStatsQueryDto {
   @IsUUID()
   eventId?: string;
 
+  /** Admin only: just the events of this organizer. Ignored for an organizer, who only ever sees their own. */
+  @IsOptional()
+  @IsUUID()
+  organizerId?: string;
+
   /** Inclusive start of the range; omitted = from the beginning. */
   @IsOptional()
   @Type(() => Date)

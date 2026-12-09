@@ -1,9 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "crypto";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { vnd } from "../activity-log/format";
-import { EventServiceClient } from "../event-client/event-service.client";
+import { EventServiceClient, UpstreamHttpError } from "../event-client/event-service.client";
 import { OrderStatus } from "../generated/prisma";
 import { MetricsService } from "../metrics/metrics.service";
 import { PrismaService } from "../prisma/prisma.service";
@@ -36,7 +36,7 @@ export class CartService {
     this.holdTtlSeconds = Number(config.get<string>("HOLD_TTL_SECONDS") ?? 600);
   }
 
-  async holdCart(userId: string, dto: HoldCartDto, queueSession?: string) {
+  async holdCart(userId: string, dto: HoldCartDto, queueSession?: string, afterQueueCheck?: () => Promise<void>) {
     const seatIds: string[] = [];
     const ticketTypeItems: Array<{ ticketTypeId: string; quantity: number }> = [];
     let requestedQuantity = 0;
@@ -56,7 +56,7 @@ export class CartService {
       }
     }
 
-    await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, queueSession);
+    await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, queueSession, afterQueueCheck);
     // Sales window (with a member's presale) + membership discount — event-service owns both.
     const purchase = await this.eventClient.purchaseCheck(
       dto.eventId,
@@ -88,7 +88,7 @@ export class CartService {
         // One item per admission: ticket-service issues one ticket (one QR)
         // per order item, and a customer can cancel tickets one at a time —
         // 3 GA tickets as a single quantity-3 item would be one QR for 3
-        // people and only refundable all together.
+        // people and only cancelable all together.
         for (let n = 0; n < quantity; n++) {
           itemsData.push({ ticketTypeId, price: reserved.price, quantity: 1 });
         }
@@ -96,6 +96,10 @@ export class CartService {
       }
     } catch (err) {
       await this.rollback(orderId, userId, seatIds, acquiredTicketTypes);
+      // Event-service refusals are the buyer's answer, not a gateway fault: sold out is 409 (what a load test counts as
+      // "lost the race"), any other 4xx is a plain 400 — only a real outage stays a 5xx.
+      if (err instanceof UpstreamHttpError && err.httpStatus === 409) throw new ConflictException(err.message);
+      if (err instanceof UpstreamHttpError && err.httpStatus >= 400 && err.httpStatus < 500) throw new BadRequestException(err.message);
       throw err;
     }
 
@@ -122,7 +126,7 @@ export class CartService {
       eventId: order.eventId,
       subjectUserId: userId,
       summary:
-        `Giữ ${quantity} vé, tạm tính ${vnd(order.totalAmount)} (đơn #${order.id.slice(0, 8)})` +
+        `Giữ ${quantity} vé, tạm tính ${vnd(order.totalAmount)} (giao dịch #${order.id.slice(0, 8)})` +
         (memberDiscountAmount > 0 ? ` — giảm ${vnd(memberDiscountAmount)} nhờ thẻ thành viên ${purchase.artistName}` : "") +
         (purchase.presale ? " — mua sớm dành cho thành viên" : ""),
       metadata: { quantity, totalAmount: Number(order.totalAmount), memberDiscountAmount, presale: purchase.presale },
@@ -136,19 +140,21 @@ export class CartService {
    * the cap fails fast instead of tying up a seat/GA slot first. Counts
    * every non-terminal-failed order (PENDING_PAYMENT/PAID/TICKET_ISSUED);
    * CANCELED/EXPIRED orders released their inventory and shouldn't count
-   * against the cap.
+   * against the cap, and neither do tickets the holder canceled
+   * (OrderItem.canceledAt, OrdersService.cancelTicket).
    */
   private async assertOnSaleAndWithinAccountLimit(
     userId: string,
     eventId: string,
     requestedQuantity: number,
     queueSession?: string,
+    afterQueueCheck?: () => Promise<void>,
   ): Promise<void> {
-    const event = await this.eventClient.getEvent(eventId);
-    // docs/spec/13-refund-and-anti-fraud-design.md §2.3 — sales stop the
+    const event = await this.eventClient.getEvent(eventId, { forHold: true });
+    // Sales stop the
     // moment the organizer files a cancellation request, not only once an
     // admin approves it.
-    if (event.status !== "PUBLISHED" || event.cancelRequestedAt) {
+    if (event.status !== "PUBLISHED" || !event.isPublic || event.cancelRequestedAt) {
       throw new BadRequestException("Sự kiện không còn mở bán");
     }
     // The waiting room used to gate only READING a high-demand event; a bot
@@ -156,11 +162,13 @@ export class CartService {
     if (event.highDemand && !(queueSession && (await this.eventClient.isQueueSessionAdmitted(eventId, queueSession)))) {
       throw new ForbiddenException("Sự kiện đang dùng phòng chờ — vui lòng xếp hàng trước khi giữ vé");
     }
+    await afterQueueCheck?.();
     if (event.maxTicketsPerAccount == null) return;
 
     const existingOrders = await this.prisma.order.findMany({
       where: { userId, eventId, status: { in: [OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.TICKET_ISSUED] } },
-      include: { items: true },
+      // A ticket the holder canceled (no refund) no longer counts — they may buy another one.
+      include: { items: { where: { canceledAt: null } } },
     });
     const alreadyHeld = existingOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
 

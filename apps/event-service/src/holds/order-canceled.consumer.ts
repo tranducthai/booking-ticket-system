@@ -5,10 +5,9 @@ import { HoldsService } from "./holds.service";
 
 /**
  * Event Service's half of the OrderCanceled fan-out (docs/spec/09-event-contracts.md
- * catalog: "Event Service releases the seat/restocks quantity"). Not called
- * out under any single roadmap phase explicitly — it's the other side of
- * Booking Service's RefundApproved -> OrderCanceled republish (Phase 4/5),
- * so it lands alongside that work.
+ * catalog: "Event Service releases the seat/restocks quantity") — the other
+ * side of booking-service's OrdersService.cancelTicket (a holder canceling
+ * their own ticket).
  */
 @Injectable()
 export class OrderCanceledConsumer implements OnModuleInit {

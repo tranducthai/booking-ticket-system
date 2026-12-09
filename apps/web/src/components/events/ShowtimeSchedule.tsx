@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { useMemo, useState } from "react";
 import type { Showtime, TicketType } from "../../api/types";
 import { formatVnd } from "../../lib/format";
+import type { SaleDates } from "../../lib/saleWindow";
 import { TicketTierList } from "./TicketTierList";
 
 const WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
@@ -29,6 +30,8 @@ export function ShowtimeSchedule({
   quantities,
   onQuantitiesChange,
   maxTicketsPerAccount,
+  sales,
+  presaleHours,
   onBuy,
   buying,
   error,
@@ -38,6 +41,8 @@ export function ShowtimeSchedule({
   quantities: Record<string, number>;
   onQuantitiesChange: (next: Record<string, number>) => void;
   maxTicketsPerAccount: number | null;
+  sales: SaleDates;
+  presaleHours: number;
   onBuy: () => void;
   buying: boolean;
   error: string | null;
@@ -112,9 +117,9 @@ export function ShowtimeSchedule({
           <div className="border-t border-ink-100 px-4 py-4">
             <p className="mb-3 text-sm font-bold text-ink-700">Thông tin vé</p>
             {status === "ended" ? (
-              <p className="text-sm text-ink-400">Suất diễn này đã kết thúc.</p>
+              <p className="text-sm text-ink-400">Buổi này đã kết thúc.</p>
             ) : (
-              <TicketTierList tiers={tiersOf(s.id)} quantities={quantities} onChange={setQty} maxTicketsPerAccount={maxTicketsPerAccount} />
+              <TicketTierList tiers={tiersOf(s.id)} quantities={quantities} onChange={setQty} maxTicketsPerAccount={maxTicketsPerAccount} sales={sales} presaleHours={presaleHours} />
             )}
           </div>
         )}
@@ -177,7 +182,7 @@ export function ShowtimeSchedule({
                     )}
                   >
                     <span className="block text-sm font-bold">{offset === 0 ? `Tháng ${d.getMonth() + 1}, ${d.getFullYear()}` : `Th ${d.getMonth() + 1}`}</span>
-                    <span className="block text-[11px]">{count} suất diễn</span>
+                    <span className="block text-[11px]">{count} buổi</span>
                   </button>
                 );
               })}
@@ -222,7 +227,7 @@ export function ShowtimeSchedule({
               );
             })}
           </div>
-          {monthIdx === -1 && <p className="mt-3 text-center text-sm text-ink-400">Không có suất diễn nào trong tháng này.</p>}
+          {monthIdx === -1 && <p className="mt-3 text-center text-sm text-ink-400">Không có buổi nào trong tháng này.</p>}
         </div>
       )}
 

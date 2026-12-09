@@ -19,7 +19,7 @@ import { frontendUrl } from "./frontend-url";
 const formatWhen = (iso: string) => new Date(iso).toLocaleString("vi-VN", { dateStyle: "full", timeStyle: "short" });
 
 /**
- * docs/spec/13-refund-and-anti-fraud-design.md §2.3/§2.4 — tells every
+ * Tells every
  * ticket holder (email + in-app) that their event was canceled or moved.
  * Recipients come from ticket-service; for a cancellation it is asked to
  * include tickets voided BY the cancellation, since ticket-service's own
@@ -59,19 +59,18 @@ export class EventLifecycleConsumer implements OnModuleInit {
       userId: organizerId,
       type: NotificationType.EVENT_CANCELED,
       title: "Sự kiện đã bị hủy",
-      body: `"${title}" đã bị hủy. Toàn bộ vé đã bán đang được hoàn tiền tự động.`,
+      body: `"${title}" đã bị hủy. Toàn bộ vé đã bán đã bị vô hiệu hóa.`,
       data: { eventId },
     });
     const holders = await this.ticketClient.attendeeUserIds(eventId, true);
-    await this.notifyAll(holders, eventId, title, NotificationType.EVENT_CANCELED, "Sự kiện đã bị hủy", `"${title}" đã bị hủy — vé của bạn sẽ được hoàn 100% tự động.`, (fullName) =>
+    await this.notifyAll(holders, eventId, title, NotificationType.EVENT_CANCELED, "Sự kiện đã bị hủy", `"${title}" đã bị hủy — vé của bạn đã bị vô hiệu hóa.`, (fullName) =>
       eventCanceledEmail({ fullName, eventTitle: title, reason, ordersUrl: `${frontendUrl(this.config)}/orders` }),
     );
   }
 
   private async onPostponed(envelope: EventEnvelope<EventPostponedPayload>): Promise<void> {
-    const { eventId, title, newStartTime, refundWindowEndsAt } = envelope.payload;
+    const { eventId, title, newStartTime } = envelope.payload;
     const newWhen = formatWhen(newStartTime);
-    const refundDeadline = formatWhen(refundWindowEndsAt);
     const holders = await this.ticketClient.attendeeUserIds(eventId);
     await this.notifyAll(
       holders,
@@ -79,8 +78,8 @@ export class EventLifecycleConsumer implements OnModuleInit {
       title,
       NotificationType.EVENT_POSTPONED,
       "Sự kiện đổi lịch",
-      `"${title}" dời sang ${newWhen}. Vé vẫn có hiệu lực; có thể hoàn 100% trước ${refundDeadline}.`,
-      (fullName) => eventPostponedEmail({ fullName, eventTitle: title, newWhen, refundDeadline, ordersUrl: `${frontendUrl(this.config)}/orders` }),
+      `"${title}" dời sang ${newWhen}. Vé của bạn vẫn có hiệu lực cho ngày mới.`,
+      (fullName) => eventPostponedEmail({ fullName, eventTitle: title, newWhen, ordersUrl: `${frontendUrl(this.config)}/orders` }),
     );
   }
 

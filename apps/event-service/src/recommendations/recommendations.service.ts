@@ -57,7 +57,7 @@ export class RecommendationsService {
     if (!anchorRow) throw new NotFoundException("Event not found");
 
     const rows = await this.prisma.event.findMany({
-      where: { status: EventStatus.PUBLISHED, endTime: { gt: new Date() }, id: { not: eventId } },
+      where: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: new Date() }, id: { not: eventId } },
       include: EVENT_FOR_RECS,
       orderBy: { startTime: "asc" },
       take: CANDIDATE_POOL,

@@ -57,7 +57,7 @@ export class HoldsSweeperService {
           targetId: order.id,
           eventId: order.eventId,
           subjectUserId: order.userId,
-          summary: `Đơn #${order.id.slice(0, 8)} hết thời gian giữ chỗ — đã xóa`,
+          summary: `Giao dịch #${order.id.slice(0, 8)} hết thời gian giữ chỗ — đã xóa`,
         });
       } catch (err) {
         // Left PENDING_PAYMENT — picked up again next tick rather than silently dropped.

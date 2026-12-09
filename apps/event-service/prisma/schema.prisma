@@ -59,6 +59,8 @@ model Category {
 
 model Event {
   id                   String      @id @default(uuid())
+  // Shown on the buyers' site only while true. Off by default: an approved / created event is made public on purpose.
+  isPublic             Boolean     @default(false)
   organizerId          String // ID-only reference into user-service
   categoryId           String
   category             Category    @relation(fields: [categoryId], references: [id])
@@ -184,6 +186,8 @@ model Artist {
   bio            String?
   socialLinks    Json?
   isVerified     Boolean      @default(false)
+  // Paused by whoever manages the artist: hidden from public lists, no new card sales, not added to new lineups.
+  isPaused       Boolean      @default(false)
   status         ArtistStatus @default(APPROVED)
   rejectedReason String?
   createdAt      DateTime     @default(now())
@@ -324,6 +328,17 @@ model TicketType {
   @@index([showtimeId])
 }
 
+/// A hall design (canvas + zones, with cells / standing areas) an organizer saved to reuse on other events.
+model SeatMapTemplate {
+  id        String   @id @default(uuid())
+  ownerId   String // ID-only reference into user-service: the organizer (or admin) who saved it
+  name      String
+  data      Json // the CreateSeatMapDto payload: { canvas, zones[] }
+  createdAt DateTime @default(now())
+
+  @@index([ownerId])
+}
+
 model SeatMap {
   id         String     @id @default(uuid())
   eventId    String     @unique
@@ -347,6 +362,8 @@ model SeatZone {
   isGeneral  Boolean     @default(false)
   capacity   Int?
   color      String? // "#rrggbb" — how the zone's seats are painted on the hall map
+  // Standing zones only: the cells ({r,c}[]) the zone covers on the hall canvas — a coloured area, no seats on it.
+  areaCells  Json?
   seats      Seat[]
   ticketType TicketType? // standing zones only: the tier that sells it by quantity
 }

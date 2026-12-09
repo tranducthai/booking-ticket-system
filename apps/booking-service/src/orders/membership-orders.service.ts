@@ -10,8 +10,8 @@ import { OrderFulfillmentService } from "./order-fulfillment.service";
 /**
  * Buying an artist's membership card ("Thẻ thành viên"): an Order of kind
  * MEMBERSHIP, paid through the same payment-service checkout as tickets.
- * A free plan is fulfilled on the spot. Buying while a card still runs is a
- * renewal — event-service chains the new card after the current one.
+ * A free plan is fulfilled on the spot. Renewing is only possible once the
+ * current card has expired (or was canceled).
  */
 @Injectable()
 export class MembershipOrdersService {
@@ -30,6 +30,7 @@ export class MembershipOrdersService {
   async checkout(userId: string, planId: string) {
     const plan = await this.eventClient.membershipPlan(planId, userId);
     if (!plan.isActive) throw new BadRequestException("Thẻ thành viên này đang tạm ngừng đăng ký");
+    if (plan.activeUntil) throw new BadRequestException("Thẻ của bạn vẫn còn hạn — chỉ gia hạn được sau khi thẻ hết hạn");
 
     // A second click (or a second tab) lands on the same unpaid order.
     const pending = await this.prisma.order.findFirst({
@@ -56,7 +57,7 @@ export class MembershipOrdersService {
       targetType: "order",
       targetId: order.id,
       subjectUserId: userId,
-      summary: `${plan.activeUntil ? "Gia hạn" : "Đăng ký"} ${order.itemLabel}, ${plan.price === 0 ? "miễn phí" : vnd(plan.price)} (đơn #${order.id.slice(0, 8)})`,
+      summary: `Đăng ký ${order.itemLabel}, ${plan.price === 0 ? "miễn phí" : vnd(plan.price)} (giao dịch #${order.id.slice(0, 8)})`,
     });
 
     if (plan.price > 0) return order;

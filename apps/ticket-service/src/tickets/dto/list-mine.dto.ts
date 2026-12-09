@@ -14,7 +14,7 @@ export class ListMineDto {
   @Min(1)
   limit?: number = 20;
 
-  /** Only tickets of this event — the order page's per-ticket refund picker. */
+  /** Only tickets of this event. */
   @IsOptional()
   @IsUUID()
   eventId?: string;

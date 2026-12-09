@@ -70,22 +70,22 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
         mode === "single" ? (form.date ? null : "Chọn ngày diễn") : !form.from || !form.to ? "Chọn khoảng ngày" : null,
         mode === "series" && form.from && form.to && form.to < form.from ? "Ngày kết thúc chuỗi phải sau ngày bắt đầu" : null,
         mode === "series" && form.from && form.to && items.length === 0 ? "Không có ngày nào khớp các thứ đã chọn" : null,
-        items.length > 120 ? "Tối đa 120 suất diễn mỗi lần thêm" : null,
-        items.some((it) => new Date(it.startTime).getTime() <= Date.now()) ? "Giờ bắt đầu suất diễn phải sau thời điểm hiện tại" : null,
+        items.length > 120 ? "Tối đa 120 buổi mỗi lần thêm" : null,
+        items.some((it) => new Date(it.startTime).getTime() <= Date.now()) ? "Giờ bắt đầu buổi phải sau thời điểm hiện tại" : null,
       );
       return eventsApi.showtimes.create(event.id, { items, copyTicketTypesFrom: form.copyFrom || undefined });
     },
     onSuccess: (created) => {
-      setNotice(`Đã thêm ${created.length} suất diễn.`);
+      setNotice(`Đã thêm ${created.length} buổi.`);
       setError(null);
       void refresh();
     },
-    onError: (err) => setError(apiErrorMessage(err, "Không thể thêm suất diễn.")),
+    onError: (err) => setError(apiErrorMessage(err, "Không thể thêm buổi.")),
   });
   const remove = useMutation({
     mutationFn: (id: string) => eventsApi.showtimes.remove(id),
     onSuccess: () => void refresh(),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể xóa suất diễn.")),
+    onError: (err) => setError(apiErrorMessage(err, "Không thể xóa buổi.")),
   });
 
   function onSubmit(e: FormEvent) {
@@ -93,7 +93,7 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
     setNotice(null);
     const n = slots().length;
     if (n === 0) return setError("Không có ngày nào phù hợp — kiểm tra lại khoảng ngày / thứ trong tuần.");
-    if (n > 120) return setError("Tối đa 120 suất mỗi lần thêm.");
+    if (n > 120) return setError("Tối đa 120 buổi mỗi lần thêm.");
     create.mutate();
   }
 
@@ -104,8 +104,8 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
       <h3 className="text-base font-bold text-ink-800">Lịch diễn</h3>
       <p className="mt-1 text-sm text-ink-500">
         {showtimes.length === 0
-          ? "Sự kiện đang diễn một suất. Thêm suất diễn nếu sự kiện diễn ra nhiều ngày / nhiều khung giờ — mỗi suất có hạng vé và số lượng riêng."
-          : `${showtimes.length} suất diễn — thời gian sự kiện được tính tự động từ suất sớm nhất đến suất muộn nhất.`}
+          ? "Sự kiện đang diễn một buổi. Thêm buổi nếu sự kiện diễn ra nhiều ngày / nhiều khung giờ — mỗi buổi có hạng vé và số lượng riêng."
+          : `${showtimes.length} buổi — thời gian sự kiện được tính tự động từ buổi sớm nhất đến buổi muộn nhất.`}
       </p>
 
       {showtimes.length > 0 && (
@@ -123,9 +123,9 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
                   {own.length} hạng vé · {sold}/{total} vé
                   <button
                     type="button"
-                    onClick={() => confirm("Xóa suất diễn này cùng các hạng vé của nó?") && remove.mutate(s.id)}
+                    onClick={() => confirm("Xóa buổi này cùng các hạng vé của nó?") && remove.mutate(s.id)}
                     disabled={sold > 0 || remove.isPending}
-                    title={sold > 0 ? "Đã bán vé — không thể xóa" : "Xóa suất"}
+                    title={sold > 0 ? "Đã bán vé — không thể xóa" : "Xóa buổi"}
                     className="text-xs font-semibold text-red-600 hover:underline disabled:cursor-not-allowed disabled:text-ink-300 disabled:no-underline"
                   >
                     Xóa
@@ -146,7 +146,7 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
               onClick={() => setMode(m)}
               className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${mode === m ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-600"}`}
             >
-              {m === "single" ? "Thêm 1 suất" : "Thêm nhiều suất"}
+              {m === "single" ? "Thêm 1 buổi" : "Thêm nhiều buổi"}
             </button>
           ))}
         </div>
@@ -208,7 +208,7 @@ export function ShowtimeManager({ event }: { event: EventItem }) {
         {error && <p className="text-sm text-red-600">{error}</p>}
         {notice && <p className="text-sm text-emerald-600">{notice}</p>}
         <button type="submit" disabled={create.isPending || preview === 0} className="btn-primary">
-          {create.isPending ? "Đang thêm..." : preview > 1 ? `Thêm ${preview} suất diễn` : "Thêm suất diễn"}
+          {create.isPending ? "Đang thêm..." : preview > 1 ? `Thêm ${preview} buổi` : "Thêm buổi"}
         </button>
       </form>
     </div>

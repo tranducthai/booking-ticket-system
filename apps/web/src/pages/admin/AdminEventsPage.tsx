@@ -3,26 +3,31 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { apiErrorMessage } from "../../api/client";
-import { EVENT_STATUS_LABEL, EVENT_STATUS_TONE, eventsApi } from "../../api/events";
+import { EVENT_STATUS_TONE, eventStatusLabel, eventsApi } from "../../api/events";
 import type { EventStatus } from "../../api/types";
-import { Badge } from "../../components/ui/Badge";
+import { StatusBadge } from "../../components/ui/StatusBadge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { formatDateTime } from "../../lib/format";
+import { Pagination } from "../../components/ui/Pagination";
 
-const TABS: { value: EventStatus | ""; label: string }[] = [
+/** A tab is either a plain status or one of the two views of an approved event. */
+type TabKey = EventStatus | "" | "public";
+const TABS: { value: TabKey; label: string }[] = [
   { value: "", label: "Tất cả" },
-  { value: "PUBLISHED", label: "Đang bán" },
+  { value: "public", label: "Đã công khai" },
   { value: "PENDING_APPROVAL", label: "Chờ duyệt" },
   { value: "DRAFT", label: "Nháp" },
   { value: "REJECTED", label: "Bị từ chối" },
   { value: "CANCELED", label: "Đã hủy" },
 ];
+const filterOf = (tab: TabKey): { status?: EventStatus; view?: "draft" | "public" } =>
+  tab === "public" ? { view: "public" } : tab === "DRAFT" ? { view: "draft" } : { status: tab || undefined };
 const PAGE_SIZE = 20;
 
 export function AdminEventsPage() {
   const [search, setSearch] = useSearchParams();
-  const status = (search.get("trang-thai") ?? "") as EventStatus | "";
+  const status = (search.get("trang-thai") ?? "") as TabKey;
   const organizerId = search.get("partner") ?? "";
   const page = Number(search.get("trang") ?? 1);
   const [q, setQ] = useState(search.get("q") ?? "");
@@ -46,6 +51,16 @@ export function AdminEventsPage() {
     },
     onError: (err) => setApproveError(apiErrorMessage(err, "Không thể duyệt sự kiện.")),
   });
+  const restore = useMutation({
+    mutationFn: (id: string) => eventsApi.restore(id),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin"] }),
+    onError: (err) => alert(apiErrorMessage(err, "Không thể hoàn tác.")),
+  });
+  const publish = useMutation({
+    mutationFn: ({ id, approved }: { id: string; approved: boolean }): Promise<unknown> => (approved ? eventsApi.setPublic(id, true) : eventsApi.publishNow(id)),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["admin"] }),
+    onError: (err) => alert(apiErrorMessage(err, "Không thể công khai sự kiện.")),
+  });
 
   const { data: organizers } = useQuery({ queryKey: ["admin", "organizers"], queryFn: fetchOrganizers });
   const organizerName = (id: string) => organizers?.find((o) => o.id === id)?.fullName ?? "—";
@@ -54,7 +69,7 @@ export function AdminEventsPage() {
     queryKey: ["admin", "events", status, organizerId, search.get("q") ?? "", page],
     queryFn: () =>
       eventsApi.adminList({
-        status: status || undefined,
+        ...filterOf(status),
         organizerId: organizerId || undefined,
         q: search.get("q") || undefined,
         page,
@@ -66,7 +81,7 @@ export function AdminEventsPage() {
     queryKey: ["admin", "events", "counts", organizerId],
     queryFn: async () => {
       const entries = await Promise.all(
-        TABS.map(async (t) => [t.value, (await eventsApi.adminList({ status: t.value || undefined, organizerId: organizerId || undefined, limit: 1 })).total] as const),
+        TABS.map(async (t) => [t.value, (await eventsApi.adminList({ ...filterOf(t.value), organizerId: organizerId || undefined, limit: 1 })).total] as const),
       );
       return Object.fromEntries(entries) as Record<string, number>;
     },
@@ -87,14 +102,12 @@ export function AdminEventsPage() {
         </Link>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto border-b border-ink-100">
+      <div className="segmented">
         {TABS.map((t) => (
           <button
             key={t.label}
             onClick={() => update({ "trang-thai": t.value })}
-            className={`-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold ${
-              status === t.value ? "border-brand-500 text-brand-600" : "border-transparent text-ink-500 hover:text-ink-800"
-            }`}
+            className={`segment ${status === t.value ? "segment-active" : ""}`}
           >
             {t.label}
             {counts && <span className="ml-1.5 text-xs text-ink-400">{counts[t.value] ?? 0}</span>}
@@ -130,25 +143,25 @@ export function AdminEventsPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="Không có sự kiện nào phù hợp" />
       ) : (
-        <div className="card overflow-x-auto">
+        <div className="table-card">
           {approveError && <p className="m-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{approveError}</p>}
-          <table className="w-full text-sm">
-            <thead className="bg-ink-50 text-left text-xs uppercase text-ink-400">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Sự kiện</th>
-                <th className="px-4 py-3">Ban tổ chức</th>
-                <th className="px-4 py-3">Thời gian</th>
-                <th className="px-4 py-3">Đã bán</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th>Sự kiện</th>
+                <th>Ban tổ chức</th>
+                <th>Thời gian</th>
+                <th>Đã bán</th>
+                <th>Trạng thái</th>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((e) => {
                 const pct = e.ticketsTotal > 0 ? Math.round((e.ticketsSold / e.ticketsTotal) * 100) : 0;
                 return (
-                  <tr key={e.id} className="border-t border-ink-100 align-top">
-                    <td className="px-4 py-3">
+                  <tr key={e.id}>
+                    <td>
                       <Link to={`/admin/events/${e.id}`} className="font-semibold text-ink-900 hover:text-brand-600">
                         {e.title}
                       </Link>
@@ -156,13 +169,13 @@ export function AdminEventsPage() {
                         {e.category?.name} · {e.venueName}
                       </p>
                     </td>
-                    <td className="px-4 py-3 text-ink-600">
+                    <td className="text-ink-600">
                       <button onClick={() => update({ "partner": e.organizerId })} className="hover:text-brand-600 hover:underline">
                         {organizerName(e.organizerId)}
                       </button>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-ink-600">{formatDateTime(e.startTime)}</td>
-                    <td className="px-4 py-3">
+                    <td className="whitespace-nowrap text-ink-600">{formatDateTime(e.startTime)}</td>
+                    <td>
                       <p className="whitespace-nowrap font-semibold text-ink-800">
                         {e.ticketsSold}/{e.ticketsTotal}
                       </p>
@@ -170,29 +183,43 @@ export function AdminEventsPage() {
                         <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
                       </div>
                     </td>
-                    <td className="px-4 py-3">
-                      <Badge tone={EVENT_STATUS_TONE[e.status]}>{EVENT_STATUS_LABEL[e.status]}</Badge>
+                    <td>
+                      <StatusBadge tone={e.status === "PUBLISHED" && !e.isPublic ? "warning" : EVENT_STATUS_TONE[e.status]}>{eventStatusLabel(e)}</StatusBadge>
                       {e.cancelRequestedAt && e.status === "PUBLISHED" && (
                         <p className="mt-1 text-xs font-semibold text-amber-600">Đang yêu cầu hủy</p>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right">
-                      <Link to={`/admin/events/${e.id}`} className="font-semibold text-brand-600 hover:underline">
-                        Quản lý
-                      </Link>
-                      {["DRAFT", "REJECTED", "PENDING_APPROVAL"].includes(e.status) && (
+                    <td className="whitespace-nowrap text-right">
+                      {e.status === "CANCELED" && (
                         <button
-                          onClick={() => confirm(`Duyệt và đăng bán "${e.title}" ngay?`) && approve.mutate(e.id)}
+                          onClick={() =>
+                            confirm(
+                              `Hoàn tác hủy "${e.title}"? Sự kiện trở về Nháp. Vé đã bị vô hiệu khi hủy KHÔNG được khôi phục, và việc hoàn tiền đã tạo vẫn giữ nguyên.`,
+                            ) && restore.mutate(e.id)
+                          }
+                          disabled={restore.isPending}
+                          className="font-semibold text-brand-600 hover:underline"
+                        >
+                          Hoàn tác
+                        </button>
+                      )}
+                      {e.status === "PENDING_APPROVAL" && (
+                        <button
+                          onClick={() => confirm(`Duyệt "${e.title}"? Sự kiện sẽ ở trạng thái Nháp, bấm "Công khai" mới đăng bán.`) && approve.mutate(e.id)}
                           disabled={approve.isPending}
                           className="ml-3 font-semibold text-emerald-600 hover:underline"
                         >
                           Duyệt
                         </button>
                       )}
-                      {(e.status === "PUBLISHED" || e.status === "CANCELED") && (
-                        <a href={`/events/${e.id}`} target="_blank" rel="noreferrer" className="ml-3 text-ink-500 hover:underline">
-                          Xem ↗
-                        </a>
+                      {(e.status === "DRAFT" || e.status === "REJECTED" || (e.status === "PUBLISHED" && !e.isPublic)) && (
+                        <button
+                          onClick={() => confirm(`Công khai và đăng bán "${e.title}"?`) && publish.mutate({ id: e.id, approved: e.status === "PUBLISHED" })}
+                          disabled={publish.isPending}
+                          className="ml-3 font-semibold text-emerald-600 hover:underline"
+                        >
+                          Công khai
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -203,19 +230,7 @@ export function AdminEventsPage() {
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-end gap-2 text-sm">
-          <button disabled={page <= 1} onClick={() => update({ trang: String(page - 1) })} className="btn-ghost">
-            ← Trước
-          </button>
-          <span className="text-ink-500">
-            Trang {page}/{totalPages}
-          </span>
-          <button disabled={page >= totalPages} onClick={() => update({ trang: String(page + 1) })} className="btn-ghost">
-            Sau →
-          </button>
-        </div>
-      )}
+      <Pagination page={page} pages={totalPages} onChange={(p) => update({ trang: String(p) })} />
     </div>
   );
 }

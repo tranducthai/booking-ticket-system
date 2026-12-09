@@ -65,7 +65,7 @@ export class OrderPaidConsumer implements OnModuleInit {
       userId,
       type: NotificationType.ORDER_PAID,
       title: "Thanh toán thành công",
-      body: `Đơn hàng #${orderId.slice(0, 8)} đã thanh toán. Vé điện tử sẽ có ngay sau đây.`,
+      body: `Giao dịch #${orderId.slice(0, 8)} đã thanh toán. Vé điện tử sẽ có ngay sau đây.`,
       data: { orderId },
     });
   }

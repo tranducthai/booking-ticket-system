@@ -5,7 +5,7 @@
 
 ## 1. Thiết kế cơ sở dữ liệu (ERD)
 
-13 bảng: `USERS`, `CATEGORIES`, `EVENTS`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `ORDERS`, `ORDER_ITEMS`, `TICKETS`, `PAYMENTS`, `DISCOUNT_CODES`, `REFUNDS`.
+12 bảng: `USERS`, `CATEGORIES`, `EVENTS`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `ORDERS`, `ORDER_ITEMS`, `TICKETS`, `PAYMENTS`, `DISCOUNT_CODES` (không dùng bảng hoàn tiền nào — vé không bao giờ được hoàn tiền).
 
 *(Sơ đồ ERD đầy đủ đã được trình bày trong quá trình trao đổi — có thể dựng lại bằng dbdiagram.io hoặc MySQL Workbench cho báo cáo. Schema chi tiết từng trường theo từng bảng nằm ở [07-database-schema.md](07-database-schema.md).)*
 
@@ -32,7 +32,6 @@ Cột `EVENTS.ticket_mode` (giá trị `general` hoặc `seatmap`) cho ứng d�
 | `ORDER_ITEMS` | Từng vé/ghế trong một đơn hàng — cầu nối giữa 2 mô hình bán vé |
 | `TICKETS` | Vé điện tử QR — quan hệ 1-1 với `ORDER_ITEMS` |
 | `PAYMENTS` | Tách riêng khỏi `ORDERS` để hỗ trợ nhiều lần thử thanh toán cho cùng một đơn |
-| `REFUNDS` | Yêu cầu hoàn tiền, liên kết tới `ORDERS` |
 | `DISCOUNT_CODES` | Mã giảm giá theo từng sự kiện |
 
 ### Lưu ý khi triển khai
@@ -55,7 +54,7 @@ Client → API Gateway → 6 microservice nghiệp vụ → Message broker.
 | **User Service** | `USERS` | Đăng ký/đăng nhập, JWT, phân quyền 3 vai trò |
 | **Event Service** | `EVENTS`, `CATEGORIES`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `DISCOUNT_CODES` | Nguồn sự thật cho cấu trúc sự kiện & sơ đồ ghế, tìm kiếm/lọc sự kiện |
 | **Booking Service** | `ORDERS`, `ORDER_ITEMS` | Giỏ hàng, giữ chỗ tạm thời qua Redis (TTL), khởi động luồng đặt vé và cập nhật trạng thái đơn khi nhận sự kiện từ broker |
-| **Payment Service** | `PAYMENTS`, `REFUNDS` | Tích hợp cổng thanh toán ngoài, xử lý webhook, hoàn tiền |
+| **Payment Service** | `PAYMENTS` | Tích hợp cổng thanh toán ngoài, xử lý webhook (không hoàn tiền) |
 | **Ticket Service** | `TICKETS` | Sinh mã QR có chữ ký số, xử lý check-in tại sự kiện |
 | **Notification Service** | (không sở hữu bảng nghiệp vụ) | Lắng nghe sự kiện hệ thống, gửi email/SMS |
 
@@ -75,7 +74,7 @@ Client → API Gateway → 6 microservice nghiệp vụ → Message broker.
 
 Đầy đủ cấu trúc payload và lý do cho chuỗi 3 chặng này (thay vì để mọi service cùng lắng nghe trực tiếp `PaymentSucceeded`) nằm trong [09-event-contracts.md](09-event-contracts.md); các REST endpoint cụ thể phía sau bước 1-2 nằm trong [08-api-contracts.md](08-api-contracts.md).
 
-Nếu một bước thất bại (ví dụ sinh vé lỗi), hệ thống có thể retry hoặc phát một sự kiện bù trừ (compensating event, ví dụ hoàn tiền tự động) mà không cần các service gọi trực tiếp lẫn nhau theo chuỗi — đây là điểm kỹ thuật đáng nhấn mạnh trong báo cáo vì thể hiện hiểu biết về **Saga pattern**, một chủ đề quan trọng khi thiết kế microservices có giao dịch xuyên nhiều service.
+Nếu một bước thất bại (ví dụ sinh vé lỗi), hệ thống có thể retry hoặc phát một sự kiện bù trừ (compensating event, ví dụ hủy đơn và đánh dấu khoản thanh toán để xử lý thủ công) mà không cần các service gọi trực tiếp lẫn nhau theo chuỗi — đây là điểm kỹ thuật đáng nhấn mạnh trong báo cáo vì thể hiện hiểu biết về **Saga pattern**, một chủ đề quan trọng khi thiết kế microservices có giao dịch xuyên nhiều service.
 
 **Lưu ý thuật ngữ:** đây là **Saga kiểu choreography** (biên đạo) — mỗi service tự lắng nghe sự kiện trên broker và tự quyết định hành động tiếp theo của mình, **không có một service trung tâm điều phối** toàn bộ luồng. Điều này khác với **Saga kiểu orchestration**, nơi một orchestrator (ví dụ chính Booking Service) gọi tuần tự từng service và ra lệnh, đồng thời tự quyết định các bước bù trừ khi có lỗi. Đây là câu hỏi hội đồng thường hỏi khi thấy từ "Saga" xuất hiện trong báo cáo — câu trả lời đúng ở đây là hệ thống đang dùng choreography.
 

@@ -3,7 +3,7 @@
 // responses rather than the docs alone where the two differ (e.g. seat map is one
 // combined endpoint today, not layout+state — that split is Phase 8b, not yet built).
 
-export type Role = "CUSTOMER" | "ORGANIZER" | "ADMIN";
+export type Role = "CUSTOMER" | "ORGANIZER" | "ADMIN" | "CHECKER";
 
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 
@@ -52,6 +52,8 @@ export type EventStatus = "DRAFT" | "PENDING_APPROVAL" | "PUBLISHED" | "REJECTED
 
 export interface EventItem {
   id: string;
+  /** Shown on the buyers' site only while true (an approved event is made public on purpose). */
+  isPublic?: boolean;
   organizerId: string;
   categoryId: string;
   category?: Category;
@@ -86,16 +88,11 @@ export interface EventItem {
   highDemand: boolean;
   /** Organizer opt-in: artist membership cards give presale + discount on this event. */
   memberBenefits?: boolean;
-  /** Organizer reopened unsold tickets after the sales deadline, until this time. */
-  lateSalesUntil?: string | null;
-  refundPolicy: RefundPolicy | null;
-  // docs/spec/13-refund-and-anti-fraud-design.md §2.3/§2.4
   cancelRequestedAt: string | null;
   cancelRequestReason: string | null;
   canceledAt: string | null;
   cancelReason: string | null;
   postponedAt: string | null;
-  refundWindowEndsAt: string | null;
   createdAt: string;
   showtimes?: Showtime[]; // GET /events/:id only — empty for a single-date event
   ticketTypes?: TicketType[]; // included by GET /events/:id (event-service events.service.ts findById), not by the search/list endpoints
@@ -132,20 +129,7 @@ export interface ArtistDetail extends Artist {
   upcomingEvents: EventItem[];
   /** Most recent shows that already ended (newest first). */
   pastEvents: EventItem[];
-  followerCount: number;
-  postCount: number;
   membershipPlan: MembershipPlan | null;
-}
-
-/** A post on the artist page. `locked`: members-only and the viewer isn't a member — content/image are null. */
-export interface ArtistPost {
-  id: string;
-  artistId: string;
-  content: string | null;
-  imageUrl: string | null;
-  membersOnly: boolean;
-  locked: boolean;
-  createdAt: string;
 }
 
 /** An artist's fan-club card offer (event-service ArtistMembershipPlan). price "0" = free registration. */
@@ -174,7 +158,7 @@ export interface Membership {
   startsAt: string;
   expiresAt: string;
   canceledAt: string | null;
-  artist: { id: string; name: string; avatarUrl: string | null };
+  artist: { id: string; name: string; avatarUrl: string | null; coverUrl?: string | null };
   plan: { name: string; benefits: string | null };
 }
 
@@ -242,6 +226,8 @@ export interface SeatZone {
   color?: string | null;
   /** Standing zone: the ticket type sold by quantity for it (event-service seat-map layout). */
   ticketTypeId?: string | null;
+  /** Standing zone: the canvas cells it covers (a drawn area, no seats on it). */
+  areaCells?: Array<{ r: number; c: number }>;
   seats: Seat[];
 }
 
@@ -266,6 +252,8 @@ export interface SeatMapLayoutZone {
   color?: string | null;
   /** Standing zone: the ticket type sold by quantity for it (event-service seat-map layout). */
   ticketTypeId?: string | null;
+  /** Standing zone: the canvas cells it covers (a drawn area, no seats on it). */
+  areaCells?: Array<{ r: number; c: number }>;
   seats: Array<{ id: string; row: string; number: string; gridRow?: number | null; gridCol?: number | null }>;
 }
 
@@ -285,20 +273,6 @@ export interface WaitingRoomStatus {
   queueLength?: number;
 }
 
-export interface DiscountCode {
-  id: string;
-  eventId: string;
-  code: string;
-  discountType: "PERCENT" | "FIXED";
-  value: string;
-  quantityTotal: number;
-  quantityUsed: number;
-  validFrom: string | null;
-  validTo: string | null;
-  isActive: boolean;
-  createdAt: string;
-}
-
 export type OrderStatus = "PENDING_PAYMENT" | "PAID" | "TICKET_ISSUED" | "CANCELED" | "EXPIRED";
 
 export interface OrderItem {
@@ -308,8 +282,12 @@ export interface OrderItem {
   seatId: string | null;
   price: string;
   quantity: number;
-  /** Set once a (per-ticket) refund paid this ticket back. */
+  /** Legacy: set when a refund paid this ticket back (the refund flow no longer exists). */
   refundedAt: string | null;
+  /** Set when the holder canceled this ticket themselves (no refund). */
+  canceledAt?: string | null;
+  /** Set once the ticket was resold to someone else. */
+  transferredAt?: string | null;
 }
 
 export interface Order {
@@ -329,8 +307,6 @@ export interface Order {
   discountCode: string | null;
   discountAmount: string;
   totalAmount: string;
-  /** Sum paid back so far by per-ticket refunds. */
-  refundedAmount: string;
   expiresAt: string | null;
   createdAt: string;
   items: OrderItem[];
@@ -392,88 +368,8 @@ export interface BankTransferInstructions {
   transferContent: string;
 }
 
-export type RefundStatus =
-  | "REQUESTED"
-  | "NEED_INFO"
-  | "APPROVED"
-  | "PROCESSING"
-  | "COMPLETED"
-  | "FAILED"
-  | "REJECTED"
-  | "ESCALATED"
-  | "REJECTED_FINAL"
-  | "WITHDRAWN";
-
-export type RefundKind = "CUSTOMER_REQUEST" | "EVENT_CANCELED" | "EVENT_POSTPONED" | "SYSTEM_ERROR";
-
-export type RefundReasonCategory = "PERSONAL" | "SCHEDULE_CONFLICT" | "MEDICAL" | "EVENT_ISSUE" | "OTHER";
-
-/** Event.refundPolicy — mirrors RefundPolicy in libs/event-contracts. */
-export interface RefundPolicy {
-  customerRefundable: boolean;
-  tiers: Array<{ minHoursBefore: number; percent: number }>;
-  /** Eligible customer requests are approved and paid out immediately, no organizer review. */
-  autoApprove?: boolean;
-}
-
-export interface RefundAuditLog {
-  id: string;
-  actorId: string;
-  action: string;
-  fromStatus: string | null;
-  toStatus: string | null;
-  note: string | null;
-  createdAt: string;
-}
-
-export interface Refund {
-  id: string;
-  paymentId: string;
-  orderId: string;
-  eventId: string | null;
-  userId: string | null;
-  kind: RefundKind;
-  reasonCategory: RefundReasonCategory | null;
-  reason: string;
-  /** Tickets (order items) this refund covers; empty = the whole order. */
-  orderItemIds: string[];
-  grossAmount: string | null;
-  refundPercent: number;
-  amount: string;
-  feeAmount: string;
-  status: RefundStatus;
-  requestedBy: string;
-  decidedBy: string | null;
-  rejectReason: string | null;
-  infoRequest: string | null;
-  slaDueAt: string | null;
-  escalatedAt: string | null;
-  lastError: string | null;
-  createdAt: string;
-  decidedAt: string | null;
-  completedAt: string | null;
-  auditLogs: RefundAuditLog[];
-  /** Which gateway took the money — "sepay" refunds are transferred back by hand. */
-  payment?: { method: string };
-}
-
-/** GET /payment/refunds/quote — see apps/payment-service/src/refunds/refund-policy.ts. */
-export type RefundQuote =
-  | {
-      eligible: true;
-      kind: RefundKind;
-      percent: number;
-      grossAmount: number;
-      amount: number;
-      feeAmount: number;
-      autoApprove: boolean;
-      /** The tickets this quote is for. */
-      orderItemIds: string[];
-    }
-  | { eligible: false; message: string };
-
-/** RESALE_LISTED: up for resale — locked (no check-in, no refund) until sold or withdrawn. */
-export type TicketStatus = "ISSUED" | "REFUND_PENDING" | "RESALE_LISTED" | "USED" | "CANCELED";
+/** RESALE_LISTED: up for resale — locked (no check-in, no cancel) until sold or withdrawn. */
+export type TicketStatus = "ISSUED" | "RESALE_LISTED" | "USED" | "CANCELED";
 
 /** List endpoints never include the QR (docs/spec/13 §3.4); only the owner's single-ticket read does. */
 export interface Ticket {
@@ -515,9 +411,6 @@ export type NotificationType =
   | "EVENT_REMINDER"
   | "EVENT_APPROVED"
   | "EVENT_REJECTED"
-  | "REFUND_APPROVED"
-  | "REFUND_REJECTED"
-  | "REFUND_INFO_REQUESTED"
   | "EVENT_CANCELED"
   | "EVENT_POSTPONED";
 
@@ -525,7 +418,6 @@ export type NotificationType =
 export interface NotificationData {
   orderId?: string;
   eventId?: string;
-  refundId?: string;
 }
 
 export interface AppNotification {
@@ -553,6 +445,8 @@ export interface ResaleListing {
   status: ResaleStatus;
   soldAt: string | null;
   createdAt: string;
+  /** Only on the seller's own listings: when an admin confirmed the money was sent. */
+  paidOutAt?: string | null;
   /** Only on the seller's own listings. */
   ticketId?: string;
   feeAmount?: string;
@@ -565,29 +459,67 @@ export type StatsBucket = "hour" | "day" | "month";
 export interface OrganizerStats {
   bucket: StatsBucket;
   totals: {
+    /** Tickets + membership cards, net of completed refunds. */
     revenue: number;
+    ticketRevenue: number;
+    membershipRevenue: number;
+    membershipOrders: number;
+    /** Paid orders that got money back (fully or partly). */
+    refundedOrders: number;
+    /** Everything collected, before refunds. */
     grossRevenue: number;
     refundedAmount: number;
     discountAmount: number;
     orders: number;
     buyers: number;
     repeatBuyers: number;
+    /** Tickets still held — not refunded, not canceled by their holder. */
     ticketsSold: number;
     ticketsRefunded: number;
+    /** Tickets their holder gave up (no refund: the money stays in revenue; the seat went back on sale). */
+    ticketsCanceled: number;
     averageOrderValue: number;
     /** % of orders placed in the range that got paid. */
     conversionRate: number;
   };
   /** `bucket` is "YYYY-MM-DDTHH:MM" in Vietnam time, truncated to the granularity. */
   series: Array<{ bucket: string; revenue: number; orders: number; tickets: number }>;
-  byEvent: Array<{ eventId: string; revenue: number; orders: number; buyers: number; tickets: number }>;
-  byTicketType: Array<{ ticketTypeId: string | null; seat: boolean; quantity: number; revenue: number }>;
+  byEvent: Array<{ eventId: string; revenue: number; orders: number; buyers: number; tickets: number; canceled: number }>;
+  byTicketType: Array<{ ticketTypeId: string | null; seat: boolean; quantity: number; canceled: number; revenue: number }>;
   byStatus: Record<string, number>;
 }
 
 /** GET /artists/mine — an artist in the organizer's "Quản lý nghệ sĩ" list. */
 export interface MyArtist extends Artist {
   eventCount: number;
-  followerCount: number;
+  /** Paused: hidden from buyers' lists, no new card sales. */
+  isPaused?: boolean;
+  /** Events with this artist in the lineup that have not ended (canceled ones don't count). */
+  assignedEventCount: number;
+  /** Membership cards running now; null for an artist someone else manages. */
+  activeCards: number | null;
   canEdit: boolean;
+}
+
+/** GET /booking/orders/event-buyers?eventId= — one paid ticket order of the event (money is 0 for an organizer). */
+export interface EventBuyerOrder {
+  orderId: string;
+  kind: "TICKETS" | "RESALE";
+  status: OrderStatus;
+  createdAt: string;
+  userId: string;
+  fullName: string | null;
+  email: string | null;
+  phone: string | null;
+  totalAmount: number;
+  items: Array<{
+    id: string;
+    ticketTypeId: string | null;
+    seatId: string | null;
+    quantity: number;
+    price: number;
+    canceledAt: string | null;
+    refundedAt: string | null;
+    transferredAt: string | null;
+  }>;
 }

@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Artist, ArtistStatus, ArtistDetail, ArtistPost, Membership, MembershipPlan, MyArtist, Paginated } from "./types";
+import type { Artist, ArtistStatus, ArtistDetail, Membership, MembershipPlan, MyArtist, Paginated } from "./types";
 
 export const artistsApi = {
   /** Admin: artists waiting for approval; approve (lists + verifies) or reject with a reason. */
@@ -16,6 +16,12 @@ export const artistsApi = {
 
   getById: (id: string) => api.get<ArtistDetail>(`/event/artists/${id}`).then((r) => r.data),
 
+  remove: (id: string) => api.delete<{ id: string; name: string }>(`/event/artists/${id}`).then((r) => r.data),
+
+  /** Organizer (own artist) / admin: how many bought the membership card and how many cards are running. */
+  membershipStats: (id: string) =>
+    api.get<{ sold: number; buyers: number; active: number; expired: number; canceled: number }>(`/event/artists/${id}/membership-stats`).then((r) => r.data),
+
   /** Organizer/admin: a new (unverified) artist in the shared directory. */
   create: (data: { name: string; avatarUrl?: string; coverUrl?: string; bio?: string; socialLinks?: Record<string, string>; organizerId?: string }) =>
     api.post<Artist>("/event/artists", data).then((r) => r.data),
@@ -25,17 +31,7 @@ export const artistsApi = {
     api.patch<Artist>(`/event/artists/${id}`, data).then((r) => r.data),
 
   /** The signed-in viewer's relation to the artist (anonymous: all false). */
-  viewer: (id: string) => api.get<{ following: boolean; isMember: boolean; canPost: boolean; canFollow: boolean }>(`/event/artists/${id}/viewer`).then((r) => r.data),
-  follow: (id: string) => api.post<{ following: boolean; followerCount: number }>(`/event/artists/${id}/follow`).then((r) => r.data),
-  unfollow: (id: string) => api.delete<{ following: boolean; followerCount: number }>(`/event/artists/${id}/follow`).then((r) => r.data),
-
-  posts: {
-    list: (id: string, page = 1) => api.get<Paginated<ArtistPost>>(`/event/artists/${id}/posts`, { params: { page, limit: 10 } }).then((r) => r.data),
-    create: (id: string, data: { content: string; imageUrl?: string; membersOnly?: boolean }) =>
-      api.post<ArtistPost>(`/event/artists/${id}/posts`, data).then((r) => r.data),
-    remove: (id: string, postId: string) => api.delete(`/event/artists/${id}/posts/${postId}`).then((r) => r.data),
-  },
-
+  viewer: (id: string) => api.get<{ isMember: boolean }>(`/event/artists/${id}/viewer`).then((r) => r.data),
   /** Admin: create or edit the artist's membership card. */
   savePlan: (artistId: string, data: Omit<MembershipPlan, "id" | "artistId" | "price"> & { price: number }) =>
     api.put<MembershipPlan>(`/event/artists/${artistId}/membership-plan`, data).then((r) => r.data),

@@ -2,20 +2,30 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { authApi } from "../api/auth";
 import { loadAuth, saveAuth, type StoredAuth } from "../api/client";
 import type { Role } from "../api/types";
+import { AREA, AREA_ROLE } from "../lib/area";
 
 interface AuthContextValue {
   user: StoredAuth["user"] | null;
   role: Role | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<Role>;
-  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER" }) => Promise<Role>;
+  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) => Promise<Role>;
   logout: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [auth, setAuth] = useState<StoredAuth | null>(() => loadAuth());
+  // Each site only holds its own kind of account: a session left in this origin's storage by an older, shared
+  // setup (an admin on the buyers' site, say) is dropped.
+  const [auth, setAuth] = useState<StoredAuth | null>(() => {
+    const stored = loadAuth();
+    if (stored && stored.user.role !== AREA_ROLE[AREA]) {
+      saveAuth(null);
+      return null;
+    }
+    return stored;
+  });
 
   useEffect(() => {
     const onChange = () => setAuth(loadAuth());
@@ -28,13 +38,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const res = await authApi.login({ email, password });
+    const res = await authApi.login({ email, password, area: AREA_ROLE[AREA] });
     saveAuth(res);
     setAuth(res);
     return res.user.role;
   };
 
-  const register = async (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER" }) => {
+  const register = async (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) => {
     const res = await authApi.register(data);
     saveAuth(res);
     setAuth(res);

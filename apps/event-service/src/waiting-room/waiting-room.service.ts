@@ -17,6 +17,12 @@ function admittedKey(eventId: string, sessionId: string): string {
 function highDemandEventsKey(): string {
   return "waiting-room:high-demand-events"; // set of eventIds the release worker should tick — maintained by the guard on first sight, trimmed when an event stops being high_demand (see events.service.ts if that toggle exists) or just ages out naturally as traffic stops
 }
+function arrivalsKey(eventId: string, second: number): string {
+  return `waiting-room:arrivals:${eventId}:${second}`;
+}
+function autoKey(eventId: string): string {
+  return `waiting-room:auto:${eventId}`; // present = the queue was switched on by load, not by the organizer
+}
 function releaseLockKey(): string {
   return "waiting-room:release-lock"; // mutual-exclusion so only one event-service replica runs a tick's admissions — see release()
 }
@@ -46,14 +52,49 @@ export class WaitingRoomService {
   private readonly logger = new Logger(WaitingRoomService.name);
   private readonly releaseBatchSize: number;
   private readonly maxQueueMultiplier: number;
+  private readonly autoThresholdPerSecond: number;
+  private readonly autoHoldSeconds: number;
 
   constructor(
     private readonly redis: RedisService,
     private readonly prisma: PrismaService,
     config: ConfigService,
   ) {
-    this.releaseBatchSize = Number(config.get<string>("WAITING_ROOM_RELEASE_BATCH") ?? 50);
+    this.releaseBatchSize = Number(config.get<string>("WAITING_ROOM_RELEASE_BATCH") ?? 250);
+    // Requests per second to ONE event past which its queue switches on by itself (0 = never). Measured safe
+    // ceiling of the hold path on a dev machine is ~200-400 req/s; stay well below it.
+    this.autoThresholdPerSecond = Number(config.get<string>("WAITING_ROOM_AUTO_THRESHOLD_PER_SEC") ?? 120);
+    this.autoHoldSeconds = Number(config.get<string>("WAITING_ROOM_AUTO_HOLD_SECONDS") ?? 300);
     this.maxQueueMultiplier = Number(config.get<string>("WAITING_ROOM_MAX_QUEUE_MULTIPLIER") ?? 5);
+  }
+
+  /**
+   * Counts one request against the event's per-second arrival rate; once it passes the threshold the queue is
+   * switched on for `autoHoldSeconds` (renewed while the crowd keeps coming, so it switches off by itself after).
+   * Best effort — a Redis hiccup must never break the request being counted.
+   */
+  async noteArrival(eventId: string): Promise<void> {
+    if (this.autoThresholdPerSecond <= 0) return;
+    try {
+      const key = arrivalsKey(eventId, Math.floor(Date.now() / 1000));
+      const count = await this.redis.incr(key);
+      if (count === 1) await this.redis.expire(key, 5);
+      if (count > this.autoThresholdPerSecond) {
+        if ((await this.redis.set(autoKey(eventId), "1", "EX", this.autoHoldSeconds, "NX")) === "OK") {
+          this.logger.warn(`Event ${eventId}: ${count} req/s > ${this.autoThresholdPerSecond} — waiting room switched on automatically`);
+        } else {
+          await this.redis.expire(autoKey(eventId), this.autoHoldSeconds);
+        }
+      }
+    } catch (err) {
+      this.logger.error(`noteArrival failed: ${(err as Error).message}`);
+    }
+  }
+
+  /** True when the event is gated: the organizer's high-demand switch, or the automatic one set by load. */
+  async isGated(eventId: string, highDemand: boolean): Promise<boolean> {
+    if (highDemand) return true;
+    return (await this.redis.exists(autoKey(eventId))) === 1;
   }
 
   async isAdmitted(eventId: string, sessionId: string): Promise<boolean> {

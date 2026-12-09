@@ -8,8 +8,7 @@
 // at it (the DB-level atomic UPDATE in event-service's holds.service.ts
 // is what actually enforces that, not this script).
 //
-// Required env vars (see scripts/seed-flash-sale.md for how to get them —
-// not included here since it needs a live login/create-event pass first):
+// Required env vars (run `node scripts/make-load-test-data.mjs --out=env.json`, then pass -e TOKENS_FILE=env.json):
 //   BASE_URL        gateway origin, default http://localhost:4000
 //   CUSTOMER_TOKENS  comma-separated JWTs, one per simulated buyer (cheap
 //                    stand-in for a real login-per-VU flow, which would
@@ -25,9 +24,12 @@ import { check, sleep } from "k6";
 import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:4000";
-const TOKENS = (__ENV.CUSTOMER_TOKENS || "").split(",").filter(Boolean);
-const EVENT_ID = __ENV.EVENT_ID;
-const TICKET_TYPE_ID = __ENV.TICKET_TYPE_ID;
+// Hundreds of JWTs don't fit on a command line: TOKENS_FILE may point at the JSON that
+// scripts/make-load-test-data.mjs writes ({ EVENT_ID, TICKET_TYPE_ID, CUSTOMER_TOKENS }).
+const FILE = __ENV.TOKENS_FILE ? JSON.parse(open(__ENV.TOKENS_FILE)) : {};
+const TOKENS = (__ENV.CUSTOMER_TOKENS || FILE.CUSTOMER_TOKENS || "").split(",").filter(Boolean);
+const EVENT_ID = __ENV.EVENT_ID || FILE.EVENT_ID;
+const TICKET_TYPE_ID = __ENV.TICKET_TYPE_ID || FILE.TICKET_TYPE_ID;
 
 const holdLatency = new Trend("hold_latency_ms");
 const oversellCounter = new Counter("oversell_conflicts"); // 409s from the atomic reserve are EXPECTED near sellout, not a bug

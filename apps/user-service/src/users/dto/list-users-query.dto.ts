@@ -3,8 +3,8 @@ import { IsIn, IsInt, IsOptional, IsString, Min } from "class-validator";
 
 export class ListUsersQueryDto {
   @IsOptional()
-  @IsIn(["CUSTOMER", "ORGANIZER", "ADMIN"])
-  role?: "CUSTOMER" | "ORGANIZER" | "ADMIN";
+  @IsIn(["CUSTOMER", "ORGANIZER", "ADMIN", "CHECKER"])
+  role?: "CUSTOMER" | "ORGANIZER" | "ADMIN" | "CHECKER";
 
   /** Case-insensitive match on email, name or phone. */
   @IsOptional()

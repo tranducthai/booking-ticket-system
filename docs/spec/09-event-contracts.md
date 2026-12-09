@@ -35,12 +35,10 @@ This also fixes a second gap: the original flow didn't say what Notification Ser
 | `PaymentFailed` | Payment Service | Booking Service | Release the seat/quantity hold, order → `EXPIRED` |
 | `OrderPaid` | Booking Service | Ticket Service, Notification Service | Ticket Service generates QR tickets; Notification sends an order-confirmed note |
 | `TicketIssued` | Ticket Service | Notification Service, Booking Service | Sends the e-ticket email (QR attached); Booking moves the order `PAID` → `TICKET_ISSUED` |
-| `RefundApproved` | Payment Service | Booking Service, Notification Service | The tickets in `orderItemIds` (empty = whole order) are canceled; Order → `CANCELED` once none is left; customer gets an in-app note + "refund succeeded" email |
-| `RefundRejected` / `RefundInfoRequested` | Payment Service | Notification Service | In-app note + email to the customer (reason / what to add, link to the order) |
 | `EventApproved` / `EventRejected` | Event Service | Notification Service | In-app note + email to the organizer (rejection reason, link to the event in the organizer console) |
 | `PartnerInvited` | User Service (exchange `user.events`) | Notification Service | Emails the partner-invite link (7 days). Payload `{ email, fullName, inviteUrl, expiresAt }`; the organizer account is only created when the invitee sets a password (`POST /partner-invites/accept`). A redelivery after `expiresAt` is dropped |
 | `PasswordResetRequested` | User Service (exchange `user.events`) | Notification Service | Emails the single-use reset link (30 min). Payload `{ userId, email, fullName, resetUrl, expiresAt }`; a redelivery after `expiresAt` is dropped |
-| `OrderCanceled` | Booking Service | Event Service, Ticket Service | Only for the listed `items` (`partial: true` when the order keeps other tickets): Event Service releases the seat/restocks quantity; Ticket Service marks the ticket `CANCELED` |
+| `OrderCanceled` | Booking Service | Event Service, Ticket Service | Published when a holder cancels a ticket (no refund). Only for the listed `items` (`partial: true` when the order keeps other tickets): Event Service releases the seat/restocks quantity; Ticket Service marks the ticket `CANCELED` |
 
 ---
 
@@ -92,14 +90,6 @@ interface TicketIssuedPayload {
     orderItemId: string;
     qrPayload: string;
   }>;
-}
-
-interface RefundApprovedPayload {
-  refundId: string;
-  orderId: string;
-  amount: number;
-  approvedAt: string;
-  orderItemIds?: string[]; // tickets paid back; absent/empty = the whole order
 }
 
 interface OrderCanceledPayload {

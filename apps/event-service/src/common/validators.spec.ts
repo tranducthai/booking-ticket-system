@@ -1,7 +1,6 @@
 import "reflect-metadata";
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
-import { CreateDiscountCodeDto } from "../discount-codes/dto/create-discount-code.dto";
 import { CreateEventDto } from "../events/dto/create-event.dto";
 import { CreateTicketTypeDto } from "../ticket-types/dto/create-ticket-type.dto";
 import { CreateArtistDto } from "../artists/dto/create-artist.dto";
@@ -45,13 +44,6 @@ describe("event input rules", () => {
 
   it("allows a free (0đ) ticket", () => {
     expect(messages(CreateTicketTypeDto, { name: "Vé miễn phí", price: 0, quantityTotal: 100 })).toEqual([]);
-  });
-
-  it("normalizes discount codes to upper case and rejects odd characters", () => {
-    const dto = plainToInstance(CreateDiscountCodeDto, { code: " summer10 ", discountType: "PERCENT", value: 10, quantityTotal: 5 });
-    expect(validateSync(dto)).toHaveLength(0);
-    expect(dto.code).toBe("SUMMER10");
-    expect(messages(CreateDiscountCodeDto, { code: "giảm giá!", discountType: "PERCENT", value: 10, quantityTotal: 5 }).join()).toContain("Mã giảm giá");
   });
 
   it("accepts an artist with known social links and rejects unknown networks or non-URLs", () => {

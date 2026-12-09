@@ -27,7 +27,7 @@ export function RevenueTrendChart({ data }: { data: OrderStatsDaily[] }) {
           <g key={d.date}>
             <rect x={x} y={y} width={barW} height={Math.max(barH, 1)} rx={2} className="fill-brand-400 hover:fill-brand-600">
               <title>
-                {d.date}: {formatVnd(d.revenue)} · {d.orders} đơn
+                {d.date}: {formatVnd(d.revenue)} · {d.orders} giao dịch
               </title>
             </rect>
             {i % labelEvery === 0 && (

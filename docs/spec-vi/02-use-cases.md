@@ -23,7 +23,7 @@ flowchart LR
         uc01(["UC-01 Đặt vé & thanh toán"])
         uc02(["UC-02 Check-in tại sự kiện"])
         uc03(["UC-03 Tạo sự kiện & sơ đồ ghế"])
-        uc04(["UC-04 Yêu cầu hoàn/hủy vé"])
+        uc04(["UC-04 Hủy vé (không hoàn tiền)"])
         uc05(["UC-05 Đăng ký / Đăng nhập"])
         uc06(["UC-06 Tìm kiếm & lọc sự kiện"])
         uc07(["UC-07 Quản lý & áp dụng mã giảm giá"])
@@ -94,17 +94,17 @@ flowchart LR
 | **Luồng ngoại lệ** | - Admin từ chối sự kiện (vi phạm chính sách, thiếu thông tin) → Ban tổ chức chỉnh sửa và gửi lại |
 | **Hậu điều kiện** | Sự kiện ở trạng thái "Đã công khai" và khách hàng có thể tìm thấy, mua vé |
 
-### UC-04: Yêu cầu hoàn/hủy vé
+### UC-04: Hủy vé (không hoàn tiền)
 
 | Mục | Nội dung |
 |---|---|
 | **Actor chính** | Khách hàng |
-| **Actor phụ** | Ban tổ chức hoặc Admin (duyệt yêu cầu) |
-| **Mô tả** | Khách hàng gửi yêu cầu hoàn vé theo chính sách của sự kiện |
-| **Tiền điều kiện** | Vé chưa được sử dụng; còn trong thời hạn cho phép hoàn theo chính sách |
-| **Luồng chính** | 1. Khách chọn một đơn hàng → yêu cầu hoàn vé, nêu lý do<br>2. Hệ thống kiểm tra chính sách hoàn vé của sự kiện đó<br>3. Ban tổ chức/Admin duyệt yêu cầu<br>4. Hệ thống hoàn tiền qua cổng thanh toán (trừ phí nếu có), hủy vé, nhả ghế (nếu là Seat Map) |
-| **Luồng ngoại lệ** | - Ngoài thời hạn hoàn vé theo chính sách → từ chối yêu cầu<br>- Vé đã được sử dụng (đã check-in) → không thể hoàn |
-| **Hậu điều kiện** | Đơn hàng ở trạng thái "Đã hủy", tiền đã được hoàn (nếu được duyệt) |
+| **Actor phụ** | — (không cần duyệt) |
+| **Mô tả** | Chủ vé tự hủy một vé của mình. Không hoàn tiền — hệ thống không có luồng hoàn tiền |
+| **Tiền điều kiện** | Vé đã phát hành và còn dùng được (chưa check-in, không đang rao bán lại) |
+| **Luồng chính** | 1. Khách mở giao dịch → chọn vé → "Hủy vé", xác nhận là không được hoàn tiền<br>2. Hệ thống vô hiệu vé (mã QR hết hiệu lực)<br>3. Hệ thống nhả ghế / trả lại suất vé phổ thông<br>4. Vé đã hủy không còn tính vào giới hạn số vé mỗi tài khoản của sự kiện, nên khách có thể mua vé khác |
+| **Luồng ngoại lệ** | - Vé đã được sử dụng (đã check-in) → không thể hủy<br>- Vé đang rao bán lại → phải gỡ tin bán trước |
+| **Hậu điều kiện** | Vé ở trạng thái "Đã hủy"; giao dịch giữ nguyên trạng thái và số tiền |
 
 ---
 
@@ -231,20 +231,15 @@ flowchart TD
     I --> F
 ```
 
-### 4.3. Hoàn / hủy vé (UC-04)
+### 4.3. Hủy vé (UC-04)
 
 ```mermaid
 flowchart TD
-    A[Khách hàng yêu cầu hoàn vé, nêu lý do] --> B{Vé đã sử dụng?}
-    B -->|Có| X[Từ chối: đã check-in]
-    B -->|Không| C{Còn trong thời hạn chính sách hoàn vé?}
-    C -->|Không| Y[Từ chối: ngoài thời hạn]
-    C -->|Có| D[Ban tổ chức / Admin xem xét yêu cầu]
-    D --> E{Được duyệt?}
-    E -->|Không| Z[Từ chối, khách được thông báo]
-    E -->|Có| F[Hoàn tiền qua cổng thanh toán]
-    F --> G["Vé bị hủy, ghế được nhả (nếu Seat Map)"]
-    G --> H[Khách được thông báo]
+    A[Khách hủy vé, xác nhận không hoàn tiền] --> B{Vé còn dùng được?}
+    B -->|"Không (đã dùng / đang rao bán lại)"| X[Từ chối]
+    B -->|Có| C[Vé bị vô hiệu, mã QR hết hiệu lực]
+    C --> D["Nhả ghế / trả lại suất vé phổ thông"]
+    D --> E[Vé không còn tính vào giới hạn mỗi tài khoản]
 ```
 
 ---

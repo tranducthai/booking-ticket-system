@@ -19,6 +19,13 @@ export const adminApi = {
   /** Edit a partner's name, phone (null clears it), avatar and organizer description. The email is their login and can't change here. */
   updatePartner: (id: string, data: { fullName: string; phone: string | null; avatarUrl?: string; organizerDescription: string }) => api.patch<User>(`/user/users/${id}/partner`, data).then((r) => r.data),
 
+  /** Create a gate-staff ("người soát vé") account; the admin hands over the password. */
+  /** A buyer or admin account, ready to sign in. */
+  createAccount: (data: { role: "CUSTOMER" | "ADMIN"; email: string; fullName: string; password: string; phone?: string; nationalId?: string; dateOfBirth?: string }) =>
+    api.post<User>("/user/users/accounts", data).then((r) => r.data),
+
+  createChecker: (data: { email: string; fullName: string; password: string }) => api.post<User>("/user/users/checkers", data).then((r) => r.data),
+
   /** Email a partner organizer an invitation; their account is created once they set a password from the link. */
   invitePartner: (data: InvitePartnerInput) =>
     api.post<{ ok: true; email: string; expiresAt: string }>("/user/partner-invites", data).then((r) => r.data),

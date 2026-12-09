@@ -40,28 +40,6 @@ export interface CallbackOutcome {
   ignoredReason?: string;
 }
 
-export interface RefundInput {
-  paymentId: string;
-  gatewayTxnId: string | null;
-  amount: number;
-  orderInfo: string;
-  /**
-   * Refund.id — stable across retries of the SAME refund, so a gateway that
-   * dedupes on a caller-supplied id (MoMo's orderId) turns an accidental
-   * second attempt into a rejected duplicate instead of a second payout
-   * (docs/spec/13-refund-and-anti-fraud-design.md §2.5).
-   */
-  idempotencyKey?: string;
-  /** Less than the amount originally paid (tiered policy) — VNPay needs a different transaction type for that. */
-  partial?: boolean;
-}
-
-export interface RefundOutcome {
-  success: boolean;
-  gatewayRefundId?: string;
-  message: string;
-}
-
 export interface QueryStatusInput {
   paymentId: string;
   gatewayTxnId: string | null;
@@ -96,9 +74,9 @@ export interface BankTransferInstructions {
 }
 
 /**
- * A payment gateway needs 4 operations for this system's flow
+ * A payment gateway needs 3 operations for this system's flow
  * (docs/spec/08-api-contracts.md §4): start a payment (redirect URL),
- * verify+parse the async callback, execute a refund, and query a payment's
+ * verify+parse the async callback, and query a payment's
  * current status (the reconciliation poller in payments.service.ts —
  * docs/spec/12-resilience-and-failure-design.md "payment reconciliation
  * poller"). Four implementations: VnpaySandboxGateway, MomoGateway and
@@ -109,19 +87,12 @@ export interface BankTransferInstructions {
  * wiring.
  */
 export interface PaymentGateway {
-  /**
-   * The gateway cannot send money back (SePay only READS the bank account). Refunds of its payments are never
-   * attempted automatically: the refund waits as APPROVED until an admin transfers the money by hand and confirms it
-   * (RefundProcessorService.completeManually).
-   */
-  readonly manualRefund?: boolean;
   buildPaymentUrl(input: BuildPaymentUrlInput): Promise<BuiltPaymentUrl>;
   // Async because PayPal's "callback" IS a server-to-server capture call
   // (see paypal.gateway.ts) — VNPay/MoMo/mock just verify a signature
   // synchronously and resolve immediately.
   // headers: only SePay authenticates via a header (Authorization: Apikey ...) rather than a signed body.
   verifyCallback(params: Record<string, string>, headers?: Record<string, string | string[] | undefined>): Promise<CallbackOutcome>;
-  refund(input: RefundInput): Promise<RefundOutcome>;
   queryStatus(input: QueryStatusInput): Promise<QueryStatusOutcome>;
   /** Only for gateways where the customer pays outside a hosted checkout page (SePay bank transfer). */
   bankTransferInstructions?(input: { paymentId: string; amount: number }): BankTransferInstructions;

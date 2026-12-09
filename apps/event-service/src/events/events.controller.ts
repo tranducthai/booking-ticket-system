@@ -10,7 +10,7 @@ import { CancelEventDto, PostponeEventDto, RejectCancelRequestDto, RequestCancel
 import { RejectEventDto } from "./dto/reject-event.dto";
 import { SearchEventsDto } from "./dto/search-events.dto";
 import { SetHighDemandDto } from "./dto/set-high-demand.dto";
-import { SetLateSalesDto } from "./dto/set-late-sales.dto";
+import { SetPublicDto } from "./dto/set-public.dto";
 import { UpdateEventDto } from "./dto/update-event.dto";
 import { EventPrivateInfoDto } from "./dto/event-private-info.dto";
 import { AdminListEventsDto } from "./dto/admin-list-events.dto";
@@ -47,18 +47,18 @@ export class EventsController {
     return this.eventsService.findPendingApproval(Number(page) || 1, Number(limit) || 20);
   }
 
-  /** Must be registered before ":id" — admin queue of organizer cancellation requests (docs/spec/13-refund-and-anti-fraud-design.md §2.3). */
+  /** Public, before ":id": the home page's "Sắp mở bán" and "Mới mở bán" tabs. */
+  @Get("sale-tabs")
+  saleTabs() {
+    return this.eventsService.saleTabs();
+  }
+
+  /** Must be registered before ":id" — admin queue of organizer cancellation requests. */
   @Get("cancel-requests")
   @UseGuards(RequireAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   findCancelRequests(@Query("page") page?: string, @Query("limit") limit?: string) {
     return this.eventsService.findCancelRequests(Number(page) || 1, Number(limit) || 20);
-  }
-
-  /** Public, before ":id" — events whose organizer reopened unsold tickets after the deadline ("Bán lại vé" page). */
-  @Get("late-sales")
-  findLateSales() {
-    return this.eventsService.findLateSales();
   }
 
   /** Must be registered before ":id" or Express would try to parse "mine" as an event id. */
@@ -120,6 +120,15 @@ export class EventsController {
     return this.eventsService.create(actor.userId, dto);
   }
 
+  /** Show / hide an approved event on the buyers' site. */
+  @Patch(":id/public")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN)
+  @LogActivity({ action: "event.visibility_changed", targetType: "event", summary: ({ result }) => `${result.isPublic ? "Công khai" : "Ẩn"} sự kiện "${result.title}" trên web` })
+  setPublic(@Param("id") id: string, @CurrentActor() actor: { userId: string; role: Role }, @Body() dto: SetPublicDto) {
+    return this.eventsService.setPublic(id, actor, dto.isPublic);
+  }
+
   @Patch(":id")
   @UseGuards(RequireAuthGuard, RolesGuard)
   @Roles(Role.ORGANIZER, Role.ADMIN)
@@ -162,15 +171,6 @@ export class EventsController {
     return this.eventsService.setHighDemand(id, actor, dto.enabled);
   }
 
-  /** "Mở bán lại vé còn trống" after the sales deadline, until `until` (≤ event start); null closes it. */
-  @Patch(":id/late-sales")
-  @UseGuards(RequireAuthGuard, RolesGuard)
-  @Roles(Role.ORGANIZER, Role.ADMIN)
-  @LogActivity({ action: "event.late_sales_changed", targetType: "event", summary: ({ result }) => (result.lateSalesUntil ? `Mở bán lại vé còn trống của "${result.title}"` : `Đóng mở bán lại "${result.title}"`) })
-  setLateSales(@Param("id") id: string, @CurrentActor() actor: { userId: string; role: Role }, @Body() dto: SetLateSalesDto) {
-    return this.eventsService.setLateSales(id, actor, dto.until);
-  }
-
   @Patch(":id/approve")
   @UseGuards(RequireAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
@@ -209,6 +209,15 @@ export class EventsController {
   @LogActivity({ action: "event.canceled", targetType: "event", summary: ({ result }) => `Hủy sự kiện "${result.title}": ${result.cancelReason}` })
   cancel(@Param("id") id: string, @Body() dto: CancelEventDto) {
     return this.eventsService.cancel(id, dto);
+  }
+
+  /** Undo a cancellation — back to "Nháp". */
+  @Patch(":id/restore")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @LogActivity({ action: "event.restored", targetType: "event", summary: ({ result }) => `Hoàn tác hủy sự kiện "${result.title}" — về trạng thái Nháp` })
+  restore(@Param("id") id: string) {
+    return this.eventsService.restore(id);
   }
 
   @Patch(":id/postpone")

@@ -1,15 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { authApi } from "../../api/auth";
 import { apiErrorMessage } from "../../api/client";
 import { artistsApi } from "../../api/artists";
 import { eventsApi } from "../../api/events";
-import type { EventItem, EventPrivateInfo, RefundPolicy, TicketMode } from "../../api/types";
+import type { EventItem, EventPrivateInfo, TicketMode } from "../../api/types";
 import { ArtistLineupManager, type ArtistChip } from "../../components/organizer/ArtistLineupManager";
-import { DiscountCodeManager } from "../../components/organizer/DiscountCodeManager";
-import { RefundPolicyEditor, SUGGESTED_REFUND_POLICY } from "../../components/organizer/RefundPolicyEditor";
 import { SeatMapDesigner } from "../../components/organizer/SeatMapDesigner";
 import { ShowtimeManager } from "../../components/organizer/ShowtimeManager";
 import { TicketTypeManager } from "../../components/organizer/TicketTypeManager";
@@ -58,7 +56,6 @@ interface WizardForm {
   salesEndTime: string;
   memberBenefits: boolean;
   terms: string;
-  refundPolicy: RefundPolicy;
   payoutAccountHolder: string;
   payoutAccountNumber: string;
   payoutBankName: string;
@@ -97,7 +94,6 @@ const EMPTY: WizardForm = {
   salesEndTime: "",
   memberBenefits: false,
   terms: "",
-  refundPolicy: SUGGESTED_REFUND_POLICY,
   payoutAccountHolder: "",
   payoutAccountNumber: "",
   payoutBankName: "",
@@ -147,7 +143,6 @@ function fromEvent(event: EventItem, priv: EventPrivateInfo | undefined): Wizard
     salesEndTime: toLocalInput(event.salesEndTime),
     memberBenefits: !!event.memberBenefits,
     terms: s(event.terms),
-    refundPolicy: event.refundPolicy ?? { customerRefundable: false, tiers: [] },
     payoutAccountHolder: s(priv?.payoutAccountHolder),
     payoutAccountNumber: s(priv?.payoutAccountNumber),
     payoutBankName: s(priv?.payoutBankName),
@@ -211,11 +206,7 @@ function step3Error(f: WizardForm, eventEnd?: string): string | null {
     (f.salesEndTime && eventEnd && new Date(f.salesEndTime).getTime() > new Date(eventEnd).getTime() ? "Thời gian đóng bán không được sau khi sự kiện kết thúc." : null) ??
     rules.int(f.maxTicketsPerAccount, "Số vé tối đa / tài khoản", 1, 100, true) ??
     rules.int(f.minAge, "Độ tuổi tối thiểu", 0, 99, true) ??
-    (f.terms.length > 20000 ? "Điều khoản tối đa 20.000 ký tự." : null) ??
-    (f.refundPolicy.customerRefundable
-      ? f.refundPolicy.tiers.map((t) => (!Number.isInteger(t.minHoursBefore) || t.minHoursBefore < 0 ? "Mốc giờ hoàn vé phải là số nguyên không âm." : !Number.isInteger(t.percent) || t.percent < 0 || t.percent > 100 ? "Tỷ lệ hoàn vé từ 0% đến 100%." : null)).find(Boolean) ??
-        (new Set(f.refundPolicy.tiers.map((t) => t.minHoursBefore)).size !== f.refundPolicy.tiers.length ? "Các mốc giờ hoàn vé không được trùng nhau." : null)
-      : null)
+    (f.terms.length > 20000 ? "Điều khoản tối đa 20.000 ký tự." : null)
   );
 }
 
@@ -258,6 +249,8 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
   const { data: organizers } = useQuery({ queryKey: ["admin", "organizers"], queryFn: fetchOrganizers, enabled: asAdmin && !id });
   const { data: event } = useQuery({ queryKey: ["event", id], queryFn: () => eventsApi.getById(id!), enabled: !!id });
+  // An approved event can only be edited by an admin — send the organizer back to the event page.
+  const lockedForOrganizer = !asAdmin && event?.status === "PUBLISHED";
   const { data: priv } = useQuery({ queryKey: ["event-private", id], queryFn: () => eventsApi.privateInfo.get(id!), enabled: !!id });
 
   const [form, setForm] = useState<WizardForm>({ ...EMPTY, ownerId: search.get("partner") ?? "" });
@@ -282,7 +275,6 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
   }, [hydrated, event, priv]);
 
   const hasShowtimes = (event?.showtimes?.length ?? 0) > 0;
-  const policyEditable = !event || event.status === "DRAFT" || event.status === "REJECTED";
 
   const goTo = (next: Step) => {
     setError(null);
@@ -341,7 +333,6 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
             startTime: new Date(form.startTime).toISOString(),
             endTime: new Date(form.endTime).toISOString(),
             ticketMode: form.ticketMode,
-            refundPolicy: form.refundPolicy,
           });
           if (form.isOnline) await eventsApi.privateInfo.save(created.id, { onlineUrl: form.onlineUrl.trim() });
           await Promise.allSettled(form.lineup.map((a) => artistsApi.lineup.attach(created.id, a.id)));
@@ -359,7 +350,7 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
         return {};
       }
 
-      if (!event) throw new Error("Hoàn thành bước 2 để tạo bản nháp trước.");
+      if (!event) throw new Error("Hoàn thành bước 2 để lưu sự kiện trước.");
       if (step === 3) {
         const err3 = step3Error(form, event.endTime);
         if (err3) throw new Error(err3);
@@ -370,7 +361,6 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
           salesEndTime: form.salesEndTime ? new Date(form.salesEndTime).toISOString() : null,
           memberBenefits: form.memberBenefits,
           terms: form.terms,
-          ...(policyEditable ? { refundPolicy: form.refundPolicy } : {}),
         });
         return {};
       }
@@ -387,6 +377,9 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
         invoiceAddress: form.invoiceAddress,
         invoiceTaxCode: form.invoiceTaxCode.trim(),
       });
+      // The admin's own event needs no review: finishing the last step makes it a "Nháp", ready for "Công khai".
+      // (event-service refuses if it has no ticket category / seat map yet — the message shows here.)
+      if (asAdmin && event.status === "DRAFT" && step === 4 && target === 4) await eventsApi.approve(event.id);
       void target;
       return {};
     },
@@ -396,7 +389,7 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
         // Stay on step 2: the draft exists now, so ticket types can be added.
         navigate(`${base}/${created.id}/setup?buoc=2`, {
           replace: true,
-          state: { notice: "Đã tạo bản nháp — thêm loại vé bên dưới rồi bấm Tiếp tục." },
+          state: { notice: "Đã lưu sự kiện — thêm loại vé bên dưới rồi bấm Tiếp tục." },
         });
         return;
       }
@@ -409,7 +402,7 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
         return;
       }
       if (target !== step) goTo(target);
-      else setNotice(event ? "Đã lưu." : "Bản nháp sẽ được tạo khi bạn lưu thời gian ở bước 2.");
+      else setNotice(event ? "Đã lưu." : "Sự kiện sẽ được lưu khi bạn lưu thời gian ở bước 2.");
     },
     onError: (err) => {
       setNotice(null);
@@ -426,6 +419,8 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
     4: !!priv?.payoutAccountNumber,
   };
   const canOpen = (s: Step) => s <= 2 || !!event;
+
+  if (lockedForOrganizer) return <Navigate to={`${base}/${id}`} replace />;
 
   return (
     <div className="-mt-2">
@@ -485,7 +480,7 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
           />
         )}
         {step === 2 && <Step2 form={form} set={set} event={event} hasShowtimes={hasShowtimes} />}
-        {step === 3 && event && <Step3 form={form} set={set} event={event} policyEditable={policyEditable} />}
+        {step === 3 && event && <Step3 form={form} set={set} event={event} />}
         {step === 4 && <Step4 form={form} set={set} />}
       </div>
     </div>
@@ -581,7 +576,7 @@ function Step1({
     <>
       {asAdmin && (
         <Section>
-          <Field label="Ban tổ chức (đối tác)" required hint="Sự kiện thuộc về đối tác được chọn: doanh thu, hoàn vé, khách tham dự.">
+          <Field label="Ban tổ chức (đối tác)" required hint="Sự kiện thuộc về đối tác được chọn: doanh thu, quản lý.">
             <select
               value={form.ownerId}
               onChange={(e) => {
@@ -769,7 +764,7 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
     <>
       <Section title="Thời gian">
         {hasShowtimes ? (
-          <p className="text-sm text-ink-500">Sự kiện có nhiều suất diễn — thời gian được tính từ lịch các suất bên dưới.</p>
+          <p className="text-sm text-ink-500">Sự kiện có nhiều buổi — thời gian được tính từ lịch các buổi bên dưới.</p>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Thời gian bắt đầu" required>
@@ -815,7 +810,7 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
 
       {!event ? (
         <div className="rounded-xl border border-dashed border-ink-200 px-5 py-6 text-center text-sm text-ink-500">
-          Bấm <strong>Lưu</strong> hoặc <strong>Tiếp tục</strong> để tạo bản nháp — sau đó bạn thêm loại vé / sơ đồ ghế ngay tại bước này.
+          Bấm <strong>Lưu</strong> hoặc <strong>Tiếp tục</strong> để lưu sự kiện — sau đó bạn thêm loại vé / sơ đồ ghế ngay tại bước này.
         </div>
       ) : event.ticketMode === "GENERAL" ? (
         <>
@@ -834,7 +829,7 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
 
 // ---------------------------------------------------------------- step 3
 
-function Step3({ form, set, event, policyEditable }: { form: WizardForm; set: SetForm; event: EventItem; policyEditable: boolean }) {
+function Step3({ form, set, event }: { form: WizardForm; set: SetForm; event: EventItem }) {
   return (
     <>
       <Section title="Giới hạn mua vé">
@@ -859,19 +854,10 @@ function Step3({ form, set, event, policyEditable }: { form: WizardForm; set: Se
         </div>
       </Section>
 
-      <Section title="Chính sách hoàn vé">
-        {policyEditable ? (
-          <RefundPolicyEditor value={form.refundPolicy} onChange={(refundPolicy) => set({ refundPolicy })} />
-        ) : (
-          <p className="text-sm text-ink-500">Chính sách hoàn vé đã khóa vì sự kiện đã gửi duyệt hoặc đang mở bán.</p>
-        )}
-      </Section>
-
       <Section title="Điều khoản & lưu ý">
         <textarea value={form.terms} onChange={(e) => set({ terms: e.target.value })} className="input min-h-[120px]" placeholder="Quy định vào cổng, đồ vật bị cấm, ..." />
       </Section>
 
-      <DiscountCodeManager eventId={event.id} />
       {categorySupportsLineup(event.category?.slug) && (
         <Section title="Ưu đãi thẻ thành viên">
           <label className="flex items-start gap-3 text-sm text-ink-700">

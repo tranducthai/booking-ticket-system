@@ -1,42 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { resaleApi } from "../api/resale";
 import type { ResaleListing } from "../api/types";
 import { useResaleContext } from "../components/resale/ResaleListingCard";
-import { EventCard } from "../components/events/EventCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
-import { formatDate, formatDateTime } from "../lib/format";
+import { formatDate } from "../lib/format";
+import { resaleClosed } from "../lib/resale";
 
-type Tab = "khach" | "btc";
-
-/**
- * "Bán lại vé": tickets other customers resell (capped at what they paid),
- * and events whose organizer reopened unsold tickets after the deadline.
- */
+/** "Bán lại vé": tickets other customers resell (capped at what they paid). */
 export function ResalePage() {
-  const [tab, setTab] = useState<Tab>("khach");
   return (
     <div className="container-page py-10">
-      <div className="flex gap-1 border-b border-ink-100">
-        {(
-          [
-            ["khach", "Vé khách bán lại"],
-            ["btc", "BTC mở bán lại"],
-          ] as const
-        ).map(([value, label]) => (
-          <button
-            key={value}
-            onClick={() => setTab(value)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold ${tab === value ? "border-brand-500 text-brand-600" : "border-transparent text-ink-500 hover:text-ink-800"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <h1 className="text-2xl">Vé bán lại</h1>
+      <div className="mt-6">
+        <CustomerListings />
       </div>
-
-      <div className="mt-6">{tab === "khach" ? <CustomerListings /> : <LateSales />}</div>
     </div>
   );
 }
@@ -60,11 +39,16 @@ function CustomerListings() {
   const firstPerEvent = [...counts.keys()].map((eventId) => listings.find((l) => l.eventId === eventId)!);
   const ctx = useResaleContext(firstPerEvent);
   if (isLoading) return <PageSpinner />;
-  if (listings.length === 0) return <EmptyState title="Chưa có vé bán lại" description="Quay lại sau — vé được rao bán mỗi ngày." />;
+  // Listings left over from events that already started can't be bought any more.
+  const open = firstPerEvent.filter((l) => {
+    const event = ctx.event(l);
+    return !event || !resaleClosed(event);
+  });
+  if (open.length === 0) return <EmptyState title="Chưa có vé bán lại" description="Quay lại sau — vé được rao bán mỗi ngày." />;
 
   return (
     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      {firstPerEvent.map((l) => {
+      {open.map((l) => {
         const event = ctx.event(l);
         const image = event?.bannerUrl || event?.posterUrl;
         return (
@@ -82,22 +66,6 @@ function CustomerListings() {
           </Link>
         );
       })}
-    </div>
-  );
-}
-
-function LateSales() {
-  const { data, isLoading } = useQuery({ queryKey: ["events", "late-sales"], queryFn: resaleApi.lateSales });
-  if (isLoading) return <PageSpinner />;
-  if (!data || data.length === 0) return <EmptyState title="Chưa có sự kiện mở bán lại" description="Khi ban tổ chức mở bán vé còn trống sau hạn, sự kiện sẽ xuất hiện ở đây." />;
-  return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-      {data.map((e) => (
-        <div key={e.id}>
-          <EventCard event={e} />
-          <p className="mt-1 text-xs font-semibold text-emerald-700">Mở bán lại đến {formatDateTime(e.lateSalesUntil!)}</p>
-        </div>
-      ))}
     </div>
   );
 }

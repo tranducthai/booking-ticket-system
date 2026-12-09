@@ -9,9 +9,10 @@ import { ResaleController } from "../resale/resale.controller";
 import { OrganizerStatsController } from "../stats/organizer-stats.controller";
 import { OrganizerStatsService } from "../stats/organizer-stats.service";
 import { ResaleService } from "../resale/resale.service";
+import { PopularEventsController } from "../stats/popular-events.controller";
 
 @Module({
-  controllers: [OrganizerStatsController, OrdersController, InternalOrdersController, ResaleController],
+  controllers: [OrganizerStatsController, OrdersController, InternalOrdersController, ResaleController, PopularEventsController],
   providers: [OrdersService, HoldsReleaseService, OrderFulfillmentService, MembershipOrdersService, ResaleService, OrganizerStatsService],
   exports: [OrdersService, HoldsReleaseService, OrderFulfillmentService],
 })

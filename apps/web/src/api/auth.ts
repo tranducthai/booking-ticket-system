@@ -3,10 +3,10 @@ import { api, baseURL } from "./client";
 import type { AuthResponse, User } from "./types";
 
 export const authApi = {
-  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER" }) =>
+  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) =>
     api.post<AuthResponse>("/user/auth/register", data).then((r) => r.data),
 
-  login: (data: { email: string; password: string }) =>
+  login: (data: { email: string; password: string; area?: string }) =>
     api.post<AuthResponse>("/user/auth/login", data).then((r) => r.data),
 
   /**
@@ -34,6 +34,12 @@ export const authApi = {
 
   resetPassword: (token: string, newPassword: string) =>
     api.post<{ ok: true }>("/user/auth/reset-password", { token, newPassword }).then((r) => r.data),
+
+  /** Signed in: emails a one-time link to the CURRENT address; it opens the page where the new email is entered. */
+  requestEmailChange: () => api.post<{ ok: true }>("/user/auth/email-change").then((r) => r.data),
+
+  confirmEmailChange: (token: string, newEmail: string) =>
+    api.post<{ ok: true }>("/user/auth/confirm-email-change", { token, newEmail }).then((r) => r.data),
 
   me: () => api.get<User>("/user/users/me").then((r) => r.data),
 

@@ -59,7 +59,7 @@ booking-ticket-system/
 │   │                           #   SEAT_MAPS, SEAT_ZONES, SEATS, DISCOUNT_CODES
 │   │                           #   + WebSocket gateway cho seat map realtime
 │   ├── booking-service/        # ORDERS, ORDER_ITEMS — giỏ hàng, giữ chỗ Redis, saga participant
-│   ├── payment-service/        # PAYMENTS, REFUNDS — tích hợp cổng thanh toán, xử lý webhook
+│   ├── payment-service/        # PAYMENTS — tích hợp cổng thanh toán, xử lý webhook
 │   ├── ticket-service/         # TICKETS — sinh & ký QR, check-in
 │   └── notification-service/   # không có DB riêng — RabbitMQ consumer, gửi email/SMS
 │
@@ -87,7 +87,7 @@ booking-ticket-system/
 | `user-service` | `USERS` |
 | `event-service` | `EVENTS`, `CATEGORIES`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `DISCOUNT_CODES` |
 | `booking-service` | `ORDERS`, `ORDER_ITEMS` |
-| `payment-service` | `PAYMENTS`, `REFUNDS` |
+| `payment-service` | `PAYMENTS` |
 | `ticket-service` | `TICKETS` |
 | `notification-service` | (không sở hữu bảng nghiệp vụ nào) |
 

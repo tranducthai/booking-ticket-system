@@ -150,11 +150,24 @@ function HallView({
   }, [seatMap.zones]);
   const seated = seatMap.zones.filter((z) => !z.isGeneral);
   const standingZones = seatMap.zones.filter((z) => z.isGeneral);
+  // The cells a standing zone covers on the hall (drawn by the organizer): cell -> zone.
+  const areaByCell = useMemo(() => {
+    const m = new Map<string, SeatMapData["zones"][number]>();
+    for (const z of seatMap.zones) if (z.isGeneral) for (const a of z.areaCells ?? []) m.set(cellKey(a.r, a.c), z);
+    return m;
+  }, [seatMap.zones]);
   const SIZE = 26;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {standingZones.map((z) => (
+          <span key={z.id} className="flex items-center gap-2 text-sm">
+            <span className="h-4 w-4 rounded border-2 border-dotted" style={{ background: tint(z.color, "55"), borderColor: z.color ?? "#9ca3af" }} />
+            <span className="font-semibold text-ink-800">{z.name}</span>
+            <span className="text-ink-500">{formatVnd(z.price)} · khu đứng</span>
+          </span>
+        ))}
         {seated.map((z) => (
           <span key={z.id} className="flex items-center gap-2 text-sm">
             <span className="h-4 w-4 rounded border-2" style={{ background: tint(z.color), borderColor: z.color ?? "#9ca3af" }} />
@@ -177,7 +190,11 @@ function HallView({
               <span className="w-6 shrink-0 text-center text-[11px] font-bold text-ink-400">{rowLabels.get(r) ?? ""}</span>
               {Array.from({ length: canvas.cols }, (_, c) => {
                 const hit = byCell.get(cellKey(r, c));
-                if (!hit) return <span key={c} style={{ width: SIZE, height: SIZE }} className="shrink-0" />;
+                if (!hit) {
+                  const area = areaByCell.get(cellKey(r, c));
+                  if (!area) return <span key={c} style={{ width: SIZE, height: SIZE }} className="shrink-0" />;
+                  return <StandingCell key={c} zone={area} size={SIZE} standing={standing} />;
+                }
                 const { seat, zone } = hit;
                 const selected = selectedSeatIds.has(seat.id);
                 const available = seat.status === "AVAILABLE";
@@ -228,6 +245,34 @@ function HallView({
         <Legend swatch="bg-ink-300" label="Đã bán / không khả dụng" />
       </div>
     </div>
+  );
+}
+
+/**
+ * One cell of a standing zone's drawn area. Pressing it adds a ticket of that zone (capped by what is left and by the
+ * per-order limit); once something is chosen the whole area turns solid. The quantity controls stay in the list under the map.
+ */
+function StandingCell({ zone, size, standing }: { zone: SeatMapData["zones"][number]; size: number; standing: StandingSelection }) {
+  const tt = zone.ticketTypeId ? standing.ticketTypes.find((t) => t.id === zone.ticketTypeId) : undefined;
+  const qty = tt ? (standing.quantities[tt.id] ?? 0) : 0;
+  const left = tt ? Math.max(0, tt.quantityTotal - tt.quantitySold) : 0;
+  const max = tt ? Math.min(left, tt.maxPerOrder ?? 10) : 0;
+  const soldOut = !tt || left === 0;
+  return (
+    <button
+      type="button"
+      disabled={soldOut}
+      onClick={() => tt && qty < max && standing.onQuantityChange(tt.id, qty + 1)}
+      title={`${zone.name} · khu đứng · ${formatVnd(zone.price)}${soldOut ? " · hết vé" : ` · còn ${left.toLocaleString("vi-VN")} vé`}`}
+      className={clsx("shrink-0 border-2 border-dotted text-[10px] font-bold", soldOut ? "cursor-not-allowed" : "cursor-pointer hover:brightness-95")}
+      style={{
+        width: size,
+        height: size,
+        background: soldOut ? "#e5e7eb" : qty > 0 ? zone.color ?? "#6b7280" : tint(zone.color, "55"),
+        borderColor: zone.color ?? "#9ca3af",
+      }}
+    >
+    </button>
   );
 }
 

@@ -27,7 +27,7 @@ export class ActivityLogController {
   @Roles(Role.ORGANIZER, Role.ADMIN)
   async forEvent(@Param("eventId") eventId: string, @CurrentActor() actor: Actor, @Query() query: ListActivityLogsDto) {
     if (actor.role !== Role.ADMIN) {
-      const organizerId = (await this.events.getRefundContext(eventId)).organizerId;
+      const organizerId = await this.events.getOrganizerId(eventId);
       if (organizerId !== actor.userId) {
         throw new ForbiddenException("You do not own this event");
       }

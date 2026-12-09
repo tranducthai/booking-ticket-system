@@ -5,6 +5,8 @@ import { useAuth } from "../auth/AuthContext";
 import { AuthCard } from "../components/auth/AuthCard";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { PasswordInput } from "../components/auth/PasswordInput";
+import { authApi } from "../api/auth";
+import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { check, digitsOnly, normalizePhone, rules } from "../lib/validation";
 
 export function RegisterPage() {
@@ -12,9 +14,9 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const [search] = useSearchParams();
   // /register?type=organizer opens straight on the organizer option (e.g. from a "Tạo sự kiện" link).
-  const [accountType, setAccountType] = useState<"CUSTOMER" | "ORGANIZER">(search.get("type") === "organizer" ? "ORGANIZER" : "CUSTOMER");
+  const [accountType, setAccountType] = useState<"CUSTOMER" | "ORGANIZER">(AREA === "organization" || search.get("type") === "organizer" ? "ORGANIZER" : "CUSTOMER");
   const organizer = accountType === "ORGANIZER";
-  const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "", confirm: "" });
+  const [form, setForm] = useState({ fullName: "", email: "", phone: "", nationalId: "", dateOfBirth: "", password: "", confirm: "" });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -27,16 +29,27 @@ export function RegisterPage() {
         rules.personName(form.fullName),
         rules.email(form.email),
         rules.phone(form.phone, organizer),
+        !organizer && !/^\d{12}$/.test(form.nationalId) ? "Số CCCD gồm đúng 12 chữ số" : null,
+        !organizer && !form.dateOfBirth ? "Vui lòng nhập ngày sinh" : null,
+        !organizer && (form.dateOfBirth > new Date().toISOString().slice(0, 10) || form.dateOfBirth < "1900-01-01") ? "Ngày sinh không hợp lệ" : null,
         rules.password(form.password),
         rules.confirm(form.confirm, form.password),
       );
-      await register({
+      const data = {
         fullName: form.fullName.trim().replace(/\s+/g, " "),
         email: form.email.trim(),
         password: form.password,
         phone: normalizePhone(form.phone) || undefined,
+        ...(organizer ? {} : { nationalId: form.nationalId, dateOfBirth: form.dateOfBirth }),
         accountType,
-      });
+      };
+      if (organizer && AREA !== "organization") {
+        // An organizer account lives on its own site: register it here, then sign in there (nothing is stored on this site).
+        await authApi.register(data);
+        window.location.assign(`${ORGANIZATION_URL}/login`);
+        return;
+      }
+      await register(data);
       navigate(organizer ? "/organization" : "/", { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, "Không thể đăng ký — vui lòng kiểm tra lại thông tin."));
@@ -50,7 +63,8 @@ export function RegisterPage() {
       title="Tạo tài khoản"
       subtitle={organizer ? "Đăng ký để tạo và bán vé sự kiện của bạn trên EventPass." : "Đăng ký để mua vé, thanh toán, và lưu vé điện tử của bạn."}
     >
-      <div className="mb-5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Loại tài khoản">
+      {/* Buyers' site offers both; an organizer registered here signs in on the organizers' site. */}
+      <div className={`mb-5 grid-cols-2 gap-2 ${AREA === "customer" ? "grid" : "hidden"}`} role="radiogroup" aria-label="Loại tài khoản">
         {(
           [
             ["CUSTOMER", "Người mua vé", "Mua vé điện tử"],
@@ -74,7 +88,7 @@ export function RegisterPage() {
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className="label">{organizer ? "Tên ban tổ chức / người đại diện" : "Họ và tên"}</label>
+          <label className="label">{organizer ? "Tên nhà tổ chức" : "Họ và tên"}</label>
           <input required maxLength={100} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input" />
         </div>
         <div>
@@ -82,7 +96,7 @@ export function RegisterPage() {
           <input type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input" />
         </div>
         <div>
-          <label className="label">{organizer ? "Số điện thoại liên hệ" : "Số điện thoại (không bắt buộc)"}</label>
+          <label className="label">{organizer ? "Số điện thoại liên hệ" : "Số điện thoại"}</label>
           <input
             type="tel"
             inputMode="tel"
@@ -93,6 +107,33 @@ export function RegisterPage() {
             className="input"
           />
         </div>
+        {!organizer && (
+          <>
+            <div>
+              <label className="label">Số CCCD</label>
+              <input
+                required
+                inputMode="numeric"
+                maxLength={12}
+                value={form.nationalId}
+                onChange={(e) => setForm({ ...form, nationalId: e.target.value.replace(/\D/g, "") })}
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label">Ngày sinh</label>
+              <input
+                type="date"
+                required
+                min="1900-01-01"
+                max={new Date().toISOString().slice(0, 10)}
+                value={form.dateOfBirth}
+                onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                className="input"
+              />
+            </div>
+          </>
+        )}
         <div>
           <label className="label">Mật khẩu</label>
           <PasswordInput required minLength={12} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />

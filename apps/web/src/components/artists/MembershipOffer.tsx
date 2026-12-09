@@ -11,7 +11,7 @@ import { formatDate, formatVnd } from "../../lib/format";
 /**
  * The artist page's "Thẻ thành viên" box: what the card gives, and a button
  * to buy it (paid → the normal checkout; free → active at once). A current
- * member sees their card and can renew.
+ * member only sees their card — renewing is offered once it has expired.
  */
 export function MembershipOffer({ artist }: { artist: ArtistDetail }) {
   const plan = artist.membershipPlan;
@@ -25,6 +25,12 @@ export function MembershipOffer({ artist }: { artist: ArtistDetail }) {
   });
   const mine = myCards?.filter((m) => m.artistId === artist.id) ?? [];
   const latest = mine.at(-1);
+  const { data: expiredCards } = useQuery({
+    queryKey: ["memberships", "mine", "expired"],
+    queryFn: () => membershipsApi.mine("expired"),
+    enabled: isAuthenticated && !!plan,
+  });
+  const renewing = !!expiredCards?.some((m) => m.artistId === artist.id);
 
   const buy = useMutation({
     mutationFn: () => bookingApi.membershipCheckout(plan!.id),
@@ -66,13 +72,12 @@ export function MembershipOffer({ artist }: { artist: ArtistDetail }) {
           {latest ? (
             <>
               <p className="text-sm font-semibold text-emerald-600">Bạn là thành viên</p>
-              <p className="mt-1 font-mono text-sm text-ink-700">{latest.cardNumber}</p>
               <p className="mt-1 text-xs text-ink-500">Hết hạn {formatDate(latest.expiresAt)}</p>
             </>
           ) : (
             <p className="text-2xl font-extrabold text-brand-600">{free ? "Miễn phí" : formatVnd(plan.price)}</p>
           )}
-          {plan.isActive ? (
+          {latest ? null : plan.isActive ? (
             <button
               onClick={() => {
                 setError(null);
@@ -85,7 +90,7 @@ export function MembershipOffer({ artist }: { artist: ArtistDetail }) {
               disabled={buy.isPending}
               className="btn-primary mt-4 w-full"
             >
-              {buy.isPending ? "Đang xử lý..." : latest ? `Gia hạn${free ? "" : ` · ${formatVnd(plan.price)}`}` : free ? "Đăng ký thành viên" : "Mua thẻ thành viên"}
+              {buy.isPending ? "Đang xử lý..." : renewing ? `Gia hạn${free ? "" : ` · ${formatVnd(plan.price)}`}` : free ? "Đăng ký thành viên" : "Mua thẻ thành viên"}
             </button>
           ) : (
             <p className="mt-4 text-sm text-ink-500">Tạm ngừng đăng ký</p>

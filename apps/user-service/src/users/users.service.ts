@@ -1,8 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import * as bcrypt from "bcrypt";
 import { Prisma } from "../generated/prisma";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { SessionService } from "../sessions/session.service";
+import { CreateCheckerDto } from "./dto/create-checker.dto";
+import { CreateAccountDto } from "./dto/create-account.dto";
 import { UpdateMeDto } from "./dto/update-me.dto";
 import { UpdatePartnerDto } from "./dto/update-partner.dto";
 
@@ -35,11 +38,72 @@ export class UsersService {
     private readonly sessions: SessionService,
   ) {}
 
+  async contacts(ids: string[]) {
+    if (ids.length === 0) return [];
+    return this.prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, fullName: true, email: true, phone: true } });
+  }
+
   async findById(id: string) {
     const user = await this.prisma.user.findUnique({ where: { id }, select: SELF_SELECT });
     if (!user) {
       throw new NotFoundException("User not found");
     }
+    return user;
+  }
+
+  /** Admin creates a gate-staff ("người soát vé") account: ready to sign in, no email verification step. */
+  /** A buyer or an admin account made by an admin, ready to sign in with the given password. */
+  async createAccount(dto: CreateAccountDto, adminId: string) {
+    if (await this.prisma.user.findUnique({ where: { email: dto.email } })) {
+      throw new ConflictException("Email đã được đăng ký");
+    }
+    const buyer = dto.role === "CUSTOMER";
+    let user;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          fullName: dto.fullName,
+          passwordHash: await bcrypt.hash(dto.password, 10),
+          role: dto.role,
+          phone: dto.phone,
+          ...(buyer ? { nationalId: dto.nationalId, dateOfBirth: dto.dateOfBirth } : {}),
+          emailVerifiedAt: new Date(),
+        },
+        select: PUBLIC_SELECT,
+      });
+    } catch (err) {
+      // phone is unique too.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+        throw new ConflictException("Email hoặc số điện thoại đã được dùng bởi tài khoản khác");
+      }
+      throw err;
+    }
+    await this.activity.record({
+      actorId: adminId,
+      action: buyer ? "user.customer_created" : "user.admin_created",
+      targetType: "user",
+      targetId: user.id,
+      summary: `Tạo tài khoản ${buyer ? "khách hàng" : "quản trị viên"} ${user.email}`,
+    });
+    return user;
+  }
+
+  async createChecker(dto: CreateCheckerDto, adminId: string) {
+    if (await this.prisma.user.findUnique({ where: { email: dto.email } })) {
+      throw new ConflictException("Email đã được đăng ký");
+    }
+    const user = await this.prisma.user.create({
+      data: { email: dto.email, fullName: dto.fullName, passwordHash: await bcrypt.hash(dto.password, 10), role: "CHECKER", emailVerifiedAt: new Date() },
+      select: PUBLIC_SELECT,
+    });
+    await this.activity.record({
+      actorId: adminId,
+      action: "user.checker_created",
+      targetType: "user",
+      targetId: user.id,
+      summary: `Tạo tài khoản người soát vé ${user.email}`,
+    });
     return user;
   }
 
@@ -68,7 +132,7 @@ export class UsersService {
   }
 
   /** docs/spec/08-api-contracts.md §1 "GET /users | admin". Not implemented in Phase 1 — added alongside the admin frontend panel (Phase 7b). */
-  async listForAdmin(page: number, limit: number, role?: "CUSTOMER" | "ORGANIZER" | "ADMIN", q?: string) {
+  async listForAdmin(page: number, limit: number, role?: "CUSTOMER" | "ORGANIZER" | "ADMIN" | "CHECKER", q?: string) {
     const term = q?.trim();
     const where: Prisma.UserWhereInput = {
       ...(role ? { role } : {}),

@@ -32,7 +32,7 @@ describe("TicketsService.checkIn", () => {
     const metrics = { checkinsTotal: { inc: jest.fn() }, checkinRejectedTotal: { inc: jest.fn() } } as unknown as MetricsService;
     activity = { record: jest.fn() };
     accountNationalId = jest.fn().mockResolvedValue(null);
-    service = new TicketsService(prisma as PrismaService, activity as any, signer, eventClient, metrics, { findNationalId: accountNationalId } as unknown as UserServiceClient);
+    service = new TicketsService(prisma as PrismaService, activity as any, signer, eventClient, metrics, { findNationalId: accountNationalId, findProfile: jest.fn().mockResolvedValue({ fullName: "Nguyễn Văn A" }) } as unknown as UserServiceClient);
   }
 
   beforeEach(() => {
@@ -89,6 +89,23 @@ describe("TicketsService.checkIn", () => {
     const code = issue("t1", "e1", 1, null);
     await expect(service.checkIn("e1", code, organizer)).rejects.toThrow("CCCD");
     expect(tickets.t1.status).toBe(TicketStatus.ISSUED);
+  });
+
+  it("looks a scan up — account, CCCD and check-in history come back, and the ticket is not used", async () => {
+    const code = issue("t1");
+    prisma.ticket.findMany = jest.fn().mockResolvedValue([]);
+    await expect(service.previewCheckIn("e1", code, organizer)).resolves.toMatchObject({ ticketId: "t1", nationalId: "012345678901", account: { fullName: "Nguyễn Văn A" }, history: [] });
+    expect(tickets.t1.status).toBe(TicketStatus.ISSUED);
+  });
+
+  it("still looks up an already used ticket, showing its check-in in the history", async () => {
+    const code = issue("t1");
+    await service.checkIn("e1", code, organizer);
+    const checkedInAt = new Date();
+    prisma.ticket.findMany = jest.fn().mockResolvedValue([{ id: "t1", eventId: "e1", checkedInAt }]);
+    await expect(service.previewCheckIn("e1", code, organizer)).resolves.toMatchObject({ history: [{ ticketId: "t1", eventId: "e1", checkedInAt }] });
+    // An organizer only sees the scanned event's check-ins.
+    expect(prisma.ticket.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ userId: "u1", eventId: "e1" }) }));
   });
 
   it("refuses a ticket of another event", async () => {

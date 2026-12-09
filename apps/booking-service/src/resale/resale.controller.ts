@@ -1,9 +1,13 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
+import { Role } from "../auth/role";
+import { Roles } from "../auth/roles.decorator";
+import { RolesGuard } from "../auth/roles.guard";
 import { UserServiceClient } from "../user-client/user-service.client";
 import { CreateListingDto } from "./dto/create-listing.dto";
 import { ListListingsDto } from "./dto/list-listings.dto";
+import { ListPayoutsDto } from "./dto/list-payouts.dto";
 import { RESALE_FEE_PERCENT, ResaleService } from "./resale.service";
 
 /** "Bán lại vé" — the marketplace is public; listing, withdrawing and buying need an account. */
@@ -29,6 +33,23 @@ export class ResaleController {
   @Get("listings/:id")
   one(@Param("id") id: string) {
     return this.resale.getPublic(id);
+  }
+
+  /** What the platform owes resale sellers, with who to pay. */
+  @Get("payouts")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  async payouts(@Query() q: ListPayoutsDto) {
+    const result = await this.resale.listPayouts(q.status === "paid", q.page, q.limit);
+    const sellers = new Map(await Promise.all([...new Set(result.data.map((l) => l.sellerId))].map(async (id) => [id, await this.users.contact(id)] as const)));
+    return { ...result, data: result.data.map((l) => ({ ...l, seller: sellers.get(l.sellerId) ?? null })) };
+  }
+
+  @Patch("payouts/:id/paid")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  markPaid(@Param("id") id: string, @CurrentActor() actor: { userId: string }) {
+    return this.resale.markPaidOut(id, actor.userId);
   }
 
   @Get("config")

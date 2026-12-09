@@ -35,7 +35,8 @@ export class WaitingRoomGuard implements CanActivate {
     if (!eventId) return true;
 
     const event = await this.prisma.event.findUnique({ where: { id: eventId }, select: { highDemand: true } });
-    if (!event?.highDemand) return true;
+    await this.waitingRoom.noteArrival(eventId);
+    if (!(await this.waitingRoom.isGated(eventId, !!event?.highDemand))) return true;
 
     const sessionId = (request.headers["x-queue-session"] as string | undefined) ?? (request.query.queueSession as string | undefined);
     if (!sessionId) {

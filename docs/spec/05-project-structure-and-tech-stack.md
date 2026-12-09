@@ -59,7 +59,7 @@ booking-ticket-system/
 │   │                           #   SEAT_MAPS, SEAT_ZONES, SEATS, DISCOUNT_CODES
 │   │                           #   + WebSocket gateway for realtime seat map
 │   ├── booking-service/        # ORDERS, ORDER_ITEMS — cart, Redis seat-hold, saga participant
-│   ├── payment-service/        # PAYMENTS, REFUNDS — payment gateway integration, webhook handling
+│   ├── payment-service/        # PAYMENTS — payment gateway integration, webhook handling
 │   ├── ticket-service/         # TICKETS — QR generation & signing, check-in
 │   └── notification-service/   # no dedicated DB — RabbitMQ consumer, sends email/SMS
 │
@@ -87,7 +87,7 @@ booking-ticket-system/
 | `user-service` | `USERS` |
 | `event-service` | `EVENTS`, `CATEGORIES`, `TICKET_TYPES`, `SEAT_MAPS`, `SEAT_ZONES`, `SEATS`, `DISCOUNT_CODES` |
 | `booking-service` | `ORDERS`, `ORDER_ITEMS` |
-| `payment-service` | `PAYMENTS`, `REFUNDS` |
+| `payment-service` | `PAYMENTS` |
 | `ticket-service` | `TICKETS` |
 | `notification-service` | (owns no business table) |
 

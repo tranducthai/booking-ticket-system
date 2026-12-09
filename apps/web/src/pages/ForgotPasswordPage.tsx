@@ -62,9 +62,8 @@ export function ForgotPasswordPage() {
         </button>
       </form>
       <p className="mt-6 text-center text-sm text-ink-500">
-        Nhớ ra mật khẩu rồi?{" "}
         <Link to="/login" className="font-semibold text-brand-600 hover:underline">
-          Đăng nhập
+          Về màn hình Đăng nhập
         </Link>
       </p>
     </AuthCard>

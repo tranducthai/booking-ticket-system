@@ -7,13 +7,11 @@ import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 /**
  * Last hop of the booking saga (docs/spec/09-event-contracts.md):
  * Ticket Service's TicketIssued moves the order PAID -> TICKET_ISSUED.
- * Nothing consumed it before, so every order stayed PAID forever — and
- * payment-service only accepts refund requests for TICKET_ISSUED orders,
- * so customers could never ask for a refund.
+ * Nothing consumed it before, so every order stayed PAID forever.
  *
  * Idempotent without a ProcessedEvent row: the update is conditional on
- * PAID, so a redelivery (or a TicketIssued for an order that was refunded
- * and CANCELED in the meantime) changes nothing.
+ * PAID, so a redelivery (or a TicketIssued for an order that was
+ * CANCELED in the meantime) changes nothing.
  */
 @Injectable()
 export class TicketIssuedConsumer implements OnModuleInit {

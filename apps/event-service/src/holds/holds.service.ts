@@ -12,7 +12,7 @@ const SEAT_INCLUDE = { zone: { include: { seatMap: true } } } as const;
 
 /**
  * Exact message booking-service's PaymentSucceeded consumer pattern-matches
- * on to tell "hold lost, needs a compensating refund" apart from any other
+ * on to tell "hold lost, cancel the order" apart from any other
  * ConflictException — a custom Error subclass wouldn't survive the HTTP
  * hop between the two services, but this string does.
  */
@@ -114,7 +114,7 @@ export class HoldsService {
     }
 
     // Two different callers, two different meanings of "release":
-    //  - seat currently BOOKED: the post-refund fan-out (OrderCanceled
+    //  - seat currently BOOKED: the ticket-cancel fan-out (OrderCanceled
     //    consumer) releasing a CONFIRMED seat. There's no Redis hold left
     //    to check ownership of — confirmSeat already deleted it — so
     //    there's nothing to verify here beyond "this seat is booked";
@@ -147,9 +147,8 @@ export class HoldsService {
    * expired mid-checkout and someone else grabbed the seat, or Redis
    * itself hiccuped) this does NOT overwrite whoever holds it now with
    * BOOKED — it throws HoldLostError, which booking-service's
-   * PaymentSucceeded handler catches to trigger a compensating auto-refund
-   * instead of silently overselling (docs/spec/12-resilience-and-failure-design.md
-   * "on a lost hold at confirm, fire a compensating auto-refund").
+   * PaymentSucceeded handler catches to cancel the order instead of
+   * silently overselling.
    */
   async confirmSeat(seatId: string, orderId: string, userId: string) {
     const seat = await this.prisma.seat.findUnique({ where: { id: seatId }, include: SEAT_INCLUDE });
@@ -205,13 +204,13 @@ export class HoldsService {
       throw new BadRequestException("Hạng vé này hiện không mở bán");
     }
     if (ticketType.showtime && ticketType.showtime.endTime.getTime() <= Date.now()) {
-      throw new BadRequestException("Suất diễn này đã kết thúc");
+      throw new BadRequestException("Buổi này đã kết thúc");
     }
     if (quantity < ticketType.minPerOrder) {
-      throw new BadRequestException(`Hạng vé này yêu cầu mua tối thiểu ${ticketType.minPerOrder} vé mỗi đơn`);
+      throw new BadRequestException(`Hạng vé này yêu cầu mua tối thiểu ${ticketType.minPerOrder} vé mỗi giao dịch`);
     }
     if (ticketType.maxPerOrder !== null && quantity > ticketType.maxPerOrder) {
-      throw new BadRequestException(`Hạng vé này chỉ được mua tối đa ${ticketType.maxPerOrder} vé mỗi đơn`);
+      throw new BadRequestException(`Hạng vé này chỉ được mua tối đa ${ticketType.maxPerOrder} vé mỗi giao dịch`);
     }
 
     const affected = await this.prisma.$executeRaw`

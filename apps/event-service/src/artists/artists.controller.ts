@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { Role } from "../auth/role";
 import { Roles } from "../auth/roles.decorator";
 import { RolesGuard } from "../auth/roles.guard";
+import { SetPausedDto } from "./dto/set-paused.dto";
 import { ArtistsService } from "./artists.service";
 import { CreateArtistDto } from "./dto/create-artist.dto";
 import { ListArtistsDto } from "./dto/list-artists.dto";
@@ -57,6 +58,22 @@ export class ArtistsController {
   @LogActivity({ action: "artist.updated", targetType: "artist", bodyFields: true, summary: ({ result }) => `Cập nhật nghệ sĩ "${result.name}"` })
   update(@Param("id") id: string, @Body() dto: UpdateArtistDto, @CurrentActor() actor: { userId: string; role: Role }) {
     return this.artistsService.update(id, dto, actor);
+  }
+
+  @Patch(":id/pause")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN)
+  @LogActivity({ action: "artist.pause_changed", targetType: "artist", summary: ({ result }) => `${result.isPaused ? "Tạm dừng" : "Mở lại"} nghệ sĩ "${result.name}"` })
+  setPaused(@Param("id") id: string, @Body() dto: SetPausedDto, @CurrentActor() actor: { userId: string; role: Role }) {
+    return this.artistsService.setPaused(id, dto.paused, actor);
+  }
+
+  @Delete(":id")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN)
+  @LogActivity({ action: "artist.deleted", targetType: "artist", summary: ({ result }) => `Xoá nghệ sĩ "${result.name}"` })
+  remove(@Param("id") id: string, @CurrentActor() actor: { userId: string; role: Role }) {
+    return this.artistsService.remove(id, actor);
   }
 
   @Patch(":id/approve")

@@ -1,0 +1,173 @@
+# Application layer on top of infra/docker-compose.yml — the whole system
+# (7 backend services + 4 web sites) in containers, for a local "everything in
+# Docker" run. Use together with the infra file:
+#
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.apps.yml up -d --build
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.apps.yml down
+#
+# Config comes from each service's own apps/<service>/.env (same as native
+# `start:dev`); only the localhost hostnames are overridden here to point at
+# the compose service names. Host ports match the native dev ports, so
+# browser-facing URLs in those .env files (Google OAuth callback on :4000,
+# payment return URLs, FRONTEND_URL, ...) keep working unchanged.
+# For the multi-node Swarm deploy see infra/swarm/ instead.
+
+x-app: &app
+  restart: unless-stopped
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+
+x-internal-urls: &internal-urls
+  USER_SERVICE_URL: http://user-service:3001
+  EVENT_SERVICE_URL: http://event-service:3002
+  BOOKING_SERVICE_URL: http://booking-service:3003
+  PAYMENT_SERVICE_URL: http://payment-service:3004
+  TICKET_SERVICE_URL: http://ticket-service:3005
+  NOTIFICATION_SERVICE_URL: http://notification-service:3006
+  RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+  REDIS_URL: redis://redis:6379
+  # The images run with NODE_ENV=production, where every service refuses to
+  # start without a shared INTERNAL_TOKEN (the .env files leave it empty for
+  # native dev). Local-only default; override via the shell or infra/.env.
+  INTERNAL_TOKEN: ${INTERNAL_TOKEN:-local-docker-internal-token}
+
+services:
+  # One-shot: `prisma migrate deploy` for all six databases. The service
+  # images prune the prisma CLI (devDependency), so this runs it separately.
+  migrate:
+    image: node:20-alpine
+    working_dir: /apps
+    volumes:
+      - ../apps:/apps:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        apk add --no-cache openssl >/dev/null
+        npm install -g prisma@6.19.3 >/dev/null 2>&1
+        for pair in user:postgres-user event:postgres-event booking:postgres-booking payment:postgres-payment ticket:postgres-ticket notification:postgres-notification; do
+          s=$${pair%%:*}; h=$${pair#*:}
+          echo "== migrating $$s-service =="
+          DATABASE_URL="postgresql://user:password@$$h:5432/$${s}_db" \
+            prisma migrate deploy --schema "/apps/$$s-service/prisma/schema.prisma"
+        done
+    depends_on:
+      postgres-user: { condition: service_healthy }
+      postgres-event: { condition: service_healthy }
+      postgres-booking: { condition: service_healthy }
+      postgres-payment: { condition: service_healthy }
+      postgres-ticket: { condition: service_healthy }
+      postgres-notification: { condition: service_healthy }
+
+  user-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/user-service/Dockerfile }
+    env_file: ../apps/user-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-user:5432/user_db
+    ports: ["3001:3001"]
+
+  event-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/event-service/Dockerfile }
+    env_file: ../apps/event-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-event:5432/event_db
+      MEDIA_LOCAL_READ_DIR: /data/legacy-uploads
+    # Images uploaded before Supabase was configured (URLs still in the DB).
+    volumes: ["../apps/event-service/uploads:/data/legacy-uploads:ro"]
+    ports: ["3002:3002"]
+
+  booking-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/booking-service/Dockerfile }
+    env_file: ../apps/booking-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-booking:5432/booking_db
+    ports: ["3003:3003"]
+
+  payment-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/payment-service/Dockerfile }
+    env_file: ../apps/payment-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-payment:5432/payment_db
+    ports: ["3004:3004"]
+
+  ticket-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/ticket-service/Dockerfile }
+    env_file: ../apps/ticket-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-ticket:5432/ticket_db
+    ports: ["3005:3005"]
+
+  notification-service:
+    <<: *app
+    build: { context: .., dockerfile: apps/notification-service/Dockerfile }
+    env_file: ../apps/notification-service/.env
+    environment:
+      <<: *internal-urls
+      DATABASE_URL: postgresql://user:password@postgres-notification:5432/notification_db
+      SMTP_HOST: mailpit
+    # Socket.io is reached by the browser directly (the gateway doesn't proxy WS).
+    ports: ["3006:3006"]
+
+  api-gateway:
+    build: { context: .., dockerfile: apps/api-gateway/Dockerfile }
+    restart: unless-stopped
+    env_file: ../apps/api-gateway/.env
+    environment:
+      <<: *internal-urls
+      PORT: "3000" # apps/web/nginx.conf proxies /api to api-gateway:3000
+    ports: ["4000:3000"]
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # ---- web: one image per site (own origin = own login) ----
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { VITE_NOTIFICATION_WS_URL: "http://localhost:3006" }
+    restart: unless-stopped
+    ports: ["3000:80"]
+    volumes: ["../apps/event-service/uploads:/srv/media/event/media/files:ro"] # locally uploaded images, see apps/web/nginx.conf
+    depends_on: [api-gateway]
+
+  web-organization:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { VITE_APP_AREA: organization, VITE_NOTIFICATION_WS_URL: "http://localhost:3006" }
+    restart: unless-stopped
+    ports: ["3100:80"]
+    volumes: ["../apps/event-service/uploads:/srv/media/event/media/files:ro"] # locally uploaded images, see apps/web/nginx.conf
+    depends_on: [api-gateway]
+
+  web-admin:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { VITE_APP_AREA: admin, VITE_NOTIFICATION_WS_URL: "http://localhost:3006" }
+    restart: unless-stopped
+    ports: ["3200:80"]
+    volumes: ["../apps/event-service/uploads:/srv/media/event/media/files:ro"] # locally uploaded images, see apps/web/nginx.conf
+    depends_on: [api-gateway]
+
+  web-checker:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args: { VITE_APP_AREA: checker, VITE_NOTIFICATION_WS_URL: "http://localhost:3006" }
+    restart: unless-stopped
+    ports: ["3300:80"]
+    volumes: ["../apps/event-service/uploads:/srv/media/event/media/files:ro"] # locally uploaded images, see apps/web/nginx.conf
+    depends_on: [api-gateway]

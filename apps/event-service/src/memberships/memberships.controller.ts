@@ -38,6 +38,14 @@ export class MembershipsController {
     return this.memberships.eventBenefits(id, actor.userId);
   }
 
+  /** How the artist's card is doing — for the organizer who manages the artist, or an admin. Counts only, no money. */
+  @Get("artists/:id/membership-stats")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN)
+  stats(@Param("id") artistId: string, @CurrentActor() actor: Actor) {
+    return this.memberships.artistStats(artistId, { userId: actor.userId!, role: actor.role });
+  }
+
   @Put("artists/:id/membership-plan")
   @UseGuards(RequireAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)

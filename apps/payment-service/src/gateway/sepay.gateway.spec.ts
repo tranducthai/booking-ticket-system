@@ -70,9 +70,4 @@ describe("SepayGateway", () => {
     expect((await gateway().verifyCallback(webhook({ transferType: "out" }), AUTH)).ignoredReason).toBeDefined();
     expect((await gateway().verifyCallback(webhook({ code: null, content: "tien nha thang 10" }), AUTH)).ignoredReason).toBeDefined();
   });
-
-  it("never claims an automatic refund succeeded", async () => {
-    const outcome = await gateway().refund({ paymentId: PAYMENT_ID, gatewayTxnId: "92704", amount: 150000, orderInfo: "x" });
-    expect(outcome.success).toBe(false);
-  });
 });

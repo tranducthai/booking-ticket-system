@@ -23,7 +23,7 @@ flowchart LR
         uc01(["UC-01 Book tickets & pay"])
         uc02(["UC-02 Check-in at the event"])
         uc03(["UC-03 Create event & seat map"])
-        uc04(["UC-04 Request refund/cancellation"])
+        uc04(["UC-04 Cancel a ticket (no refund)"])
         uc05(["UC-05 Register / Log in"])
         uc06(["UC-06 Search & filter events"])
         uc07(["UC-07 Manage & apply discount codes"])
@@ -94,17 +94,17 @@ flowchart LR
 | **Exception flows** | - Admin rejects the event (policy violation, missing info) → Organizer edits and resubmits |
 | **Postconditions** | Event is in "Published" status and customers can find it and buy tickets |
 
-### UC-04: Request a refund/cancellation
+### UC-04: Cancel a ticket (no refund)
 
 | Field | Content |
 |---|---|
 | **Primary actor** | Customer |
-| **Secondary actor** | Organizer or Admin (request approval) |
-| **Description** | Customer submits a refund request according to the event's policy |
-| **Preconditions** | The ticket has not been used; still within the refund policy's allowed window |
-| **Main flow** | 1. Customer selects an order → requests a refund, states a reason<br>2. System checks that event's refund policy<br>3. Organizer/Admin approves the request<br>4. System refunds via the payment gateway (minus fees if any), cancels the ticket, releases the seat (if Seat Map) |
-| **Exception flows** | - Outside the refund policy's window → request rejected<br>- Ticket already used (already checked in) → cannot be refunded |
-| **Postconditions** | Order is in "Canceled" status, money has been refunded (if approved) |
+| **Secondary actor** | — (no approval step) |
+| **Description** | The ticket holder cancels one of their tickets. There is no refund — the platform has no refund flow at all |
+| **Preconditions** | The ticket is issued and usable (not checked in, not listed for resale) |
+| **Main flow** | 1. Customer opens an order → picks a ticket → "Hủy vé", confirms that no money comes back<br>2. System voids the ticket (its QR dies)<br>3. System releases the seat / restocks the GA slot<br>4. The canceled ticket no longer counts against the event's per-account limit, so the customer may buy another one |
+| **Exception flows** | - Ticket already used (checked in) → cannot be canceled<br>- Ticket listed for resale → withdraw the listing first |
+| **Postconditions** | Ticket is "Canceled"; the order keeps its status and its money |
 
 ---
 
@@ -231,20 +231,15 @@ flowchart TD
     I --> F
 ```
 
-### 4.3. Refund / cancellation (UC-04)
+### 4.3. Ticket cancellation (UC-04)
 
 ```mermaid
 flowchart TD
-    A[Customer requests refund, states reason] --> B{Ticket already used?}
-    B -->|Yes| X[Rejected: already checked in]
-    B -->|No| C{Within refund policy window?}
-    C -->|No| Y[Rejected: outside window]
-    C -->|Yes| D[Organizer / Admin reviews request]
-    D --> E{Approved?}
-    E -->|No| Z[Rejected, customer notified]
-    E -->|Yes| F[Refund issued via payment gateway]
-    F --> G["Ticket canceled, seat released (if Seat Map)"]
-    G --> H[Customer notified]
+    A[Customer cancels a ticket, confirms no refund] --> B{Ticket usable?}
+    B -->|"No (used / listed for resale)"| X[Rejected]
+    B -->|Yes| C[Ticket voided, QR dies]
+    C --> D["Seat released / GA slot restocked"]
+    D --> E[Ticket stops counting against the per-account limit]
 ```
 
 ---

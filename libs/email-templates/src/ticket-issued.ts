@@ -23,7 +23,7 @@ export function ticketIssuedEmail({ orderId, fullName, tickets, event, ticketsUr
   const code = orderId.slice(0, 8);
   const many = tickets.length > 1;
 
-  const rows: Array<[string, string]> = [["Mã đơn hàng", `#${escapeHtml(code)}`]];
+  const rows: Array<[string, string]> = [["Mã giao dịch", `#${escapeHtml(code)}`]];
   if (event) rows.unshift(["Sự kiện", escapeHtml(event.title)]);
   if (event?.when) rows.push(["Thời gian", escapeHtml(event.when)]);
   if (event?.venue) rows.push(["Địa điểm", escapeHtml(event.venue)]);
@@ -40,13 +40,13 @@ export function ticketIssuedEmail({ orderId, fullName, tickets, event, ticketsUr
     .join("");
 
   return {
-    subject: subjectLine(`Vé điện tử của bạn đã sẵn sàng — đơn hàng #${code}`),
+    subject: subjectLine(`Vé điện tử của bạn đã sẵn sàng — giao dịch #${code}`),
     html: emailLayout({
       title: many ? `${tickets.length} vé điện tử của bạn đã sẵn sàng` : "Vé điện tử của bạn đã sẵn sàng",
       preheader: event ? `Vé cho sự kiện ${event.title} — vui lòng xuất trình mã QR khi vào cửa.` : "Vui lòng xuất trình mã QR khi vào cửa.",
       body: [
         greeting(fullName),
-        paragraph(`Đơn hàng của bạn đã được xác nhận và ${many ? "các vé điện tử" : "vé điện tử"} đã sẵn sàng sử dụng. Thông tin chi tiết:`),
+        paragraph(`Giao dịch của bạn đã được xác nhận và ${many ? "các vé điện tử" : "vé điện tử"} đã sẵn sàng sử dụng. Thông tin chi tiết:`),
         detailsTable(rows),
         ticketBlocks,
         paragraph("<strong>Hướng dẫn khi vào cửa</strong>"),

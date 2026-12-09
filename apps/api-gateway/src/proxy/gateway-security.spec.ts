@@ -77,9 +77,9 @@ describe("jwtContextMiddleware", () => {
 
 describe("edgeGuardMiddleware", () => {
   it.each([
-    "/payment/internal/payments/o1/auto-refund",
-    "/payment//internal/payments/o1/auto-refund",
-    "/payment/%69nternal/payments/o1/auto-refund",
+    "/booking/internal/orders/o1/start-payment",
+    "/booking//internal/orders/o1/start-payment",
+    "/booking/%69nternal/orders/o1/start-payment",
     "/user/INTERNAL/users/1",
     "/booking/metrics",
     "/event/docs",
@@ -90,7 +90,7 @@ describe("edgeGuardMiddleware", () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it.each(["/event/events", "/payment/refunds/r1", "/ticket/events/e1/check-in", "/health/live"])("allows %s", async (path) => {
+  it.each(["/event/events", "/payment/payments/p1", "/ticket/events/e1/check-in", "/health/live"])("allows %s", async (path) => {
     expect((await run(edgeGuardMiddleware, { path })).passed).toBe(true);
   });
 });

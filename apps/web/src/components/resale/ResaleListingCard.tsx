@@ -76,7 +76,7 @@ export function ResaleListingCard({ listing, event, zone, compact }: { listing: 
           </div>
           {event && (
             <div className="flex justify-between gap-3">
-              <dt className="text-ink-500">Suất diễn</dt>
+              <dt className="text-ink-500">Buổi</dt>
               <dd className="text-right font-semibold text-ink-800">{formatDateTime(event.startTime)}</dd>
             </div>
           )}

@@ -2,9 +2,9 @@ import { BadGatewayException, ConflictException, Injectable, NotFoundException }
 import { ConfigService } from "@nestjs/config";
 
 /**
- * ticket-service's resale lock (resale listings). Synchronous on purpose:
- * a listing must not exist unless its ticket is already unscannable and
- * unrefundable, and a 409 (ticket used/refunding) is the seller's answer.
+ * ticket-service's resale lock (resale listings) and owner cancel.
+ * Synchronous on purpose: a listing must not exist unless its ticket is
+ * already unscannable, and a 409 (ticket used/canceled) is the answer.
  */
 @Injectable()
 export class TicketServiceClient {
@@ -30,6 +30,11 @@ export class TicketServiceClient {
     return this.post(`/internal/tickets/${ticketId}/resale-transfer`, {});
   }
 
+  /** The holder cancels their own ISSUED ticket (no refund) — idempotent; returns the order item / event it belongs to. */
+  ownerCancel(ticketId: string, userId: string): Promise<{ ticketId: string; orderItemId: string; eventId: string }> {
+    return this.post(`/internal/tickets/${ticketId}/owner-cancel`, { userId });
+  }
+
   private async post<T>(path: string, body: unknown): Promise<T> {
     let res: Response;
     try {
@@ -44,7 +49,7 @@ export class TicketServiceClient {
     }
     if (res.status === 404 || res.status === 409) {
       const err = (await res.json().catch(() => ({}))) as { message?: string };
-      throw res.status === 404 ? new NotFoundException(err.message ?? "Không tìm thấy vé") : new ConflictException(err.message ?? "Vé không thể bán lại");
+      throw res.status === 404 ? new NotFoundException(err.message ?? "Không tìm thấy vé") : new ConflictException(err.message ?? "Trạng thái vé không cho phép thao tác này");
     }
     if (!res.ok) throw new BadGatewayException("Ticket Service is unavailable");
     return (await res.json()) as T;

@@ -18,16 +18,14 @@ function targetPath(n: AppNotification): string | null {
       return n.data?.eventId ? `/events/${n.data.eventId}` : null;
     case "ORDER_PAID":
     case "TICKET_ISSUED":
-    case "REFUND_APPROVED":
-    case "REFUND_REJECTED":
-    case "REFUND_INFO_REQUESTED":
       return n.data?.orderId ? `/orders/${n.data.orderId}` : null;
     default:
       return null;
   }
 }
 
-export function NotificationBell() {
+/** `onDark`: the bell sits on a dark bar (the buyers' header), so use light icon/hover colors. */
+export function NotificationBell({ onDark = false }: { onDark?: boolean }) {
   const [open, setOpen] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -61,10 +59,10 @@ export function NotificationBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink-100"
+        className={`relative flex h-9 w-9 items-center justify-center rounded-full ${onDark ? "hover:bg-white/10" : "hover:bg-ink-100"}`}
         aria-label="Thông báo"
       >
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 text-ink-600">
+        <svg viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${onDark ? "text-white/80" : "text-ink-600"}`}>
           <path
             d="M12 3a6 6 0 00-6 6v3.5c0 .8-.3 1.6-.9 2.2L4 16h16l-1.1-1.3a3 3 0 01-.9-2.2V9a6 6 0 00-6-6Z"
             stroke="currentColor"
@@ -81,7 +79,12 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-12 w-80 overflow-hidden rounded-xl border border-ink-100 bg-white shadow-card">
+        <div
+          className="absolute right-0 top-12 w-80 overflow-hidden rounded-xl border border-ink-100 bg-white shadow-card"
+          // Keep focus on the bell while pressing inside the panel: its onBlur would otherwise unmount the panel mid-click
+          // (a press held >150 ms lost the click — "mark all read" and the items did nothing).
+          onMouseDown={(e) => e.preventDefault()}
+        >
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-2.5">
             <span className="text-sm font-bold text-ink-800">Thông báo</span>
             {unreadCount > 0 && (

@@ -98,7 +98,7 @@ export class OrderPaidConsumer implements OnModuleInit {
       targetId: orderId,
       eventId,
       subjectUserId: userId,
-      summary: `Phát hành ${issued.length} vé điện tử (đơn #${orderId.slice(0, 8)})`,
+      summary: `Phát hành ${issued.length} vé điện tử (giao dịch #${orderId.slice(0, 8)})`,
       metadata: { ticketIds: issued.map((t) => t.ticketId) },
     });
 

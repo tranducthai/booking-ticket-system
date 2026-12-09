@@ -164,7 +164,6 @@ model Event {
   status         EventStatus @default(DRAFT)
   salesStartTime DateTime?
   salesEndTime   DateTime?
-  refundPolicy   Json?       // RefundPolicy trong libs/event-contracts: { customerRefundable, tiers, evidenceRequiredFor?, autoApprove? } — autoApprove: yêu cầu hợp lệ được duyệt & hoàn tiền ngay
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
@@ -280,7 +279,7 @@ model Order {
   discountCode   String?
   discountAmount Decimal     @default(0) @db.Decimal(12, 2)
   totalAmount    Decimal     @db.Decimal(12, 2)
-  refundedAmount Decimal     @default(0) @db.Decimal(12, 2) // tổng đã hoàn qua các lần hoàn từng vé — doanh thu = totalAmount - refundedAmount
+  refundedAmount Decimal     @default(0) @db.Decimal(12, 2) // dữ liệu cũ: số tiền đã hoàn trước khi bỏ luồng hoàn tiền — doanh thu = totalAmount - refundedAmount
   expiresAt      DateTime?   // thời điểm hết hạn giữ chỗ cho cả đơn (mirror TTL của Redis)
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
@@ -300,7 +299,8 @@ model OrderItem {
   seatId       String? // chỉ chứa ID, tham chiếu vào event-service — có giá trị khi là Seat Map
   price        Decimal @db.Decimal(12, 2) // snapshot tại thời điểm mua, không bao giờ đọc lại từ event-service
   quantity     Int     @default(1)        // 1 cho mỗi vé (mỗi vé một QR, hủy được từng vé); dòng GA cũ có thể > 1
-  refundedAt   DateTime?                  // vé này đã được hoàn (hoàn theo từng vé); đơn chỉ CANCELED khi mọi vé đã hoàn
+  refundedAt   DateTime?                  // dữ liệu cũ: vé đã được hoàn trước khi bỏ luồng hoàn tiền
+  canceledAt   DateTime?                  // chủ vé tự hủy vé (không hoàn tiền): ghế/suất được trả lại để bán, không còn tính vào maxTicketsPerAccount
 
   @@index([orderId])
 }
@@ -318,20 +318,15 @@ ALTER TABLE "OrderItem"
 
 ---
 
-## 4. `payment-service` — sở hữu `PAYMENTS`, `REFUNDS`
+## 4. `payment-service` — sở hữu `PAYMENTS`
+
+Hệ thống không có luồng hoàn tiền. Các bảng `Refund` / `RefundAuditLog` vẫn còn trong database chỉ để giữ dữ liệu cũ; không còn gì đọc hay ghi vào chúng.
 
 ```prisma
 enum PaymentStatus {
   PENDING
   SUCCEEDED
   FAILED
-}
-
-enum RefundStatus {
-  REQUESTED
-  APPROVED
-  REJECTED
-  COMPLETED
 }
 
 model Payment {
@@ -345,28 +340,7 @@ model Payment {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  refunds Refund[]
-
   @@index([orderId])
-}
-
-model Refund {
-  id          String       @id @default(uuid())
-  paymentId   String
-  payment     Payment      @relation(fields: [paymentId], references: [id])
-  orderId     String       // chỉ chứa ID, tham chiếu vào booking-service, denormalize để tra cứu
-  orderItemIds String[]    // các vé (order item) mà lần hoàn này trả tiền; rỗng = cả đơn. Một đơn có thể có nhiều Refund, mỗi vé chỉ thuộc một Refund đang mở/đã hoàn
-  reason      String
-  amount      Decimal      @db.Decimal(12, 2)
-  feeAmount   Decimal      @default(0) @db.Decimal(12, 2)
-  status      RefundStatus @default(REQUESTED)
-  requestedBy String       // userId
-  decidedBy   String?      // userId của organizer/admin
-  createdAt   DateTime     @default(now())
-  decidedAt   DateTime?
-
-  @@index([orderId])
-  @@index([status])
 }
 ```
 
@@ -416,7 +390,6 @@ Chỉ đơn thuần là consumer của broker (xem [09-event-contracts.md](09-ev
 | `OrderItem.ticketTypeId` | booking-service | `TicketType.id` (event-service) |
 | `OrderItem.seatId` | booking-service | `Seat.id` (event-service) |
 | `Payment.orderId` | payment-service | `Order.id` (booking-service) |
-| `Refund.orderId` | payment-service | `Order.id` (booking-service) |
 | `Ticket.orderItemId` | ticket-service | `OrderItem.id` (booking-service) |
 | `Ticket.eventId` | ticket-service | `Event.id` (event-service) |
 | `Ticket.userId` | ticket-service | `User.id` (user-service) |

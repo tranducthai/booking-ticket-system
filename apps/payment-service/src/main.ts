@@ -21,7 +21,7 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle("Payment Service")
-    .setDescription("Payment gateway, webhook, refunds — docs/spec/08-api-contracts.md §4")
+    .setDescription("Payment gateway, webhook — docs/spec/08-api-contracts.md §4")
     .setVersion("0.1.0")
     .addBearerAuth()
     .build();

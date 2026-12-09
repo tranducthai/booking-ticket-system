@@ -1,32 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { artistsApi } from "../api/artists";
-import { apiErrorMessage } from "../api/client";
-import type { ArtistDetail, ArtistPost, EventItem } from "../api/types";
+import type { ArtistDetail, EventItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { SocialLinks } from "../components/artists/SocialLinks";
 import { MembershipOffer } from "../components/artists/MembershipOffer";
 import { EmptyState } from "../components/ui/EmptyState";
-import { ImageField } from "../components/ui/ImageField";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTime } from "../lib/format";
-import { check } from "../lib/validation";
 
-type Tab = "home" | "schedule" | "posts" | "memberships";
+type Tab = "home" | "schedule" | "memberships";
+type When = "upcoming" | "past";
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: "home", label: "Trang chủ" },
   { value: "schedule", label: "Lịch diễn" },
-  { value: "posts", label: "Bài đăng" },
   { value: "memberships", label: "Thẻ thành viên" },
 ];
 
-/** An artist's page, Ticketbox Stars style: cover + profile, then Trang chủ / Lịch diễn / Bài đăng / Thẻ thành viên. */
+/** An artist's page, Ticketbox Stars style: cover + profile, then Trang chủ / Lịch diễn / Thẻ thành viên. */
 export function ArtistDetailPage() {
   const { id = "" } = useParams();
   const [search, setSearch] = useSearchParams();
   const tab = (TABS.find((t) => t.value === search.get("tab"))?.value ?? "home") as Tab;
   const setTab = (t: Tab) => setSearch(t === "home" ? {} : { tab: t }, { replace: true });
+  const [when, setWhen] = useState<When>("upcoming");
+  const openSchedule = (w: When) => {
+    setWhen(w);
+    setTab("schedule");
+  };
   const { data: artist, isLoading } = useQuery({ queryKey: ["artist", id], queryFn: () => artistsApi.getById(id) });
 
   if (isLoading || !artist) return <PageSpinner />;
@@ -46,15 +48,13 @@ export function ArtistDetailPage() {
               }`}
             >
               {t.label}
-              {t.value === "posts" && artist.postCount > 0 && <span className="ml-1.5 text-xs text-ink-400">{artist.postCount}</span>}
             </button>
           ))}
         </div>
 
         <div className="mt-6">
-          {tab === "home" && <HomeTab artist={artist} goTo={setTab} />}
-          {tab === "schedule" && <ScheduleTab artist={artist} />}
-          {tab === "posts" && <PostsTab artist={artist} goTo={setTab} />}
+          {tab === "home" && <HomeTab artist={artist} goTo={setTab} openSchedule={openSchedule} />}
+          {tab === "schedule" && <ScheduleTab artist={artist} when={when} setWhen={setWhen} />}
           {tab === "memberships" &&
             (artist.membershipPlan ? <MembershipOffer artist={artist} /> : <EmptyState title="Nghệ sĩ chưa mở thẻ thành viên" />)}
         </div>
@@ -64,17 +64,8 @@ export function ArtistDetailPage() {
 }
 
 function ArtistHeader({ artist }: { artist: ArtistDetail }) {
-  const qc = useQueryClient();
-  const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const { data: viewer } = useQuery({ queryKey: ["artist", artist.id, "viewer", isAuthenticated], queryFn: () => artistsApi.viewer(artist.id) });
-  const follow = useMutation({
-    mutationFn: () => (viewer?.following ? artistsApi.unfollow(artist.id) : artistsApi.follow(artist.id)),
-    onSuccess: (res) => {
-      qc.setQueryData(["artist", artist.id, "viewer", isAuthenticated], { ...viewer!, following: res.following });
-      qc.setQueryData<ArtistDetail>(["artist", artist.id], (a) => (a ? { ...a, followerCount: res.followerCount } : a));
-    },
-  });
 
   return (
     <div>
@@ -102,30 +93,12 @@ function ArtistHeader({ artist }: { artist: ArtistDetail }) {
           <div className="flex-1 sm:pb-2">
             <div className="flex items-center gap-2">
               <h1 className="text-3xl">{artist.name}</h1>
-              {artist.isVerified && (
-                <span title="Đã xác minh" className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500">
-                  <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5">
-                    <path d="M5 13l4 4L19 7" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </span>
-              )}
             </div>
             <p className="mt-1 text-sm text-ink-500">
-              <strong className="text-ink-800">{artist.followerCount.toLocaleString("vi-VN")}</strong> người theo dõi ·{" "}
               <strong className="text-ink-800">{artist.upcomingEvents.length}</strong> sự kiện sắp diễn ra
             </p>
           </div>
           <div className="flex items-center gap-2 sm:pb-2">
-            {/* Only ticket buyers (customers) follow artists; organizers/admins don't get the button. */}
-            {viewer?.canFollow !== false && (
-              <button
-                onClick={() => (isAuthenticated ? follow.mutate() : navigate("/login", { state: { from: { pathname: `/artists/${artist.id}` } } }))}
-                disabled={follow.isPending}
-                className={viewer?.following ? "btn-secondary" : "btn-primary"}
-              >
-                {viewer?.following ? "✓ Đang theo dõi" : "+ Theo dõi"}
-              </button>
-            )}
             {artist.membershipPlan?.isActive && !viewer?.isMember && (
               <Link to="?tab=memberships" className="btn-ghost text-brand-600">
                 Thẻ thành viên
@@ -148,7 +121,7 @@ function AboutCard({ artist }: { artist: ArtistDetail }) {
   );
 }
 
-function HomeTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => void }) {
+function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (t: Tab) => void; openSchedule: (w: When) => void }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
@@ -156,14 +129,14 @@ function HomeTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => voi
           <div className="flex items-center justify-between">
             <h2 className="text-lg">Sự kiện sắp diễn ra</h2>
             {artist.upcomingEvents.length > 3 && (
-              <button onClick={() => goTo("schedule")} className="text-sm font-semibold text-brand-600 hover:underline">
+              <button onClick={() => openSchedule("upcoming")} className="text-sm font-semibold text-brand-600 hover:underline">
                 Xem tất cả
               </button>
             )}
           </div>
           <div className="mt-3">
             {artist.upcomingEvents.length === 0 ? (
-              <p className="py-4 text-sm text-ink-500">Chưa có lịch diễn mới — theo dõi nghệ sĩ để không bỏ lỡ.</p>
+              <p className="py-4 text-sm text-ink-500">Chưa có lịch diễn mới.</p>
             ) : (
               <div className="divide-y divide-ink-100">
                 {artist.upcomingEvents.slice(0, 3).map((e) => (
@@ -176,12 +149,24 @@ function HomeTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => voi
 
         <section className="card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg">Bài đăng mới</h2>
-            <button onClick={() => goTo("posts")} className="text-sm font-semibold text-brand-600 hover:underline">
-              Xem tất cả
-            </button>
+            <h2 className="text-lg">Sự kiện đã diễn ra</h2>
+            {artist.pastEvents.length > 3 && (
+              <button onClick={() => openSchedule("past")} className="text-sm font-semibold text-brand-600 hover:underline">
+                Xem tất cả
+              </button>
+            )}
           </div>
-          <PostFeed artist={artist} limit={2} goTo={goTo} />
+          <div className="mt-3">
+            {artist.pastEvents.length === 0 ? (
+              <p className="py-4 text-sm text-ink-500">Chưa có sự kiện đã diễn ra.</p>
+            ) : (
+              <div className="divide-y divide-ink-100">
+                {artist.pastEvents.slice(0, 3).map((e) => (
+                  <ScheduleRow key={e.id} event={e} past />
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       </div>
 
@@ -194,7 +179,6 @@ function HomeTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => voi
             <ul className="mt-2 space-y-1 text-sm text-ink-600">
               {artist.membershipPlan.discountPercent > 0 && <li>✓ Giảm {artist.membershipPlan.discountPercent}% giá vé</li>}
               {artist.membershipPlan.presaleHours > 0 && <li>✓ Mua vé sớm {artist.membershipPlan.presaleHours} giờ</li>}
-              <li>✓ Xem bài đăng dành riêng cho thành viên</li>
             </ul>
             <button onClick={() => goTo("memberships")} className="btn-primary mt-4 w-full">
               Xem thẻ thành viên
@@ -206,8 +190,7 @@ function HomeTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => voi
   );
 }
 
-function ScheduleTab({ artist }: { artist: ArtistDetail }) {
-  const [when, setWhen] = useState<"upcoming" | "past">("upcoming");
+function ScheduleTab({ artist, when, setWhen }: { artist: ArtistDetail; when: When; setWhen: (w: When) => void }) {
   const list = when === "upcoming" ? artist.upcomingEvents : artist.pastEvents;
   return (
     <div>
@@ -259,135 +242,5 @@ function ScheduleRow({ event: e, past }: { event: EventItem; past?: boolean }) {
         </Link>
       )}
     </div>
-  );
-}
-
-function PostsTab({ artist, goTo }: { artist: ArtistDetail; goTo: (t: Tab) => void }) {
-  const { isAuthenticated } = useAuth();
-  const { data: viewer } = useQuery({ queryKey: ["artist", artist.id, "viewer", isAuthenticated], queryFn: () => artistsApi.viewer(artist.id) });
-  return (
-    <div className="mx-auto max-w-2xl space-y-5">
-      {viewer?.canPost && <PostComposer artist={artist} />}
-      <PostFeed artist={artist} goTo={goTo} />
-    </div>
-  );
-}
-
-function PostComposer({ artist }: { artist: ArtistDetail }) {
-  const qc = useQueryClient();
-  const [content, setContent] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [membersOnly, setMembersOnly] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const create = useMutation({
-    mutationFn: () => {
-      check(!content.trim() ? "Nhập nội dung bài đăng" : null, content.length > 2000 ? "Nội dung tối đa 2000 ký tự" : null);
-      return artistsApi.posts.create(artist.id, { content: content.trim(), imageUrl: imageUrl || undefined, membersOnly });
-    },
-    onSuccess: () => {
-      setContent("");
-      setImageUrl("");
-      setMembersOnly(false);
-      setError(null);
-      void qc.invalidateQueries({ queryKey: ["artist", artist.id] });
-    },
-    onError: (err) => setError(apiErrorMessage(err, "Không thể đăng bài.")),
-  });
-  return (
-    <div className="card space-y-3 p-5">
-      <p className="text-sm font-semibold text-ink-700">Đăng bài trên trang của {artist.name}</p>
-      <textarea value={content} onChange={(e) => setContent(e.target.value)} maxLength={2000} className="input min-h-[100px]" placeholder="Thông báo lịch diễn, hậu trường, lời cảm ơn khán giả..." />
-      <ImageField label="Ảnh (tuỳ chọn)" kind="content" value={imageUrl} onChange={setImageUrl} previewClassName="max-h-64 w-full object-cover" />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm text-ink-700">
-          <input type="checkbox" checked={membersOnly} onChange={(e) => setMembersOnly(e.target.checked)} className="h-4 w-4 accent-brand-500" />
-          Chỉ thành viên xem được
-        </label>
-        <button onClick={() => create.mutate()} disabled={create.isPending} className="btn-primary">
-          {create.isPending ? "Đang đăng..." : "Đăng bài"}
-        </button>
-      </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-    </div>
-  );
-}
-
-function PostFeed({ artist, limit, goTo }: { artist: ArtistDetail; limit?: number; goTo: (t: Tab) => void }) {
-  const qc = useQueryClient();
-  const { isAuthenticated } = useAuth();
-  const [page, setPage] = useState(1);
-  const { data, isLoading } = useQuery({ queryKey: ["artist", artist.id, "posts", page, isAuthenticated], queryFn: () => artistsApi.posts.list(artist.id, page) });
-  const { data: viewer } = useQuery({ queryKey: ["artist", artist.id, "viewer", isAuthenticated], queryFn: () => artistsApi.viewer(artist.id) });
-  const remove = useMutation({
-    mutationFn: (postId: string) => artistsApi.posts.remove(artist.id, postId),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["artist", artist.id] }),
-  });
-
-  if (isLoading) return <PageSpinner />;
-  const posts = limit ? (data?.data ?? []).slice(0, limit) : (data?.data ?? []);
-  if (posts.length === 0) return <p className="py-6 text-center text-sm text-ink-500">Chưa có bài đăng nào.</p>;
-  const pages = data ? Math.ceil(data.total / data.limit) : 1;
-
-  return (
-    <div className="mt-3 space-y-4">
-      {posts.map((p) => (
-        <PostCard
-          key={p.id}
-          post={p}
-          artist={artist}
-          onUnlock={() => goTo("memberships")}
-          onDelete={viewer?.canPost ? () => window.confirm("Xoá bài đăng này?") && remove.mutate(p.id) : undefined}
-        />
-      ))}
-      {!limit && pages > 1 && (
-        <div className="flex justify-center gap-2">
-          <button disabled={page === 1} onClick={() => setPage(page - 1)} className="btn-secondary disabled:opacity-40">
-            ‹ Mới hơn
-          </button>
-          <button disabled={page >= pages} onClick={() => setPage(page + 1)} className="btn-secondary disabled:opacity-40">
-            Cũ hơn ›
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PostCard({ post, artist, onUnlock, onDelete }: { post: ArtistPost; artist: ArtistDetail; onUnlock: () => void; onDelete?: () => void }) {
-  return (
-    <article className="rounded-2xl border border-ink-100 bg-white p-4">
-      <header className="flex items-center gap-3">
-        {artist.avatarUrl ? (
-          <img src={artist.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
-        ) : (
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-800 font-bold text-white">{artist.name[0]?.toUpperCase()}</span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="font-bold text-ink-900">{artist.name}</p>
-          <p className="text-xs text-ink-400">
-            {formatDateTime(post.createdAt)}
-            {post.membersOnly && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 font-semibold text-brand-600">Thành viên</span>}
-          </p>
-        </div>
-        {onDelete && (
-          <button onClick={onDelete} className="text-xs font-semibold text-ink-400 hover:text-red-600">
-            Xoá
-          </button>
-        )}
-      </header>
-      {post.locked ? (
-        <div className="mt-3 rounded-xl bg-ink-50 px-4 py-6 text-center">
-          <p className="text-sm font-semibold text-ink-700">🔒 Bài đăng dành riêng cho thành viên</p>
-          <button onClick={onUnlock} className="mt-2 text-sm font-semibold text-brand-600 hover:underline">
-            Đăng ký thẻ thành viên để xem
-          </button>
-        </div>
-      ) : (
-        <>
-          <p className="mt-3 whitespace-pre-line text-sm text-ink-800">{post.content}</p>
-          {post.imageUrl && <img src={post.imageUrl} alt="" className="mt-3 max-h-[420px] w-full rounded-xl object-cover" />}
-        </>
-      )}
-    </article>
   );
 }

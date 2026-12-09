@@ -41,6 +41,8 @@ export interface EventSummary {
   cancelRequestedAt: string | null;
   highDemand: boolean;
   startTime: string;
+  endTime: string;
+  isPublic: boolean;
 }
 
 /** event-service `GET /internal/membership-plans/:id` — activeUntil: when the user's current card ends (a purchase then renews it). */
@@ -111,9 +113,8 @@ export class EventServiceClient {
 
   /**
    * Returns `{ holdLost: true }` instead of throwing when the seat's hold
-   * was lost before confirmation could land — this is the SPECIFIC failure
-   * mode docs/spec/12-resilience-and-failure-design.md's "compensating
-   * auto-refund" is for, so the caller (sagas/payment-events.consumer.ts)
+   * was lost before confirmation could land — the caller
+   * (orders/order-fulfillment.service.ts) cancels the order then, so it
    * needs to be able to tell it apart from a transport/infra error, which
    * it should still let propagate as a real exception.
    */
@@ -137,21 +138,6 @@ export class EventServiceClient {
     await this.post(`/internal/ticket-types/${ticketTypeId}/release`, { quantity });
   }
 
-  /** Returns false (never throws for this specific conflict) if the code was exhausted in a race — see payment-events.consumer.ts, this is logged, not fatal. */
-  async redeemDiscountCode(eventId: string, code: string): Promise<boolean> {
-    try {
-      await this.post(`/internal/discount-codes/redeem`, { eventId, code });
-      return true;
-    } catch (err) {
-      if (err instanceof UpstreamHttpError && err.httpStatus === 409) return false;
-      throw err;
-    }
-  }
-
-  async releaseDiscountCode(eventId: string, code: string): Promise<void> {
-    await this.post(`/internal/discount-codes/release`, { eventId, code });
-  }
-
   /**
    * event-service's internal `GET /internal/events/:id` — the same
    * Redis-cached body as the public read, but without its visibility rule
@@ -161,8 +147,11 @@ export class EventServiceClient {
    */
   async getEvent(
     eventId: string,
+    opts: { forHold?: boolean } = {},
   ): Promise<EventSummary> {
-    const res = await fetch(`${this.baseUrl}/internal/events/${eventId}`, {
+    // forHold: event-service counts this call toward the event's arrival rate and reports highDemand=true while its
+    // waiting room is on (organizer switch or automatic) — see waiting-room.service.ts noteArrival().
+    const res = await fetch(`${this.baseUrl}/internal/events/${eventId}${opts.forHold ? "?forHold=1" : ""}`, {
       headers: this.internalToken ? { "x-internal-token": this.internalToken } : {},
       signal: AbortSignal.timeout(5000),
     });
@@ -216,6 +205,16 @@ export class EventServiceClient {
     return (await res.json()) as string[];
   }
 
+  /** Ids of the membership plans of the artists an organizer manages — their card sales count in the organizer's statistics. */
+  async organizerMembershipPlanIds(organizerId: string): Promise<string[]> {
+    const res = await fetch(`${this.baseUrl}/internal/membership-plans/by-organizer/${organizerId}`, {
+      headers: this.internalToken ? { "x-internal-token": this.internalToken } : {},
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new BadGatewayException("Event Service is unavailable");
+    return (await res.json()) as string[];
+  }
+
   /** High-demand events: was this waiting-room session admitted? (event-service InternalWaitingRoomController) */
   async isQueueSessionAdmitted(eventId: string, sessionId: string): Promise<boolean> {
     const url = new URL(`${this.baseUrl}/internal/waiting-room/${eventId}/admitted`);
@@ -228,26 +227,6 @@ export class EventServiceClient {
       throw new BadGatewayException("Event Service is unavailable");
     }
     return ((await res.json()) as { admitted: boolean }).admitted;
-  }
-
-  /** Public endpoint — no internal token, not worth putting behind the breaker (read-only, low blast radius). */
-  async validateDiscountCode(
-    eventId: string,
-    code: string,
-  ): Promise<{ valid: true; discountType: "PERCENT" | "FIXED"; value: number } | { valid: false; reason: string }> {
-    const url = new URL(`${this.baseUrl}/discount-codes/validate`);
-    url.searchParams.set("eventId", eventId);
-    url.searchParams.set("code", code);
-    const res = await fetch(url, { method: "GET", signal: AbortSignal.timeout(5000) });
-    if (res.status === 400 || res.status === 404) {
-      const body = (await res.json().catch(() => ({ message: "Invalid discount code" }))) as { message?: string };
-      return { valid: false, reason: body.message ?? "Invalid discount code" };
-    }
-    if (!res.ok) {
-      throw new BadGatewayException("Event Service is unavailable");
-    }
-    const discount = (await res.json()) as { discountType: "PERCENT" | "FIXED"; value: number };
-    return { valid: true, discountType: discount.discountType, value: Number(discount.value) };
   }
 
   private async postAsClientError<T>(path: string, body: unknown): Promise<T> {

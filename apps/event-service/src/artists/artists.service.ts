@@ -1,11 +1,14 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { canManage, Manager } from "../auth/manager";
-import { ArtistStatus, EventStatus, Prisma } from "../generated/prisma";
+import { assertEditable, canManage, Manager } from "../auth/manager";
+import { ArtistStatus, EventStatus, Prisma, MembershipStatus } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { CreateArtistDto } from "./dto/create-artist.dto";
 import { ListArtistsDto } from "./dto/list-artists.dto";
 import { UpdateArtistDto } from "./dto/update-artist.dto";
 import { RejectArtistDto } from "./dto/reject-artist.dto";
+
+/** An artist counts as assigned to an event from the moment it is in the lineup until the event ends (or is canceled). */
+const stillRunning = (now: Date): Prisma.EventWhereInput => ({ endTime: { gt: now }, status: { not: EventStatus.CANCELED } });
 
 @Injectable()
 export class ArtistsService {
@@ -50,22 +53,29 @@ export class ArtistsService {
    */
   async listMine(actor: Manager) {
     const mine = { event: { organizerId: actor.userId } };
+    const now = new Date();
     const rows = await this.prisma.artist.findMany({
       where: { OR: [{ createdById: actor.userId }, { events: { some: mine } }] },
-      include: { events: { where: mine, select: { eventId: true } }, _count: { select: { follows: true } } },
+      include: {
+        events: { select: { event: { select: { organizerId: true, endTime: true, status: true } } } },
+        // Membership cards running now (not canceled, started, not expired).
+        _count: { select: { memberships: { where: { status: MembershipStatus.ACTIVE, startsAt: { lte: now }, expiresAt: { gt: now } } } } },
+      },
       orderBy: { name: "asc" },
     });
     return rows.map(({ events, _count, ...artist }) => ({
       ...artist,
-      eventCount: events.length,
-      followerCount: _count.follows,
+      eventCount: events.filter((e) => e.event.organizerId === actor.userId).length,
+      assignedEventCount: events.filter((e) => e.event.endTime > now && e.event.status !== EventStatus.CANCELED).length,
+      // Card figures are only for whoever manages the artist (same rule as GET artists/:id/membership-stats).
+      activeCards: artist.createdById === actor.userId ? _count.memberships : null,
       canEdit: artist.createdById === actor.userId && artist.status !== ArtistStatus.APPROVED,
     }));
   }
 
   async search(query: ListArtistsDto, actor?: Manager) {
     const manager = canManage("", actor ?? { userId: "" });
-    const where: Prisma.ArtistWhereInput = manager ? {} : { status: ArtistStatus.APPROVED };
+    const where: Prisma.ArtistWhereInput = manager ? {} : { status: ArtistStatus.APPROVED, isPaused: false };
     if (manager && query.status) where.status = query.status;
     if (query.q) where.name = { contains: query.q, mode: "insensitive" };
     if (query.verified !== undefined) where.isVerified = query.verified === "true";
@@ -94,14 +104,45 @@ export class ArtistsService {
     }
     // "Lịch diễn": upcoming shows, plus the most recent past ones (sold/held events stay PUBLISHED).
     const now = new Date();
-    const lineup = { status: EventStatus.PUBLISHED, lineup: { some: { artistId: id } } };
-    const [upcomingEvents, pastEvents, followerCount, postCount] = await Promise.all([
+    const lineup = { status: EventStatus.PUBLISHED, isPublic: true, lineup: { some: { artistId: id } } };
+    const [upcomingEvents, pastEvents] = await Promise.all([
       this.prisma.event.findMany({ where: { ...lineup, endTime: { gte: now } }, include: { category: true }, orderBy: { startTime: "asc" }, take: 20 }),
       this.prisma.event.findMany({ where: { ...lineup, endTime: { lt: now } }, include: { category: true }, orderBy: { startTime: "desc" }, take: 12 }),
-      this.prisma.artistFollow.count({ where: { artistId: id } }),
-      this.prisma.artistPost.count({ where: { artistId: id } }),
     ]);
-    return { ...artist, upcomingEvents, pastEvents, followerCount, postCount };
+    // A paused artist sells no new cards: the page shows the card as closed to sign-ups.
+    const membershipPlan = artist.membershipPlan && artist.isPaused ? { ...artist.membershipPlan, isActive: false } : artist.membershipPlan;
+    return { ...artist, membershipPlan, upcomingEvents, pastEvents };
+  }
+
+  /** Pause / resume — whoever manages the artist (their organizer, or an admin). Existing cards keep working. */
+  async setPaused(id: string, paused: boolean, actor: Manager) {
+    await this.assertManages(id, actor);
+    return this.prisma.artist.update({ where: { id }, data: { isPaused: paused } });
+  }
+
+  /**
+   * Delete for good — only an artist nothing depends on: no membership card still valid (a renewal not started yet
+   * counts too) and not assigned to an event
+   * that is still running (see stillRunning). Expired or canceled cards, and the lineup entry of finished events, go with the artist.
+   */
+  async remove(id: string, actor: Manager) {
+    const artist = await this.assertManages(id, actor);
+    const [validCards, lineups] = await Promise.all([
+      this.prisma.artistMembership.count({ where: { artistId: id, status: MembershipStatus.ACTIVE, expiresAt: { gt: new Date() } } }),
+      this.prisma.eventArtist.count({ where: { artistId: id, event: stillRunning(new Date()) } }),
+    ]);
+    const blockers = [validCards > 0 ? `còn ${validCards} thẻ hội viên đang hiệu lực` : null, lineups > 0 ? `đang được gán vào ${lineups} sự kiện` : null].filter(Boolean);
+    if (blockers.length > 0) throw new BadRequestException(`Không xoá được: nghệ sĩ ${blockers.join(" và ")}`);
+    // The cards must go first (the database keeps an artist that still has any).
+    await this.prisma.$transaction([this.prisma.artistMembership.deleteMany({ where: { artistId: id } }), this.prisma.artist.delete({ where: { id } })]);
+    return { id, name: artist.name };
+  }
+
+  private async assertManages(id: string, actor: Manager) {
+    const artist = await this.prisma.artist.findUnique({ where: { id }, select: { name: true, createdById: true } });
+    if (!artist) throw new NotFoundException("Artist not found");
+    if (!canManage(artist.createdById ?? "", actor)) throw new ForbiddenException("Bạn không quản lý nghệ sĩ này");
+    return artist;
   }
 
   /** Admin: any artist. Organizer: only one they created that an admin hasn't approved; editing a rejected one sends it back for review. */
@@ -127,6 +168,9 @@ export class ArtistsService {
     const artist = await this.prisma.artist.findUnique({ where: { id: artistId } });
     if (!artist) {
       throw new NotFoundException("Artist not found");
+    }
+    if (artist.isPaused) {
+      throw new ForbiddenException("Nghệ sĩ đang tạm dừng — mở lại trước khi thêm vào sự kiện");
     }
     if (artist.status !== ArtistStatus.APPROVED) {
       throw new ForbiddenException(
@@ -155,6 +199,7 @@ export class ArtistsService {
     if (!canManage(event.organizerId, actor)) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(event, actor); // the lineup is part of the event
     return event;
   }
 }

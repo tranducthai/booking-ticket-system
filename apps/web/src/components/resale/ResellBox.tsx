@@ -12,7 +12,8 @@ import { check } from "../../lib/validation";
  * Ticket page: put the ticket up for resale (price ≤ what was paid, fee
  * shown up front), or see / withdraw the open listing.
  */
-export function ResellBox({ ticket }: { ticket: TicketDetail }) {
+/** `startOpen`: show the price form right away (the dedicated resale page) instead of behind a button. */
+export function ResellBox({ ticket, startOpen = false }: { ticket: TicketDetail; startOpen?: boolean }) {
   const qc = useQueryClient();
   const box = useRef<HTMLDivElement>(null);
   const { hash } = useLocation();
@@ -21,7 +22,7 @@ export function ResellBox({ ticket }: { ticket: TicketDetail }) {
   const { data: orders } = useQuery({ queryKey: ["orders", "mine"], queryFn: () => bookingApi.myOrders({ limit: 50 }), enabled: ticket.status === "ISSUED" });
   const facePrice = Number(orders?.data.flatMap((o) => o.items).find((i) => i.id === ticket.orderItemId)?.price ?? 0);
   const open = mine?.find((l) => l.ticketId === ticket.id && (l.status === "ACTIVE" || l.status === "RESERVED"));
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startOpen);
   const [price, setPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const refresh = () => {
@@ -51,8 +52,13 @@ export function ResellBox({ ticket }: { ticket: TicketDetail }) {
   const cancel = useMutation({
     mutationFn: () => resaleApi.cancel(open!.id),
     onSuccess: refresh,
-    onError: (err) => setError(apiErrorMessage(err, "Không thể huỷ tin bán.")),
+    onError: (err) => setError(apiErrorMessage(err, "Không thể huỷ bán.")),
   });
+
+  // Opened straight on the form: suggest the face price once it is known (the button does the same when pressed).
+  useEffect(() => {
+    if (startOpen && price === "" && facePrice > 0) setPrice(String(facePrice));
+  }, [startOpen, price, facePrice]);
 
   const visible = ticket.status === "ISSUED" || ticket.status === "RESALE_LISTED";
   // Linked from the ticket list ("Bán lại" → …#resale): bring the box into view.
@@ -71,14 +77,14 @@ export function ResellBox({ ticket }: { ticket: TicketDetail }) {
             Đang rao bán <span className="font-mono">{open.code}</span> giá <strong>{formatVnd(open.price)}</strong>
             {open.status === "RESERVED" && " — có người đang thanh toán"}.
           </p>
-          <p className="mt-1 text-xs text-ink-500">Trong lúc rao bán, vé tạm khoá: không check-in và không yêu cầu hoàn được.</p>
+          <p className="mt-1 text-xs text-ink-500">Trong lúc rao bán, vé tạm khoá: không check-in và không hủy được.</p>
           <div className="mt-3 flex gap-3">
             <Link to="/resale/mine" className="btn-secondary">
               Xem tin bán
             </Link>
             {open.status === "ACTIVE" && (
-              <button onClick={() => window.confirm("Huỷ tin bán? Vé sẽ dùng lại được bình thường.") && cancel.mutate()} disabled={cancel.isPending} className="btn-ghost">
-                Huỷ tin bán
+              <button onClick={() => window.confirm("Huỷ bán vé này? Vé sẽ dùng lại được bình thường.") && cancel.mutate()} disabled={cancel.isPending} className="btn-ghost">
+                Huỷ bán
               </button>
             )}
           </div>
@@ -108,9 +114,11 @@ export function ResellBox({ ticket }: { ticket: TicketDetail }) {
             <button onClick={() => create.mutate()} disabled={create.isPending || priceError() !== null} className="btn-primary disabled:cursor-not-allowed disabled:bg-ink-300 disabled:text-ink-500 disabled:shadow-none">
               {create.isPending ? "Đang đăng..." : "Đăng bán"}
             </button>
-            <button onClick={() => setEditing(false)} className="btn-ghost">
-              Hủy
-            </button>
+            {!startOpen && (
+              <button onClick={() => setEditing(false)} className="btn-ghost">
+                Hủy
+              </button>
+            )}
           </div>
         </div>
       ) : (

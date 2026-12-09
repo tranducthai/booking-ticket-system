@@ -11,6 +11,10 @@ ARG VITE_API_BASE_URL=
 ARG VITE_NOTIFICATION_WS_URL=
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_NOTIFICATION_WS_URL=$VITE_NOTIFICATION_WS_URL
+# .env.<mode> files are excluded by .dockerignore — pass the area explicitly
+# (customer | organization | admin | checker; empty = customer).
+ARG VITE_APP_AREA=
+ENV VITE_APP_AREA=$VITE_APP_AREA
 RUN pnpm --filter @booking-ticket-system/web build
 
 FROM nginx:1.27-alpine AS runtime

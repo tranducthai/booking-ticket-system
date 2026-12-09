@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, NotFoundException } from "@nes
 import { EventsService } from "./events.service";
 
 const ORG = { userId: "org", role: "ORGANIZER" };
+const ADMIN = { userId: "a", role: "ADMIN" };
 
 describe("EventsService authorization rules", () => {
   let event: any;
@@ -34,20 +35,47 @@ describe("EventsService authorization rules", () => {
 
     it.each(["PUBLISHED", "CANCELED"])("shows a %s event to everyone", async (status) => {
       event.status = status;
+      event.isPublic = true;
       await expect(service.findVisible("e1", { userId: null, role: null })).resolves.toMatchObject({ id: "e1" });
     });
   });
 
-  describe("update", () => {
-    it("refuses moving the date or venue of an event on sale (must go through postpone)", async () => {
-      event.status = "PUBLISHED";
-      await expect(service.update("e1", ORG, { startTime: new Date() })).rejects.toBeInstanceOf(BadRequestException);
-      await expect(service.update("e1", ORG, { venueName: "Elsewhere" })).rejects.toBeInstanceOf(BadRequestException);
+  describe("restore (undo a cancellation)", () => {
+    const withUpdateMany = () => {
+      const prisma = (service as any).prisma;
+      prisma.event.updateMany = jest.fn(async ({ where, data }) => {
+        if (event.status !== where.status) return { count: 0 };
+        Object.assign(event, data);
+        return { count: 1 };
+      });
+    };
+
+    it("brings a canceled event back as approved but not public", async () => {
+      Object.assign(event, { status: "CANCELED", isPublic: true, canceledAt: new Date(), cancelReason: "mưa" });
+      withUpdateMany();
+      await expect(service.restore("e1")).resolves.toMatchObject({ status: "PUBLISHED", isPublic: false, canceledAt: null, cancelReason: null });
     });
 
-    it("still allows descriptive edits on an event on sale", async () => {
+    it("refuses an event that isn't canceled", async () => {
+      event.status = "DRAFT";
+      withUpdateMany();
+      await expect(service.restore("e1")).rejects.toBeInstanceOf(BadRequestException);
+      expect(event.status).toBe("DRAFT");
+    });
+  });
+
+  describe("update", () => {
+    it("refuses ANY edit by the organizer once the event is approved (only an admin edits an event on sale)", async () => {
       event.status = "PUBLISHED";
-      await expect(service.update("e1", ORG, { description: "Thêm thông tin" })).resolves.toMatchObject({ description: "Thêm thông tin" });
+      await expect(service.update("e1", ORG, { description: "Thêm thông tin" })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update("e1", ORG, { startTime: new Date() })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update("e1", ORG, { venueName: "Elsewhere" })).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it("lets an admin edit an event on sale, including its venue", async () => {
+      event.status = "PUBLISHED";
+      await expect(service.update("e1", ADMIN, { description: "Thêm thông tin" })).resolves.toMatchObject({ description: "Thêm thông tin" });
+      await expect(service.update("e1", ADMIN, { venueName: "Elsewhere" })).resolves.toMatchObject({ venueName: "Elsewhere" });
     });
 
     it("refuses any edit of a canceled event", async () => {

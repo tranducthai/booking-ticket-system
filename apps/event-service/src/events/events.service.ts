@@ -23,19 +23,13 @@ import { EventPrivateInfoDto } from "./dto/event-private-info.dto";
 import { sanitizeRichText } from "../common/rich-text-sanitizer";
 import { MAX_EVENT_DAYS } from "../common/validators";
 import { AdminListEventsDto } from "./dto/admin-list-events.dto";
-import { canManage, Manager } from "../auth/manager";
+import { saleOpensAt } from "./sale-opening";
+import { assertEditable, canManage, Manager } from "../auth/manager";
 
 const EVENT_CACHE_TTL_SECONDS = 20; // "event:{id} (TTL 15-30s)" — docs/spec/04-deployment-design.md §2a
 const SEARCH_CACHE_TTL_SECONDS = 10; // "search:{queryKey} (TTL 10s)"
-// docs/spec/13-refund-and-anti-fraud-design.md §2.3 — same 3-day notice Ticketbox requires of its organizers.
+// Same 3-day notice Ticketbox requires of its organizers.
 const MIN_CANCEL_NOTICE_HOURS = 72;
-// §2.4 — how long ticket holders may claim a full refund after a postponement.
-const POSTPONE_REFUND_WINDOW_DAYS = 14;
-
-/** class-validator DTO instance -> plain JSON Prisma accepts for a Json column. */
-function toJson(value: object): Prisma.InputJsonValue {
-  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-}
 
 /** What an event list needs to show sales progress — see withSalesTotals. */
 const SALES_INCLUDE = {
@@ -84,7 +78,7 @@ export class EventsService {
     const limit = query.limit ?? 20;
     const cursor = decodeSearchCursor(query.cursor);
 
-    const filters: Prisma.EventWhereInput[] = [{ status: EventStatus.PUBLISHED }];
+    const filters: Prisma.EventWhereInput[] = [{ status: EventStatus.PUBLISHED, isPublic: true }];
     if (query.categoryId) filters.push({ categoryId: query.categoryId });
     if (query.keyword) filters.push({ title: { contains: query.keyword, mode: "insensitive" } });
     if (query.location) {
@@ -95,7 +89,16 @@ export class EventsService {
         ],
       });
     }
+    if (query.province) {
+      // Events created before the structured address have province = null, so fall back to the
+      // name (minus the "Thành phố"/"Tỉnh" prefix) appearing in the display address.
+      const shortName = query.province.replace(/^(Thành phố|Tỉnh) /, "");
+      filters.push({
+        OR: [{ province: query.province }, { province: null, venueAddress: { contains: shortName, mode: "insensitive" } }],
+      });
+    }
     if (query.startDateFrom) filters.push({ startTime: { gte: new Date(query.startDateFrom) } });
+    if (query.endDateFrom) filters.push({ endTime: { gte: new Date(query.endDateFrom) } });
     if (query.startDateTo) filters.push({ startTime: { lte: new Date(query.startDateTo) } });
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       // Price lives on TicketType (General Admission) or SeatZone (Seat Map), never on Event
@@ -139,6 +142,25 @@ export class EventsService {
       this.logger.warn(`Failed to cache search result: ${(err as Error).message}`); // cache is an optimization, not a dependency — a Redis hiccup shouldn't break search
     });
     return result;
+  }
+
+  /**
+   * Public events that haven't ended, split by when their sales open (sale-opening.ts): "upcoming" = no ticket
+   * category on sale yet (soonest opening first), "newest" = on sale, most recently opened first.
+   */
+  async saleTabs(limit = 8) {
+    const now = new Date();
+    const events = await this.prisma.event.findMany({
+      where: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: now } },
+      include: { category: true, ticketTypes: { select: { salesStart: true, isHidden: true } } },
+    });
+    const withOpening = events.map(({ ticketTypes, ...event }) => ({ event, opensAt: saleOpensAt({ ...event, ticketTypes }) }));
+    const upcoming = withOpening.filter((e) => e.opensAt > now).sort((a, b) => a.opensAt.getTime() - b.opensAt.getTime());
+    const newest = withOpening
+      .filter((e) => e.opensAt <= now && !(e.event.salesEndTime && e.event.salesEndTime <= now))
+      .sort((a, b) => b.opensAt.getTime() - a.opensAt.getTime());
+    const out = (list: typeof withOpening) => list.slice(0, limit).map((e) => ({ ...e.event, salesOpenAt: e.opensAt }));
+    return { upcoming: out(upcoming), newest: out(newest) };
   }
 
   /**
@@ -194,6 +216,9 @@ export class EventsService {
     const q = query.q?.trim();
     const where: Prisma.EventWhereInput = {
       ...(query.status ? { status: query.status } : {}),
+      ...(query.view === "public" ? { status: EventStatus.PUBLISHED, isPublic: true } : {}),
+      // AND, so it doesn't collide with the search box's own OR below.
+      ...(query.view === "draft" ? { AND: [{ OR: [{ status: EventStatus.DRAFT }, { status: EventStatus.PUBLISHED, isPublic: false }] }] } : {}),
       ...(query.organizerId ? { organizerId: query.organizerId } : {}),
       ...(q
         ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { venueName: { contains: q, mode: "insensitive" } }] }
@@ -272,7 +297,8 @@ export class EventsService {
    */
   async findVisible(id: string, actor: { userId: string | null; role: string | null }) {
     const event = await this.findByIdCached(id);
-    const isPublic = event.status === EventStatus.PUBLISHED || event.status === EventStatus.CANCELED;
+    // Visible to everyone only once made public (an approved event is not shown until its organizer / an admin publishes it).
+    const isPublic = event.isPublic && (event.status === EventStatus.PUBLISHED || event.status === EventStatus.CANCELED);
     const isManager = actor.role === "ADMIN" || event.organizerId === actor.userId;
     if (!isPublic && !isManager) {
       throw new NotFoundException("Event not found");
@@ -294,7 +320,7 @@ export class EventsService {
 
   /** PUT /events/:id/private-info — partial upsert; "" clears a field. */
   async updatePrivateInfo(id: string, actor: Manager, dto: EventPrivateInfoDto) {
-    await this.assertOwner(id, actor);
+    assertEditable(await this.assertOwner(id, actor), actor);
     const data = Object.fromEntries(
       Object.entries(dto)
         .filter(([, v]) => v !== undefined)
@@ -311,39 +337,34 @@ export class EventsService {
   }
 
   create(organizerId: string, dto: CreateEventDto) {
-    const { refundPolicy, organizerId: _requestedOwner, ...rest } = dto;
+    const { organizerId: _requestedOwner, ...rest } = dto;
     assertEventSchedule(rest.startTime, rest.endTime, rest.salesEndTime);
     if (rest.description !== undefined) rest.description = sanitizeRichText(rest.description);
     return this.prisma.event.create({
-      data: { ...rest, refundPolicy: refundPolicy ? toJson(refundPolicy) : undefined, organizerId, status: EventStatus.DRAFT },
+      data: { ...rest, organizerId, status: EventStatus.DRAFT },
     });
   }
 
   async update(id: string, actor: Manager, dto: UpdateEventDto) {
     const event = await this.assertOwner(id, actor);
-    const { refundPolicy, ...rest } = dto;
+    assertEditable(event, actor);
+    const rest = { ...dto };
     // The "Giới thiệu" is organizer-written HTML shown to every visitor — stored only after the allow-list pass.
     if (rest.description !== undefined) rest.description = sanitizeRichText(rest.description);
-    // Buyers are held to the policy that was on the page when they paid —
-    // payment-service reads the live value at refund time, so it must not
-    // move under them once the event is on sale (docs/spec/13 §2.1).
-    if (refundPolicy !== undefined && event.status !== EventStatus.DRAFT && event.status !== EventStatus.REJECTED) {
-      throw new BadRequestException("Chính sách hoàn vé chỉ được sửa khi sự kiện còn ở trạng thái nháp hoặc bị từ chối");
-    }
     if (event.status === EventStatus.CANCELED) {
       throw new BadRequestException("Sự kiện đã hủy, không thể chỉnh sửa");
     }
     // A multi-showtime event's dates are derived from its showtimes (showtimes.service.ts syncEventSpan).
     if (event.showtimes.length > 0 && (rest.startTime !== undefined || rest.endTime !== undefined)) {
-      throw new BadRequestException("Sự kiện có nhiều suất diễn — thời gian được tính từ lịch diễn, hãy sửa từng suất");
+      throw new BadRequestException("Sự kiện có nhiều buổi — thời gian được tính từ lịch diễn, hãy sửa từng buổi");
     }
-    // Once on sale, the date and the venue are what buyers paid for: moving
-    // the date must go through postpone() (which opens the 100% refund
-    // window); the venue is changed by an admin only. Editing them here would
-    // dodge both — docs/spec/13-refund-and-anti-fraud-design.md §2.4.
+    // Once on sale, the date and the venue are what buyers paid for: an organizer moves
+    // the date through postpone() (which notifies every ticket holder) and cannot touch
+    // the venue. An admin may correct both directly.
     if (event.status === EventStatus.PUBLISHED) {
       const venueKeys = ["venueName", "venueAddress", "isOnline", "province", "ward", "streetAddress"] as const;
-      const locked = ([...(["startTime", "endTime"] as const), ...(actor.role === Role.ADMIN ? [] : venueKeys)] as const).filter((k) => rest[k] !== undefined);
+      const timeKeys = ["startTime", "endTime"] as const;
+      const locked = ([...(actor.role === Role.ADMIN ? [] : [...timeKeys, ...venueKeys])] as const).filter((k) => rest[k] !== undefined);
       if (locked.length > 0) {
         throw new BadRequestException(
           `Sự kiện đang mở bán — không sửa trực tiếp ${locked.join(", ")}. Dùng chức năng "Dời lịch" để đổi thời gian, hoặc liên hệ quản trị viên để đổi địa điểm.`,
@@ -356,7 +377,11 @@ export class EventsService {
     }
     const updated = await this.prisma.event.update({
       where: { id },
-      data: { ...rest, ...(refundPolicy !== undefined ? { refundPolicy: toJson(refundPolicy) } : {}) },
+      data: {
+        ...rest,
+        // A new start date means the T-24h reminder has to fire again.
+        ...(rest.startTime !== undefined && rest.startTime.getTime() !== event.startTime.getTime() ? { reminderSentAt: null } : {}),
+      },
     });
     await this.bustEventCache(id);
     return updated;
@@ -416,12 +441,13 @@ export class EventsService {
   }
 
   /**
-   * docs/spec/13-refund-and-anti-fraud-design.md §2.3 — the organizer can't
-   * cancel unilaterally (payouts and mass refunds hang off this), they file
+   * The organizer can't cancel unilaterally (payouts and every ticket
+   * holder hang off this), they file
    * a request that an admin approves. Sales stop the moment it's filed.
    */
   async requestCancel(id: string, organizerId: string, dto: RequestCancelEventDto) {
     const event = await this.assertOwner(id, { userId: organizerId });
+    assertEditable(event, { userId: organizerId }); // approved events are the admin's: organizers can't ask for a cancel either
     if (event.status !== EventStatus.PUBLISHED) {
       throw new BadRequestException(`Không thể yêu cầu hủy sự kiện ở trạng thái ${event.status}`);
     }
@@ -468,10 +494,27 @@ export class EventsService {
   /**
    * Admin-only. Either approves a pending organizer request or cancels
    * outright (force majeure, organizer gone dark). Publishes EventCanceled:
-   * ticket-service voids every ticket, payment-service refunds every paid
-   * order 100%, booking-service cancels unpaid orders, notification-service
+   * ticket-service voids every ticket (no refund), booking-service cancels
+   * unpaid orders, notification-service
    * tells every holder.
    */
+  /**
+   * Admin undoes a cancellation: the event comes back as a "Nháp" (approved, not public), so nothing sells until
+   * someone publishes it again. Only the event comes back — what the cancellation did to buyers stands: their
+   * tickets stay void (other services acted on EventCanceled).
+   */
+  async restore(id: string) {
+    // Conditional update: only a canceled event, and only once.
+    const { count } = await this.prisma.event.updateMany({
+      where: { id, status: EventStatus.CANCELED },
+      data: { status: EventStatus.PUBLISHED, isPublic: false, canceledAt: null, cancelReason: null, cancelRequestedAt: null, cancelRequestReason: null },
+    });
+    const event = await this.findById(id);
+    if (count === 0) throw new BadRequestException("Chỉ hoàn tác được sự kiện đang ở trạng thái đã hủy");
+    await this.bustEventCache(id);
+    return event;
+  }
+
   async cancel(id: string, dto: CancelEventDto) {
     const event = await this.findById(id);
     if (event.status !== EventStatus.PUBLISHED && event.status !== EventStatus.PENDING_APPROVAL) {
@@ -502,17 +545,18 @@ export class EventsService {
     return updated;
   }
 
-  /** §2.4 — owner or admin. Tickets stay valid for the new date; holders who can't make it get a 100% refund window. */
+  /** Owner or admin. Tickets stay valid for the new date; every holder is notified. */
   async postpone(id: string, actor: { userId: string; role: string }, dto: PostponeEventDto) {
     const event = await this.findById(id);
     if (actor.role !== "ADMIN" && event.organizerId !== actor.userId) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(event, actor);
     if (event.status !== EventStatus.PUBLISHED) {
       throw new BadRequestException(`Không thể dời sự kiện ở trạng thái ${event.status}`);
     }
     if (event.showtimes.length > 0) {
-      throw new BadRequestException("Sự kiện có nhiều suất diễn — không dời cả sự kiện; hãy xử lý từng suất");
+      throw new BadRequestException("Sự kiện có nhiều buổi — không dời cả sự kiện; hãy xử lý từng buổi");
     }
     if (dto.startTime <= event.startTime) {
       throw new BadRequestException("Ngày diễn mới phải sau ngày diễn hiện tại");
@@ -521,16 +565,12 @@ export class EventsService {
       throw new BadRequestException("Giờ kết thúc phải sau giờ bắt đầu");
     }
     const now = new Date();
-    const refundWindowEndsAt = new Date(
-      Math.min(now.getTime() + POSTPONE_REFUND_WINDOW_DAYS * 86_400_000, dto.startTime.getTime()),
-    );
     const updated = await this.prisma.event.update({
       where: { id },
       data: {
         startTime: dto.startTime,
         endTime: dto.endTime,
         postponedAt: now,
-        refundWindowEndsAt,
         reminderSentAt: null, // the T-24h reminder must fire again for the new date
       },
     });
@@ -541,59 +581,9 @@ export class EventsService {
       title: updated.title,
       previousStartTime: event.startTime.toISOString(),
       newStartTime: dto.startTime.toISOString(),
-      refundWindowEndsAt: refundWindowEndsAt.toISOString(),
     };
     await this.rabbit.publish(EXCHANGES.EVENT, ROUTING_KEYS.EVENT_POSTPONED, payload);
     return updated;
-  }
-
-  /** Internal read for payment-service's refund quote — fresh, never the public cache. */
-  async findForRefund(id: string) {
-    const event = await this.prisma.event.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        organizerId: true,
-        title: true,
-        status: true,
-        startTime: true,
-        refundPolicy: true,
-        postponedAt: true,
-        refundWindowEndsAt: true,
-      },
-    });
-    if (!event) {
-      throw new NotFoundException("Event not found");
-    }
-    return event;
-  }
-
-  async setLateSales(id: string, actor: { userId: string; role: string }, until: Date | null) {
-    const event = await this.findById(id);
-    if (actor.role !== "ADMIN" && event.organizerId !== actor.userId) {
-      throw new ForbiddenException("You do not own this event");
-    }
-    if (until) {
-      if (event.status !== EventStatus.PUBLISHED || event.cancelRequestedAt) throw new BadRequestException("Chỉ mở bán lại được sự kiện đang hoạt động");
-      const now = Date.now();
-      if (event.ticketMode === "FREE_ENTRY") throw new BadRequestException("Sự kiện vào cửa tự do không có vé");
-      if (!event.salesEndTime || event.salesEndTime.getTime() > now) throw new BadRequestException("Vé vẫn đang trong thời gian mở bán — chỉ mở bán lại sau khi đã đóng bán");
-      if (until.getTime() <= now) throw new BadRequestException("Thời gian mở bán lại phải ở tương lai");
-      if (until.getTime() > event.startTime.getTime()) throw new BadRequestException("Chỉ mở bán lại tới giờ sự kiện bắt đầu");
-    }
-    const updated = await this.prisma.event.update({ where: { id }, data: { lateSalesUntil: until } });
-    await this.bustEventCache(id);
-    return updated;
-  }
-
-  /** Public list for the "Bán lại vé" page — BTC reopened unsold tickets after the deadline. */
-  findLateSales() {
-    return this.prisma.event.findMany({
-      where: { status: EventStatus.PUBLISHED, lateSalesUntil: { gt: new Date() } },
-      include: { category: true },
-      orderBy: { startTime: "asc" },
-      take: 50,
-    });
   }
 
   async findIdsByOrganizer(organizerId: string): Promise<string[]> {
@@ -606,6 +596,7 @@ export class EventsService {
     if (actor.role !== "ADMIN" && event.organizerId !== actor.userId) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(event, actor);
     const updated = await this.prisma.event.update({ where: { id }, data: { highDemand: enabled } });
     await this.bustEventCache(id);
     return updated;
@@ -635,6 +626,21 @@ export class EventsService {
   }
 
   /** Loads the event and throws unless `actor` owns it (or is an admin — see auth/manager.ts). */
+  /**
+   * Make an approved event visible on the buyers' site ("công khai"), or hide it again. Only an event that is on sale
+   * (PUBLISHED) can be made public; hiding never touches tickets already sold.
+   */
+  async setPublic(id: string, actor: Manager, isPublic: boolean) {
+    const event = await this.assertOwner(id, actor);
+    assertEditable(event, actor);
+    if (isPublic && event.status !== EventStatus.PUBLISHED) {
+      throw new BadRequestException("Chỉ công khai được sự kiện đã được duyệt và đang mở bán");
+    }
+    const updated = await this.prisma.event.update({ where: { id }, data: { isPublic } });
+    await this.bustEventCache(id);
+    return updated;
+  }
+
   private async assertOwner(id: string, actor: Manager) {
     const event = await this.findById(id);
     if (!canManage(event.organizerId, actor)) {

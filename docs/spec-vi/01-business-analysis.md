@@ -75,12 +75,12 @@ flowchart LR
     gateway[/"Cổng thanh toán"/]
     notify[/"Hệ thống thông báo"/]
 
-    customer -- "tìm sự kiện, mua vé, yêu cầu hoàn tiền" --> system
+    customer -- "tìm sự kiện, mua vé, hủy vé" --> system
     organizer -- "tạo sự kiện, thiết lập giá, xem doanh thu" --> system
     admin -- "duyệt sự kiện, kiểm duyệt, cấu hình hoa hồng" --> system
     staff -- "quét vé điện tử tại cổng" --> system
 
-    system -- "thu tiền / hoàn tiền" --> gateway
+    system -- "thu tiền" --> gateway
     gateway -- "kết quả thanh toán" --> system
     system -- "xác nhận đơn hàng, vé điện tử, nhắc lịch" --> notify
     notify -- "email / SMS" --> customer
@@ -99,7 +99,7 @@ flowchart LR
   - Với sự kiện có Seat Map: xem sơ đồ trực quan (ghế trống/đã bán/đang giữ), chọn ghế cụ thể, ghế được **giữ tạm thời** (ví dụ 10 phút) trong lúc thanh toán, tự động nhả khi hết hạn
 - **Giỏ hàng & thanh toán**: áp mã giảm giá, chọn phương thức thanh toán, xác nhận đơn hàng
 - **Nhận vé điện tử**: mã QR/barcode gửi qua email hoặc lưu trong app
-- **Quản lý đơn hàng**: xem lịch sử mua vé, trạng thái đơn, yêu cầu hoàn tiền/hủy vé (nếu chính sách cho phép)
+- **Quản lý đơn hàng**: xem lịch sử mua vé, trạng thái đơn, hủy vé chưa sử dụng (không hoàn tiền)
 - **Đánh giá sự kiện** sau khi tham dự (mở rộng tùy chọn)
 - **Nhận thông báo**: nhắc lịch sự kiện, khuyến mãi, thay đổi lịch
 
@@ -124,7 +124,7 @@ flowchart LR
 - **Quản lý người dùng**: khóa/mở tài khoản, phân quyền
 - **Cấu hình hoa hồng / phí dịch vụ**
 - **Quản lý danh mục sự kiện**
-- **Xử lý khiếu nại, yêu cầu hoàn tiền**
+- **Xử lý khiếu nại**
 - **Xem báo cáo & thống kê toàn hệ thống**: doanh thu, số lượng giao dịch, sự kiện nổi bật
 
 ### 3.4. Nhóm chức năng hệ thống (tự động)
@@ -163,7 +163,7 @@ stateDiagram-v2
     Held --> Available: hết hạn giữ / khách hủy
     Available --> Blocked: Ban tổ chức khóa ghế\n(ghế hỏng / giữ cho khách VIP)
     Blocked --> Available: Ban tổ chức mở khóa
-    Booked --> Available: hoàn/hủy vé được duyệt\ntrước sự kiện (UC-04, 02-use-cases.md)
+    Booked --> Available: chủ vé tự hủy vé\n(không hoàn tiền — UC-04, 02-use-cases.md)
 ```
 
 **Vấn đề đồng thời (Concurrency) — quan trọng nhất:**
@@ -187,7 +187,7 @@ stateDiagram-v2
 1. **Chống bán trùng vé (Overselling)** khi nhiều người mua cùng lúc → cần cơ chế khóa tạm thời (reservation timeout ~5-15 phút) + xử lý transaction/lock ở tầng database (áp dụng cho cả vé General Admission lẫn ghế trong Seat Map).
 2. **Sinh và xác thực vé điện tử chống giả mạo** — QR code có chữ ký số hoặc mã hash, được kiểm tra tại cổng check-in để tránh việc vé bị chụp màn hình và dùng lại nhiều lần.
 3. **Đối soát tài chính** giữa Ticketbox (nền tảng) và Ban tổ chức (bao nhiêu % hoa hồng, khi nào ban tổ chức được thanh toán).
-4. **Quy trình hoàn/hủy vé** — chính sách hoàn tiền, ai chịu phí giao dịch của lần hoàn tiền.
+4. **Hủy vé** — vé không bao giờ được hoàn tiền; chủ vé có thể tự hủy vé chưa dùng, suất vé được trả lại để bán và không còn tính vào giới hạn số vé mỗi tài khoản.
 5. **Luồng trạng thái đơn hàng**: Chờ thanh toán → Đã thanh toán → Đã phát hành vé → Đã sử dụng / Đã hủy.
    ```mermaid
    stateDiagram-v2
@@ -196,7 +196,8 @@ stateDiagram-v2
        ChoThanhToan --> DaHuy: hết hạn giữ / khách hủy
        DaThanhToan --> DaPhatHanhVe: vé điện tử được sinh ra
        DaPhatHanhVe --> DaSuDung: quét vé tại check-in
-       DaPhatHanhVe --> DaHuy: hoàn tiền được duyệt
+       DaPhatHanhVe --> DaHuy: sự kiện bị hủy
+       note right of DaPhatHanhVe: chủ vé tự hủy một vé chỉ vô hiệu vé đó (không hoàn tiền)
        DaHuy --> [*]
        DaSuDung --> [*]
    ```

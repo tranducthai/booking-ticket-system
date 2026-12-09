@@ -1,16 +1,19 @@
 import { Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { InternalTokenGuard } from "../common/internal-token.guard";
+import { WaitingRoomService } from "../waiting-room/waiting-room.service";
 import { EventsService } from "./events.service";
 
 /**
  * needing-reminder/mark-reminder-sent: notification-service's event-reminder
- * cron (see EventReminderService's doc comment). :id/refund-context:
- * payment-service's refund quote (docs/spec/13-refund-and-anti-fraud-design.md §2).
+ * cron (see EventReminderService's doc comment).
  */
 @Controller("internal/events")
 @UseGuards(InternalTokenGuard)
 export class InternalEventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(
+    private readonly eventsService: EventsService,
+    private readonly waitingRoom: WaitingRoomService,
+  ) {}
 
   /** booking-service's organizer statistics: the ids of every event this organizer owns. */
   @Get("by-organizer/:organizerId")
@@ -18,12 +21,6 @@ export class InternalEventsController {
     return this.eventsService.findIdsByOrganizer(organizerId);
   }
 
-  @Get(":id/refund-context")
-  refundContext(@Param("id") id: string) {
-    return this.eventsService.findForRefund(id);
-  }
-
-  /** ticket-service: the join link shown on an online event's ticket page (holders only). */
   @Get(":id/online-access")
   onlineAccess(@Param("id") id: string) {
     return this.eventsService.findOnlineAccess(id);
@@ -46,7 +43,12 @@ export class InternalEventsController {
    * (ownership checks) must see drafts too.
    */
   @Get(":id")
-  findOne(@Param("id") id: string) {
-    return this.eventsService.findByIdCached(id);
+  async findOne(@Param("id") id: string, @Query("forHold") forHold?: string) {
+    const event = await this.eventsService.findByIdCached(id);
+    if (forHold !== "1") return event;
+    // booking-service's hold path: counts toward the event's arrival rate, and reports the event as gated
+    // (highDemand) when the queue is on — switched on by the organizer or automatically by load.
+    await this.waitingRoom.noteArrival(id);
+    return { ...event, highDemand: await this.waitingRoom.isGated(id, !!event.highDemand) };
   }
 }

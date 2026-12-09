@@ -1,6 +1,11 @@
-import { Body, Controller, HttpCode, HttpStatus, Post } from "@nestjs/common";
+import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 import { PasswordResetService } from "./password-reset.service";
+import { EmailChangeService } from "./email-change.service";
+import { CurrentUser } from "./decorators/current-user.decorator";
+import { JwtAuthGuard } from "./guards/jwt-auth.guard";
+import { JwtPayload } from "./interfaces/jwt-payload.interface";
+import { ConfirmEmailChangeDto } from "./dto/email-change.dto";
 import { LoginDto } from "./dto/login.dto";
 import { OAuthExchangeDto } from "./dto/oauth-exchange.dto";
 import { ForgotPasswordDto, ResetPasswordDto } from "./dto/password-reset.dto";
@@ -12,6 +17,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly passwordReset: PasswordResetService,
+    private readonly emailChange: EmailChangeService,
   ) {}
 
   @Post("register")
@@ -60,5 +66,20 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.passwordReset.reset(dto.token, dto.newPassword);
+  }
+
+  /** Signed in: emails a one-time link to the CURRENT address; it opens the page where the new email is entered. */
+  @Post("email-change")
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.OK)
+  requestEmailChange(@CurrentUser() user: JwtPayload) {
+    return this.emailChange.request(user.sub);
+  }
+
+  /** Public (the link may be opened signed out): the single-use token from the current inbox is the proof. */
+  @Post("confirm-email-change")
+  @HttpCode(HttpStatus.OK)
+  confirmEmailChange(@Body() dto: ConfirmEmailChangeDto) {
+    return this.emailChange.confirm(dto.token, dto.newEmail);
   }
 }

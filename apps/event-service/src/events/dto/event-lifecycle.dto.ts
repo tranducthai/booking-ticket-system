@@ -2,7 +2,7 @@ import { Type } from "class-transformer";
 import { IsDate, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { IsAfter, IsFuture } from "../../common/validators";
 
-/** docs/spec/13-refund-and-anti-fraud-design.md §2.3 — organizer asks admin to cancel their event. */
+/** Organizer asks admin to cancel their event. */
 export class RequestCancelEventDto {
   @IsString()
   @MinLength(10)
@@ -26,7 +26,7 @@ export class RejectCancelRequestDto {
   reason!: string;
 }
 
-/** §2.4 — moves the event; holders get a 100% refund window. */
+/** Moves the event; every ticket holder is notified. */
 export class PostponeEventDto {
   @Type(() => Date)
   @IsDate()

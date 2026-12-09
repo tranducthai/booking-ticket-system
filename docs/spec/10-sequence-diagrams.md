@@ -46,16 +46,14 @@ sequenceDiagram
 The other gateways (VNPay, MoMo, PayPal) follow the same shape: `payment-service` starts the payment, the gateway reports the result to it, then it tells `booking-service`. A payment failure cancels the order and releases the hold the same way as the 10-minute timeout.
 
 
-## 2. Hold expiry & refund (UC-04 + the seat-timeout exception flow)
+## 2. Hold expiry & ticket cancel (UC-04 + the seat-timeout exception flow)
 
 ```mermaid
 sequenceDiagram
     actor C as Customer
-    actor OA as Organizer/Admin
     participant GW as API Gateway
     participant BK as Booking Service
     participant EV as Event Service
-    participant PM as Payment Service
     participant TK as Ticket Service
     participant MQ as Broker (RabbitMQ)
 
@@ -67,20 +65,15 @@ sequenceDiagram
     end
 
     rect rgb(245,245,245)
-    Note over C,TK: Refund request (UC-04)
-    C->>GW: POST /payment/refunds {orderId, reason}
-    GW->>PM: forward
-    PM->>PM: create Refund (REQUESTED)
-    PM-->>C: 201 Refund {id, status}
-
-    OA->>GW: PATCH /payment/refunds/:id/approve
-    GW->>PM: forward
-    PM->>PM: execute refund via Payment Gateway
-    PM->>PM: Refund.status = COMPLETED
-    PM-)MQ: publish RefundApproved
-    MQ-)BK: consume RefundApproved
-    BK->>BK: Order.status = CANCELED
-    BK-)MQ: publish OrderCanceled {items}
+    Note over C,TK: Holder cancels a ticket (UC-04) — no refund
+    C->>GW: POST /booking/orders/tickets/:ticketId/cancel
+    GW->>BK: forward
+    BK->>TK: POST /internal/tickets/:id/owner-cancel
+    TK->>TK: ISSUED -> CANCELED (USER_CANCELED), QR version bumped
+    TK-->>BK: {orderItemId, eventId}
+    BK->>BK: OrderItem.canceledAt = now (order keeps its status and money)
+    BK-->>C: 200 {canceled: true}
+    BK-)MQ: publish OrderCanceled {items, partial: true}
     MQ-)EV: consume OrderCanceled -> release seat / restock quantity
     MQ-)TK: consume OrderCanceled -> Ticket.status = CANCELED
     end

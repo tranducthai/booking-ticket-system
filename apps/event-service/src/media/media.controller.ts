@@ -17,13 +17,13 @@ export class MediaController {
   }
 
   /**
-   * Development only: serves what the local-disk fallback stored. The path
-   * pieces are matched against strict patterns, so nothing outside uploads/
-   * can be reached.
+   * Serves what the local-disk fallback stored (development, or legacy files
+   * via MEDIA_LOCAL_READ_DIR). The path pieces are matched against strict
+   * patterns, so nothing outside that directory can be reached.
    */
   @Get("files/:kind/:userId/:file")
   file(@Param("kind") kind: string, @Param("userId") userId: string, @Param("file") file: string, @Res() res: Response) {
-    const root = this.media.localRoot;
+    const root = this.media.readRoot;
     if (!root || !(MEDIA_KINDS as readonly string[]).includes(kind) || !/^[A-Za-z0-9-]{1,64}$/.test(userId) || !/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/.test(file)) {
       throw new NotFoundException();
     }

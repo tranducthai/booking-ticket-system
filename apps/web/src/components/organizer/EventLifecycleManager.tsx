@@ -15,10 +15,9 @@ function toLocalInput(iso: string): string {
 }
 
 /**
- * Organizer side of docs/spec/13-refund-and-anti-fraud-design.md §2.3/§2.4:
- * postpone (immediate, buyers get a 100% refund window) or ask an admin to
- * cancel (sales stop now; admin approval voids every ticket and refunds
- * every buyer 100%).
+ * Organizer side of the event lifecycle: postpone (immediate, every buyer
+ * is notified) or ask an admin to cancel (sales stop now; admin approval
+ * voids every ticket — there are no refunds).
  */
 /**
  * With `asAdmin`: the admin cancels directly (no request, no 72h notice —
@@ -83,7 +82,7 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
       <div className="card p-6">
         <h3 className="text-base font-bold text-red-700">Sự kiện đã bị hủy</h3>
         <p className="mt-1 text-sm text-ink-600">
-          {event.canceledAt && `Lúc ${formatDateTime(event.canceledAt)}. `}Lý do: {event.cancelReason}. Toàn bộ vé đã bị vô hiệu và người mua được hoàn 100% tự động.
+          {event.canceledAt && `Lúc ${formatDateTime(event.canceledAt)}. `}Lý do: {event.cancelReason}. Toàn bộ vé đã bị vô hiệu.
         </p>
       </div>
     );
@@ -94,12 +93,10 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
 
   return (
     <div className="card p-6">
-      <h3 className="text-base font-bold text-ink-800">Dời lịch / hủy sự kiện</h3>
+      <h3 className="text-base font-bold text-ink-800">{asAdmin ? "Dời lịch / hủy sự kiện" : "Hủy sự kiện"}</h3>
 
-      {event.postponedAt && event.refundWindowEndsAt && (
-        <p className="mt-2 text-sm text-ink-600">
-          Đã dời lịch lúc {formatDateTime(event.postponedAt)} — người mua được hoàn 100% đến {formatDateTime(event.refundWindowEndsAt)}.
-        </p>
+      {event.postponedAt && (
+        <p className="mt-2 text-sm text-ink-600">Đã dời lịch lúc {formatDateTime(event.postponedAt)}.</p>
       )}
 
       {asAdmin && event.cancelRequestedAt && (
@@ -111,7 +108,7 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
           <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Lý do từ chối (nếu từ chối yêu cầu)" className="input bg-white" />
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={() => confirm("Hủy sự kiện? Toàn bộ vé bị vô hiệu và người mua được hoàn 100%.") && adminCancel.mutate()}
+              onClick={() => confirm("Hủy sự kiện? Toàn bộ vé sẽ bị vô hiệu (không hoàn tiền).") && adminCancel.mutate()}
               disabled={adminCancel.isPending}
               className="btn-danger"
             >
@@ -137,7 +134,7 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
           {mode === null && (
             <div className="mt-3 flex flex-wrap gap-2">
               {/* A multi-showtime event's dates come from its schedule — no whole-event postpone (event-service refuses it). */}
-              {!(event.showtimes && event.showtimes.length > 0) && (
+              {asAdmin && !(event.showtimes && event.showtimes.length > 0) && (
                 <button onClick={() => setMode("postpone")} className="btn-secondary">
                   Dời lịch
                 </button>
@@ -156,7 +153,7 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
                 postpone.mutate();
               }}
             >
-              <p className="text-sm text-ink-600">Vé đã bán vẫn có hiệu lực cho ngày mới. Người mua sẽ được thông báo và có 14 ngày để yêu cầu hoàn 100% (không cần duyệt).</p>
+              <p className="text-sm text-ink-600">Vé đã bán vẫn có hiệu lực cho ngày mới. Người mua sẽ được thông báo về ngày mới.</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="label">Bắt đầu mới</label>
@@ -183,10 +180,10 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
               className="mt-3 space-y-3"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (confirm("Hủy sự kiện ngay? Toàn bộ vé bị vô hiệu và mọi người mua được hoàn 100% tự động.")) adminCancel.mutate();
+                if (confirm("Hủy sự kiện ngay? Toàn bộ vé sẽ bị vô hiệu (không hoàn tiền).")) adminCancel.mutate();
               }}
             >
-              <p className="text-sm text-ink-600">Hủy trực tiếp với quyền quản trị: sự kiện ngừng bán, vé bị vô hiệu, người mua được hoàn 100%.</p>
+              <p className="text-sm text-ink-600">Hủy trực tiếp với quyền quản trị: sự kiện ngừng bán, vé bị vô hiệu.</p>
               <textarea
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
@@ -219,7 +216,7 @@ export function EventLifecycleManager({ event, asAdmin = false }: { event: Event
               ) : (
                 <>
                   <p className="text-sm text-ink-600">
-                    Quản trị viên sẽ xem xét. Khi được duyệt, toàn bộ vé bị vô hiệu và người mua được hoàn 100% — chi phí hoàn do ban tổ chức chịu.
+                    Quản trị viên sẽ xem xét. Khi được duyệt, toàn bộ vé bị vô hiệu.
                   </p>
                   <textarea
                     value={reason}

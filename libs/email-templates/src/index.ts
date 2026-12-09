@@ -13,6 +13,6 @@ export * from "./event-reminder";
 export * from "./event-lifecycle";
 export * from "./layout";
 export * from "./partner-invite";
+export * from "./email-change";
 export * from "./password-reset";
 export * from "./event-review";
-export * from "./refund";

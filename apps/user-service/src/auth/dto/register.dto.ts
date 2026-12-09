@@ -1,6 +1,13 @@
-import { Transform } from "class-transformer";
-import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength } from "class-validator";
-import { normalizePhone, normalizeText, PASSWORD, PASSWORD_MESSAGE, PERSON_NAME, PERSON_NAME_MESSAGE, VN_PHONE, VN_PHONE_MESSAGE } from "../../common/validators";
+import { Transform, Type } from "class-transformer";
+import { IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength, Validate, ValidateIf, ValidatorConstraint, ValidatorConstraintInterface } from "class-validator";
+import { BIRTH_DATE_MESSAGE, isBirthDate, normalizePhone, normalizeText, PASSWORD, PASSWORD_MESSAGE, PERSON_NAME, PERSON_NAME_MESSAGE, VN_PHONE, VN_PHONE_MESSAGE } from "../../common/validators";
+
+@ValidatorConstraint({ name: "birthDate" })
+export class BirthDateConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown) {
+    return isBirthDate(value);
+  }
+}
 
 export class RegisterDto {
   @Transform(normalizeText)
@@ -32,4 +39,16 @@ export class RegisterDto {
   @IsOptional()
   @IsIn(["CUSTOMER", "ORGANIZER"], { message: "Loại tài khoản không hợp lệ" })
   accountType?: "CUSTOMER" | "ORGANIZER";
+
+  /** Số CCCD (12 digits) — required for a buyer account, optional for an organizer. */
+  @ValidateIf((o: RegisterDto) => o.accountType !== "ORGANIZER" || o.nationalId !== undefined)
+  @Transform(({ value }) => (typeof value === "string" ? value.replace(/\s+/g, "") : value))
+  @Matches(/^\d{12}$/, { message: "Số CCCD gồm đúng 12 chữ số" })
+  nationalId?: string;
+
+  /** "YYYY-MM-DD" — required for a buyer account, optional for an organizer. */
+  @ValidateIf((o: RegisterDto) => o.accountType !== "ORGANIZER" || o.dateOfBirth !== undefined)
+  @Type(() => Date)
+  @Validate(BirthDateConstraint, { message: BIRTH_DATE_MESSAGE })
+  dateOfBirth?: Date;
 }

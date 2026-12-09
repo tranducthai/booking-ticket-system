@@ -4,60 +4,64 @@ import { useSearchParams } from "react-router-dom";
 import { eventsApi } from "../api/events";
 import { CategoryChips } from "../components/events/CategoryChips";
 import { EventCard, EventCardSkeleton } from "../components/events/EventCard";
+import { EventFilters, type Filters } from "../components/events/EventFilters";
 import { EmptyState } from "../components/ui/EmptyState";
 import { useFavorites } from "../hooks/useFavorites";
+import { notEndedFrom } from "../lib/notEnded";
 
 export function EventsPage() {
   const [params, setParams] = useSearchParams();
   const keyword = params.get("keyword") ?? "";
   const categorySlug = params.get("category") ?? undefined;
-  const location = params.get("location") ?? "";
-  const minPrice = params.get("gia-tu") ?? "";
-  const maxPrice = params.get("gia-den") ?? "";
-  const dateFrom = params.get("tu-ngay") ?? "";
-  const dateTo = params.get("den-ngay") ?? "";
+  const filters: Filters = {
+    dateFrom: params.get("tu-ngay") ?? "",
+    dateTo: params.get("den-ngay") ?? "",
+    area: params.get("khu-vuc") ?? "",
+    province: params.get("province") ?? "",
+    free: params.get("mien-phi") === "1",
+    // Digits only: the address bar can hold anything.
+    minPrice: (params.get("gia-tu") ?? "").replace(/D/g, ""),
+    maxPrice: (params.get("gia-den") ?? "").replace(/D/g, ""),
+    category: categorySlug ?? "",
+  };
+  const { dateFrom, dateTo, area, province, free, minPrice, maxPrice } = filters;
   const [keywordInput, setKeywordInput] = useState(keyword);
-  const [filters, setFilters] = useState({ location, minPrice, maxPrice, dateFrom, dateTo });
-  const [showFilters, setShowFilters] = useState(false);
 
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
   const activeCategory = categories?.find((c) => c.slug === categorySlug);
 
   const { data, isLoading } = useQuery({
-    queryKey: ["events", "search", keyword, activeCategory?.id, location, minPrice, maxPrice, dateFrom, dateTo],
+    queryKey: ["events", "search", keyword, activeCategory?.id, area, province, free, minPrice, maxPrice, dateFrom, dateTo],
     queryFn: () =>
       eventsApi.search({
         keyword: keyword || undefined,
         categoryId: activeCategory?.id,
-        location: location || undefined,
-        minPrice: minPrice ? Number(minPrice) : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
-        startDateFrom: dateFrom || undefined,
-        startDateTo: dateTo || undefined,
+        location: area || undefined,
+        province: province || undefined,
+        minPrice: !free && minPrice ? Number(minPrice) : undefined,
+        maxPrice: free ? 0 : maxPrice ? Number(maxPrice) : undefined,
+        // Whole days: "Đến ngày" includes the events starting during that day.
+        startDateFrom: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
+        startDateTo: dateTo ? new Date(`${dateTo}T23:59:59`).toISOString() : undefined,
+        endDateFrom: notEndedFrom(),
         limit: 24,
       }),
   });
 
-  const activeFilterCount = [location, minPrice, maxPrice, dateFrom, dateTo].filter(Boolean).length;
   const favorites = useFavorites(useMemo(() => data?.data.map((e) => e.id) ?? [], [data]));
 
-  function applyFilters(e: React.FormEvent) {
-    e.preventDefault();
-    const next = new URLSearchParams(params);
-    const set = (key: string, value: string) => (value.trim() ? next.set(key, value.trim()) : next.delete(key));
-    set("location", filters.location);
-    set("gia-tu", filters.minPrice);
-    set("gia-den", filters.maxPrice);
-    set("tu-ngay", filters.dateFrom);
-    set("den-ngay", filters.dateTo);
-    setParams(next);
-  }
-
-  function clearFilters() {
-    setFilters({ location: "", minPrice: "", maxPrice: "", dateFrom: "", dateTo: "" });
-    const next = new URLSearchParams(params);
-    ["location", "gia-tu", "gia-den", "tu-ngay", "den-ngay"].forEach((k) => next.delete(k));
-    setParams(next);
+  function applyFilters(next: Filters) {
+    const url = new URLSearchParams(params);
+    const set = (key: string, value: string) => (value ? url.set(key, value) : url.delete(key));
+    set("tu-ngay", next.dateFrom);
+    set("den-ngay", next.dateTo);
+    set("khu-vuc", next.area);
+    set("province", next.province);
+    set("mien-phi", next.free ? "1" : "");
+    set("gia-tu", next.free ? "" : next.minPrice);
+    set("gia-den", next.free ? "" : next.maxPrice);
+    set("category", next.category);
+    setParams(url);
   }
 
   const title = useMemo(() => {
@@ -89,65 +93,12 @@ export function EventsPage() {
         <input value={keywordInput} onChange={(e) => setKeywordInput(e.target.value)} placeholder="Tìm sự kiện..." className="input" />
       </form>
 
-      <div className="mt-6">
-        <CategoryChips categories={categories ?? []} active={categorySlug} onSelect={selectCategory} />
-      </div>
-
-      <div className="mt-4">
-        <button
-          type="button"
-          onClick={() => setShowFilters((v) => !v)}
-          className="btn-secondary text-sm"
-        >
-          Bộ lọc {activeFilterCount > 0 ? `(${activeFilterCount})` : ""}
-        </button>
-
-        {showFilters && (
-          <form onSubmit={applyFilters} className="card mt-3 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
-            <input
-              value={filters.location}
-              onChange={(e) => setFilters({ ...filters, location: e.target.value })}
-              placeholder="Địa điểm"
-              className="input"
-            />
-            <input
-              type="number"
-              min={0}
-              value={filters.minPrice}
-              onChange={(e) => setFilters({ ...filters, minPrice: e.target.value })}
-              placeholder="Giá từ (VND)"
-              className="input"
-            />
-            <input
-              type="number"
-              min={0}
-              value={filters.maxPrice}
-              onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}
-              placeholder="Giá đến (VND)"
-              className="input"
-            />
-            <input
-              type="date"
-              value={filters.dateFrom}
-              onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })}
-              className="input"
-            />
-            <input
-              type="date"
-              value={filters.dateTo}
-              onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
-              className="input"
-            />
-            <div className="flex gap-2 sm:col-span-2 lg:col-span-5">
-              <button type="submit" className="btn-primary">
-                Áp dụng
-              </button>
-              <button type="button" onClick={clearFilters} className="btn-ghost">
-                Xóa bộ lọc
-              </button>
-            </div>
-          </form>
-        )}
+      {/* Categories on the left, the two filter blocks on the same line. */}
+      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <CategoryChips categories={categories ?? []} active={categorySlug} onSelect={selectCategory} />
+        </div>
+        <EventFilters value={filters} categories={categories ?? []} onApply={applyFilters} />
       </div>
 
       <div className="mt-8 flex items-center justify-between">

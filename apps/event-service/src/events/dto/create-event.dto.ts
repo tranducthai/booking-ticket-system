@@ -1,13 +1,12 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDate, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { IsArray, IsBoolean, IsDate, IsEnum, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from "class-validator";
 import { IsAfter, IsFuture, trimString } from "../../common/validators";
 import { TicketMode } from "../../generated/prisma";
-import { RefundPolicyDto } from "./refund-policy.dto";
 
 export class CreateEventDto {
   /**
    * Admin only: the partner organizer this event is created for — it's owned
-   * by them from the start (their dashboard, payouts, refunds), the admin
+   * by them from the start (their dashboard, payouts), the admin
    * just did the data entry. Ignored when an organizer creates an event.
    */
   @IsOptional()
@@ -140,9 +139,4 @@ export class CreateEventDto {
   @Max(99)
   minAge?: number | null;
 
-  /** docs/spec/13-refund-and-anti-fraud-design.md §2.1 — null means "no customer-initiated refunds" (DEFAULT_REFUND_POLICY). Locked once the event leaves DRAFT/REJECTED. */
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => RefundPolicyDto)
-  refundPolicy?: RefundPolicyDto;
 }

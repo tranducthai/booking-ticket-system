@@ -5,6 +5,7 @@ import { eventsApi } from "../api/events";
 import { apiErrorMessage } from "../api/client";
 import type { Gender } from "../api/types";
 import { AccountLayout } from "../components/account/AccountLayout";
+import { ChangeEmailModal } from "../components/account/ChangeEmailModal";
 import { useImageUpload } from "../components/ui/ImageField";
 import { PageSpinner } from "../components/ui/Spinner";
 import { check, digitsOnly, rules } from "../lib/validation";
@@ -43,6 +44,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
   const [form, setForm] = useState({ fullName: "", phone: "", dateOfBirth: "", gender: "" as Gender | "", nationalId: "", organizerDescription: "" });
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [changingEmail, setChangingEmail] = useState(false);
 
   useEffect(() => {
     if (me) {
@@ -137,7 +139,12 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
           </div>
 
           <div>
-            <label className="label">Email</label>
+            <div className="flex items-center justify-between">
+              <label className="label">Email</label>
+              <button type="button" onClick={() => setChangingEmail(true)} className="mb-1.5 text-xs font-semibold text-brand-600 hover:underline">
+                Đổi email
+              </button>
+            </div>
             <div className="relative">
               <input value={me.email} disabled className="input bg-ink-50 pr-10 text-ink-500" />
               {me.emailVerifiedAt && (
@@ -173,7 +180,6 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
                 onChange={(e) => setForm({ ...form, nationalId: e.target.value.replace(/\D/g, "") })}
                 className="input"
               />
-              <p className="mt-1 text-xs text-ink-400">Sử dụng để xác thực khi check-in vé</p>
             </div>
           )}
 
@@ -210,6 +216,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
           </button>
         </form>
       </div>
+      {changingEmail && <ChangeEmailModal currentEmail={me.email} onClose={() => setChangingEmail(false)} />}
     </ProfileShell>
   );
 }

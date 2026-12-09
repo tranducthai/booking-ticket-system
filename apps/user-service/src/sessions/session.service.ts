@@ -9,7 +9,7 @@ import { RedisService } from "../redis/redis.service";
 import { REVOKED_TOMBSTONE_TTL_SECONDS, SESSION_ACTIVE, SESSION_REVOKED_CHANNEL, sessionKey } from "./session-keys";
 
 export type SessionMethod = "password" | "register" | "google" | "facebook";
-export type RevokeReason = "logout" | "replaced" | "password_reset" | "locked" | "refresh_reuse";
+export type RevokeReason = "logout" | "replaced" | "password_reset" | "locked" | "refresh_reuse" | "email_changed";
 
 export interface TokenUser {
   id: string;

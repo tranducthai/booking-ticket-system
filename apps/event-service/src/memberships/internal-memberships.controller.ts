@@ -37,6 +37,12 @@ class PurchaseCheckDto {
 export class InternalMembershipsController {
   constructor(private readonly memberships: MembershipsService) {}
 
+  /** booking-service's statistics: the plans whose artist this organizer manages — their card sales are the organizer's revenue. */
+  @Get("membership-plans/by-organizer/:organizerId")
+  plansByOrganizer(@Param("organizerId") organizerId: string) {
+    return this.memberships.planIdsByOrganizer(organizerId);
+  }
+
   @Get("membership-plans/:id")
   plan(@Param("id") id: string, @Query("userId") userId: string) {
     return this.memberships.planForCheckout(id, userId);

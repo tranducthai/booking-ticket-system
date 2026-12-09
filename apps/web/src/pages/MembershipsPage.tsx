@@ -5,15 +5,17 @@ import { membershipsApi } from "../api/artists";
 import { apiErrorMessage } from "../api/client";
 import type { Membership } from "../api/types";
 import { AccountLayout } from "../components/account/AccountLayout";
+import { CancelConfirmDialog } from "../components/ui/CancelConfirmDialog";
+import { EMPTY_FILTER, inDateRange, ListFilters } from "../components/ui/ListFilters";
 import { PageSpinner } from "../components/ui/Spinner";
-import { formatDate, formatVnd } from "../lib/format";
+import { formatDate } from "../lib/format";
 
 type Tab = "active" | "expired" | "canceled";
 
 const TABS: Array<{ value: Tab; label: string; empty: string }> = [
   { value: "active", label: "Đang hoạt động", empty: "Bạn chưa có thẻ nào đang hoạt động" },
   { value: "expired", label: "Đã hết hạn", empty: "Bạn chưa có thẻ nào hết hạn" },
-  { value: "canceled", label: "Đã huỷ", empty: "Bạn chưa huỷ thẻ nào" },
+  { value: "canceled", label: "Đã hủy", empty: "Bạn chưa hủy thẻ nào" },
 ];
 
 /** "Thẻ thành viên của tôi" — the artist fan-club cards the user bought (Ticketbox's "Thẻ thành viên"). */
@@ -21,9 +23,16 @@ export function MembershipsPage() {
   const [tab, setTab] = useState<Tab>("active");
   const { data, isLoading } = useQuery({ queryKey: ["memberships", "mine", tab], queryFn: () => membershipsApi.mine(tab) });
   const current = TABS.find((t) => t.value === tab)!;
+  const [filter, setFilter] = useState(EMPTY_FILTER);
+  const filterActive = !!(filter.subject || filter.from || filter.to);
+  // Memberships belong to an artist, not an event: filter by artist, and by the card's validity period overlapping the range.
+  const artistOptions = [...new Map((data ?? []).map((m) => [m.artist.id, m.artist.name])).entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "vi"));
+  const filtered = (data ?? []).filter((m) => (!filter.subject || m.artist.id === filter.subject) && inDateRange(filter, m.startsAt, m.expiresAt));
 
   return (
-    <AccountLayout title="Thẻ thành viên" crumbs={[{ label: "Đơn hàng của tôi", to: "/orders" }, { label: "Thẻ thành viên" }]}>
+    <AccountLayout title="Thẻ thành viên" crumbs={[{ label: "Giao dịch của tôi", to: "/my-tickets" }, { label: "Thẻ thành viên" }]}>
       <div className="flex justify-center gap-8">
         {TABS.map((t) => (
           <button
@@ -39,10 +48,24 @@ export function MembershipsPage() {
         ))}
       </div>
 
-      <div className="mt-8">
+      <div className="mt-6">
+        <ListFilters
+          value={filter}
+          onChange={setFilter}
+          subjectLabel="Nghệ sĩ"
+          subjectAll="Tất cả nghệ sĩ"
+          subjects={artistOptions}
+          dateLabel="Ngày bắt đầu"
+          toLabel="Ngày hết hạn"
+        />
+      </div>
+
+      <div className="mt-6">
         {isLoading ? (
           <PageSpinner />
-        ) : !data || data.length === 0 ? (
+        ) : filtered.length === 0 && filterActive ? (
+          <p className="py-6 text-center text-sm text-ink-500">Không có thẻ nào khớp bộ lọc</p>
+        ) : filtered.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-sm text-ink-500">{current.empty}</p>
             {tab === "active" && (
@@ -53,21 +76,13 @@ export function MembershipsPage() {
           </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
-            {data.map((m) => (
+            {filtered.map((m) => (
               <MembershipCard key={m.id} membership={m} tab={tab} />
             ))}
           </div>
         )}
       </div>
 
-      <div className="mt-10 rounded-xl bg-ink-50 px-5 py-4 text-sm text-ink-600">
-        <p className="font-semibold text-ink-800">Thẻ thành viên dùng thế nào?</p>
-        <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Thẻ có hiệu lực cho các sự kiện có nghệ sĩ trong lineup và được ban tổ chức bật "Ưu đãi thành viên".</li>
-          <li>Ưu đãi giảm giá được trừ tự động khi bạn mua vé; quyền mua sớm cho phép đặt vé trước giờ mở bán chung.</li>
-          <li>Mua thêm khi thẻ còn hạn sẽ gia hạn: thẻ mới bắt đầu khi thẻ hiện tại hết hạn.</li>
-        </ul>
-      </div>
     </AccountLayout>
   );
 }
@@ -78,77 +93,120 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
   const [error, setError] = useState<string | null>(null);
   const cancel = useMutation({
     mutationFn: () => membershipsApi.cancel(m.id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["memberships"] }),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể huỷ thẻ.")),
+    onSuccess: () => {
+      setConfirming(false);
+      void qc.invalidateQueries({ queryKey: ["memberships"] });
+    },
+    onError: (err) => setError(apiErrorMessage(err, "Không thể hủy thẻ.")),
   });
   const upcoming = new Date(m.startsAt).getTime() > Date.now();
   const dim = tab !== "active";
 
+  const benefits = (m.plan.benefits ?? "")
+    .split("\n")
+    .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim())
+    .filter(Boolean);
+  const perks = [m.discountPercent > 0 && `Giảm ${m.discountPercent}% giá vé`, m.presaleHours > 0 && `Mua vé sớm ${m.presaleHours} giờ`].filter(
+    (p): p is string => !!p,
+  );
+
   return (
-    <div className="space-y-2">
+    <div className="card flex flex-col overflow-hidden">
       <div
-        className={`relative overflow-hidden rounded-2xl p-5 text-white shadow-lg ${
-          dim ? "bg-gradient-to-br from-ink-500 to-ink-700" : "bg-gradient-to-br from-brand-500 via-brand-600 to-ink-900"
+        className={`relative overflow-hidden p-5 text-white ${
+          m.artist.coverUrl ? "bg-ink-900" : dim ? "bg-gradient-to-br from-ink-500 to-ink-700" : "bg-gradient-to-br from-brand-500 via-brand-600 to-ink-900"
         }`}
       >
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
-        <div className="flex items-center gap-3">
+        {m.artist.coverUrl ? (
+          <>
+            {/* The artist's cover as the card face; a dark scrim keeps the white text readable on any photo. */}
+            <img src={m.artist.coverUrl} alt="" aria-hidden className={`absolute inset-0 h-full w-full object-cover ${dim ? "grayscale" : ""}`} />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/45 to-black/25" />
+          </>
+        ) : (
+          <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
+        )}
+        <div className="relative flex items-center gap-3">
           {m.artist.avatarUrl ? (
-            <img src={m.artist.avatarUrl} alt={m.artist.name} className="h-12 w-12 rounded-full object-cover ring-2 ring-white/70" />
+            <img src={m.artist.avatarUrl} alt={m.artist.name} className="h-12 w-12 shrink-0 rounded-full object-cover ring-2 ring-white/70" />
           ) : (
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/20 text-xl font-bold">{m.artist.name.charAt(0)}</span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl font-bold">{m.artist.name.charAt(0)}</span>
           )}
           <div className="min-w-0">
-            <p className="text-xs uppercase tracking-wider text-white/70">Thẻ thành viên</p>
+            <p className="text-[11px] uppercase tracking-wider text-white/70">Thẻ thành viên</p>
             <Link to={`/artists/${m.artist.id}`} className="block truncate text-lg font-extrabold hover:underline">
               {m.artist.name}
             </Link>
+            <p className="truncate text-xs text-white/70">{m.plan.name}</p>
           </div>
         </div>
-        <p className="mt-5 font-mono text-xl tracking-widest">{m.cardNumber}</p>
-        <div className="mt-4 flex items-end justify-between gap-3 text-xs">
-          <div>
-            <p className="text-white/60">{m.plan.name}</p>
-            <p className="mt-0.5 font-semibold">
-              {upcoming ? `Hiệu lực từ ${formatDate(m.startsAt)}` : `Hết hạn ${formatDate(m.expiresAt)}`}
-            </p>
-          </div>
-          <div className="text-right font-semibold">
-            {m.discountPercent > 0 && <p>Giảm {m.discountPercent}% vé</p>}
-            {m.presaleHours > 0 && <p>Mua sớm {m.presaleHours} giờ</p>}
-          </div>
-        </div>
+        <p className="relative mt-6 text-xs font-semibold">
+          {m.canceledAt
+            ? `Đã hủy ngày ${formatDate(m.canceledAt)}`
+            : upcoming
+              ? `Hiệu lực từ ${formatDate(m.startsAt)}`
+              : `${tab === "expired" ? "Đã hết hạn" : "Hết hạn"} ${formatDate(m.expiresAt)}`}
+        </p>
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-1 text-xs text-ink-500">
-        <span>
-          {Number(m.pricePaid) === 0 ? "Đăng ký miễn phí" : `Đã thanh toán ${formatVnd(m.pricePaid)}`}
-          {m.canceledAt && ` · Huỷ ngày ${formatDate(m.canceledAt)}`}
-        </span>
-        {tab === "active" &&
-          (confirming ? (
-            <span className="flex items-center gap-2">
-              <span>Huỷ thẻ, không hoàn tiền?</span>
-              <button onClick={() => cancel.mutate()} disabled={cancel.isPending} className="font-semibold text-red-600 hover:underline">
-                Huỷ thẻ
-              </button>
-              <button onClick={() => setConfirming(false)} className="font-semibold text-ink-600 hover:underline">
-                Không
-              </button>
-            </span>
-          ) : (
-            <span className="flex items-center gap-3">
-              <Link to={`/artists/${m.artist.id}`} className="font-semibold text-brand-600 hover:underline">
-                Gia hạn
-              </Link>
-              <button onClick={() => setConfirming(true)} className="font-semibold text-ink-500 hover:text-red-600">
-                Huỷ thẻ
-              </button>
-            </span>
-          ))}
+      <div className="flex-1 p-5">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">Quyền lợi</p>
+        {perks.length + benefits.length > 0 ? (
+          <ul className="mt-2 space-y-1.5 text-sm text-ink-700">
+            {[...perks, ...benefits].map((b, i) => (
+              <li key={i} className="flex gap-2">
+                <svg viewBox="0 0 20 20" fill="none" className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" aria-hidden>
+                  <path d="m5 10.5 3 3 7-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span>{b}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-ink-500">Không có quyền lợi kèm theo.</p>
+        )}
       </div>
-      {m.plan.benefits && <p className="whitespace-pre-line px-1 text-xs text-ink-500">{m.plan.benefits}</p>}
-      {error && <p className="px-1 text-xs text-red-600">{error}</p>}
+
+      {(tab === "active" || tab === "expired") && (
+        <div className="flex justify-end border-t border-ink-100 px-5 py-3">
+          {tab === "active" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setConfirming(true);
+              }}
+              className="rounded-lg border border-ink-200 px-4 py-1.5 text-sm font-semibold text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              Hủy thẻ
+            </button>
+          ) : (
+            <Link to={`/artists/${m.artist.id}?tab=memberships`} className="btn-primary px-4 py-1.5 text-sm">
+              Gia hạn
+            </Link>
+          )}
+        </div>
+      )}
+
+      {confirming && (
+        <CancelConfirmDialog
+          title={`Hủy thẻ ${m.artist.name}?`}
+          subtitle={m.plan.name}
+          notes={[
+            <>
+              Thẻ bị hủy ngay và <strong className="text-red-600">không được hoàn tiền</strong>, kể cả thời hạn còn lại.
+            </>,
+            "Quyền lợi giảm giá và mua sớm chấm dứt ngay.",
+            "Không thể hoàn tác sau khi hủy.",
+          ]}
+          confirmLabel="Xác nhận hủy thẻ"
+          pendingLabel="Đang hủy thẻ…"
+          pending={cancel.isPending}
+          error={error}
+          onConfirm={() => cancel.mutate()}
+          onClose={() => !cancel.isPending && setConfirming(false)}
+        />
+      )}
     </div>
   );
 }

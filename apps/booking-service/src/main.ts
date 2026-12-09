@@ -21,7 +21,7 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle("Booking Service")
-    .setDescription("Cart hold, orders, payment/refund sagas — docs/spec/08-api-contracts.md §3")
+    .setDescription("Cart hold, orders, payment saga — docs/spec/08-api-contracts.md §3")
     .setVersion("0.1.0")
     .addBearerAuth()
     .build();

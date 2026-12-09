@@ -120,9 +120,6 @@ export function AdminArtistsPage() {
                 {a.isVerified && <Badge tone="success">Đã xác minh</Badge>}
               </div>
               <div className="flex items-center gap-2">
-                <a href={`/artists/${a.id}`} target="_blank" rel="noreferrer" className="btn-ghost">
-                  Xem trang
-                </a>
                 <button onClick={() => toggle(a.id, "profile")} className="btn-secondary">
                   Hồ sơ
                 </button>

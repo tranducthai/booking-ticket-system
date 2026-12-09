@@ -7,8 +7,6 @@ import {
   PaymentGateway,
   QueryStatusInput,
   QueryStatusOutcome,
-  RefundInput,
-  RefundOutcome,
 } from "./payment-gateway.interface";
 
 /**
@@ -45,10 +43,6 @@ export class MockGateway implements PaymentGateway {
       message: outcome === "success" ? "Mock payment succeeded" : "Mock payment failed (simulated)",
       raw: params,
     };
-  }
-
-  async refund(_input: RefundInput): Promise<RefundOutcome> {
-    return { success: true, gatewayRefundId: `MOCKRF-${Date.now()}`, message: "Mock refund always succeeds" };
   }
 
   /**

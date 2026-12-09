@@ -32,7 +32,7 @@ export function ConsoleShell({ homeTo, sections }: { homeTo: string; sections: C
 
   return (
     <div className="flex min-h-screen bg-ink-50">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-ink-900 text-white lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-gradient-to-b from-[#0b2559] to-[#133b8c] text-white lg:flex">
         <Link to={homeTo} className="flex h-16 shrink-0 items-center gap-2 px-6">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-sm font-black">T</span>
           <span className="text-lg font-extrabold">

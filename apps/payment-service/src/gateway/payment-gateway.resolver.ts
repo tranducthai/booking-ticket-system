@@ -18,10 +18,15 @@ import { VnpaySandboxGateway } from "./vnpay-sandbox.gateway";
  * credentials; "live" dispatches by method to the real integration, which
  * then needs that gateway's own real credentials configured (see each
  * gateway class's doc comment) or it fails at the provider, not silently.
+ *
+ * PAYMENT_MOCK_METHODS (comma list, e.g. "vnpay,momo,paypal") keeps those methods
+ * on the MockGateway even while "live" — so SePay can take real transfers while
+ * the card/wallet buttons are a one-click simulation.
  */
 @Injectable()
 export class PaymentGatewayResolver {
   private readonly live: boolean;
+  private readonly mockMethods: Set<string>;
   private readonly gateways: Record<GatewayMethod, PaymentGateway>;
 
   constructor(
@@ -33,6 +38,7 @@ export class PaymentGatewayResolver {
     sepay: SepayGateway,
   ) {
     this.live = (config.get<string>("PAYMENT_GATEWAY_MODE") ?? "mock") === "live";
+    this.mockMethods = new Set((config.get<string>("PAYMENT_MOCK_METHODS") ?? "").split(",").map((m) => m.trim()).filter(Boolean));
     this.gateways = { vnpay, momo, paypal, sepay };
   }
 
@@ -42,7 +48,17 @@ export class PaymentGatewayResolver {
     if (!this.isGatewayMethod(method)) {
       throw new BadRequestException(`Unsupported payment method: ${method}`);
     }
-    return this.gateways[method];
+    return this.mockMethods.has(method) ? this.mock : this.gateways[method];
+  }
+
+  /** True when payments of this method are simulated (everything in mock mode; the PAYMENT_MOCK_METHODS ones while live). */
+  isMockMethod(method: string): boolean {
+    return !this.live || this.mockMethods.has(method);
+  }
+
+  /** Whether the simulated checkout routes may exist at all. */
+  get mockEnabled(): boolean {
+    return !this.live || this.mockMethods.size > 0;
   }
 
   /** `provider` is the `:provider` path segment on webhook/return routes — "mock" is a valid provider there even though it's never a valid Payment.method. */

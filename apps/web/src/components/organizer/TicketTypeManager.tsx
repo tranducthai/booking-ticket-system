@@ -57,10 +57,10 @@ function tierError(form: TierForm, sold = 0) {
     rules.money(form.price, "Giá vé"),
     rules.int(form.quantityTotal, "Số lượng vé", Math.max(1, sold), 100_000),
     sold > 0 && total < sold ? `Không thể giảm số lượng dưới ${sold} vé đã bán` : null,
-    rules.int(form.minPerOrder || "1", "Số vé tối thiểu mỗi đơn", 1, 100),
-    rules.int(form.maxPerOrder, "Số vé tối đa mỗi đơn", 1, 100, true),
-    max !== null && max < min ? "Số vé tối đa mỗi đơn không được nhỏ hơn số vé tối thiểu" : null,
-    min > total ? "Số vé tối thiểu mỗi đơn không được lớn hơn tổng số vé" : null,
+    rules.int(form.minPerOrder || "1", "Số vé tối thiểu mỗi giao dịch", 1, 100),
+    rules.int(form.maxPerOrder, "Số vé tối đa mỗi giao dịch", 1, 100, true),
+    max !== null && max < min ? "Số vé tối đa mỗi giao dịch không được nhỏ hơn số vé tối thiểu" : null,
+    min > total ? "Số vé tối thiểu mỗi giao dịch không được lớn hơn tổng số vé" : null,
     form.description.length > 2000 ? "Mô tả quyền lợi tối đa 2000 ký tự" : null,
   ];
 }
@@ -93,7 +93,7 @@ export function TicketTypeManager({ event }: { event: EventItem & { ticketTypes?
 
   const createMutation = useMutation({
     mutationFn: () => {
-      check(...tierError(form), showtimes.length > 0 && !showtimeId ? "Chọn suất diễn cho hạng vé này" : null);
+      check(...tierError(form), showtimes.length > 0 && !showtimeId ? "Chọn buổi cho hạng vé này" : null);
       return eventsApi.ticketTypes.create(event.id, { ...toPayload(form), ...(showtimes.length > 0 ? { showtimeId } : {}) });
     },
     onSuccess: () => {
@@ -110,8 +110,8 @@ export function TicketTypeManager({ event }: { event: EventItem & { ticketTypes?
       <div className="mt-4 space-y-4">
         {groups.map((g) => (
           <div key={g.key} className="space-y-2">
-            {g.title && <p className="text-xs font-bold uppercase tracking-wide text-ink-400">Suất {g.title}</p>}
-            {g.tiers.length === 0 && g.title && <p className="text-sm text-ink-400">Chưa có hạng vé cho suất này.</p>}
+            {g.title && <p className="text-xs font-bold uppercase tracking-wide text-ink-400">Buổi {g.title}</p>}
+            {g.tiers.length === 0 && g.title && <p className="text-sm text-ink-400">Chưa có hạng vé cho buổi này.</p>}
         {g.tiers.map((tt) =>
           editingId === tt.id ? (
             <TierEditRow key={tt.id} eventId={event.id} tier={tt} onDone={() => setEditingId(null)} />
@@ -133,7 +133,7 @@ export function TicketTypeManager({ event }: { event: EventItem & { ticketTypes?
               </div>
               {(tt.minPerOrder > 1 || tt.maxPerOrder != null) && (
                 <p className="mt-1 text-xs text-ink-400">
-                  Mỗi đơn: tối thiểu {tt.minPerOrder}
+                  Mỗi giao dịch: tối thiểu {tt.minPerOrder}
                   {tt.maxPerOrder != null ? `, tối đa ${tt.maxPerOrder}` : ""} vé
                 </p>
               )}
@@ -152,7 +152,7 @@ export function TicketTypeManager({ event }: { event: EventItem & { ticketTypes?
         <p className="label">Thêm loại vé</p>
         {showtimes.length > 0 && (
           <select value={showtimeId} onChange={(e) => setShowtimeId(e.target.value)} className="input mb-3">
-            <option value="">— Chọn suất diễn cho hạng vé này —</option>
+            <option value="">— Chọn buổi cho hạng vé này —</option>
             {showtimes.map((s) => (
               <option key={s.id} value={s.id}>
                 {formatDateTime(s.startTime)}
@@ -249,7 +249,7 @@ function TierFields({ form, onChange }: { form: TierForm; onChange: (f: TierForm
         className="input min-h-[72px] sm:col-span-4"
       />
       <div>
-        <label className="text-xs text-ink-500">Tối thiểu / đơn</label>
+        <label className="text-xs text-ink-500">Tối thiểu / giao dịch</label>
         <input
           type="number"
           min={1}
@@ -259,7 +259,7 @@ function TierFields({ form, onChange }: { form: TierForm; onChange: (f: TierForm
         />
       </div>
       <div>
-        <label className="text-xs text-ink-500">Tối đa / đơn</label>
+        <label className="text-xs text-ink-500">Tối đa / giao dịch</label>
         <input
           type="number"
           min={1}

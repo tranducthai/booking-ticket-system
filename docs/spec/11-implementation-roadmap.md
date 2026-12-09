@@ -86,7 +86,7 @@ Usable once Phase 1-3 are up (auth + event/seat-map read endpoints exist). Can s
 - [ ] Discount application, order retrieval/listing, customer-initiated cancel
 - [ ] RabbitMQ consumer: `PaymentSucceeded` → `Order.status = PAID`, publish `OrderPaid`
 - [ ] RabbitMQ consumer: `PaymentFailed` → release the hold via Event Service, `Order.status = EXPIRED`
-- [ ] RabbitMQ consumer: `RefundApproved` → `Order.status = CANCELED`, publish `OrderCanceled`
+- [ ] Holder ticket cancel (UC-04, no refund): `POST /orders/tickets/:ticketId/cancel` → mark `OrderItem.canceledAt`, publish `OrderCanceled`
 - [ ] Scheduled job: sweep expired holds that never got a payment attempt at all
 
 **Commit checkpoint:** full hold → (simulated) payment event → order status transition works end-to-end without Payment Service existing yet (publish the event manually via the RabbitMQ management UI to test).
@@ -95,11 +95,10 @@ Usable once Phase 1-3 are up (auth + event/seat-map read endpoints exist). Can s
 
 ## Phase 5 — Payment Service
 
-- [ ] Prisma schema: `Payment`, `Refund` from [07-database-schema.md](07-database-schema.md) §4
+- [ ] Prisma schema: `Payment` from [07-database-schema.md](07-database-schema.md) §4
 - [ ] `POST /payments` — integrate one sandbox gateway first (VNPay sandbox is the most commonly documented for VN student projects)
 - [ ] Webhook handler, signature verification per the provider's docs
 - [ ] Publish `PaymentSucceeded` / `PaymentFailed`
-- [ ] Refund request/approve/reject endpoints (UC-04), publish `RefundApproved` on completion
 
 **Commit checkpoint:** a real (sandbox) payment round-trip updates Booking Service's order status via the broker, no manual event injection needed anymore.
 
@@ -146,7 +145,7 @@ Usable once Phase 4-7 are up (booking/payment/ticket endpoints exist).
 
 - [ ] Swagger (`@nestjs/swagger`) on all 6 services, cross-checked against [08-api-contracts.md](08-api-contracts.md)
 - [ ] Centralized error envelope + validation pipe (`class-validator`) on every service
-- [ ] Basic integration test per Saga path (happy path + payment-failed path + refund path) against docker-compose infra
+- [ ] Basic integration test per Saga path (happy path + payment-failed path + ticket-cancel path) against docker-compose infra
 
 ---
 
@@ -176,7 +175,7 @@ Implements the read-path capacity design in [04-deployment-design.md](04-deploym
 Implements [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md). Correctness-critical items first.
 
 **Oversell / correctness (do first — these are bugs in the current code):**
-- [ ] Ownership-checked `confirmSeat(seatId, orderId)` and `releaseSeat(seatId, orderId)` via a Redis Lua script (`GET == orderId` before `DEL`); on a lost hold at confirm, fire a compensating auto-refund instead of `BOOKED`
+- [ ] Ownership-checked `confirmSeat(seatId, orderId)` and `releaseSeat(seatId, orderId)` via a Redis Lua script (`GET == orderId` before `DEL`); on a lost hold at confirm, cancel the order (payment flagged for manual handling) instead of `BOOKED`
 - [ ] Hold extension on payment start: `POST /internal/seats/:id/extend-hold` (capped once) + order flag `PAYMENT_IN_PROGRESS` so the sweeper skips it
 - [ ] Atomic multi-seat hold: acquire the seat-key set in one Lua script, roll back partial acquisitions on failure
 - [ ] Per-consumer idempotency: `processed_events` table written in the handler transaction; ticket generation `INSERT ... ON CONFLICT (orderItemId) DO NOTHING`
@@ -203,7 +202,7 @@ Implements [12-resilience-and-failure-design.md](12-resilience-and-failure-desig
 - [ ] Correlation ID from `api-gateway` through every service and broker message; structured logs keyed on `orderId` / `eventId`
 - [ ] "Flash-sale control room" dashboard: the funnel arrivals → queued → admitted → held → paid → ticketed + release rate
 
-**Commit checkpoint:** replay a `PaymentSucceeded` from the RabbitMQ UI → exactly one ticket set + one email; force a Redis hold to expire mid-payment in a test → the order auto-refunds instead of overselling; kill the release worker → an alert fires and a standby takes the leader lock.
+**Commit checkpoint:** replay a `PaymentSucceeded` from the RabbitMQ UI → exactly one ticket set + one email; force a Redis hold to expire mid-payment in a test → the order is canceled instead of overselling; kill the release worker → an alert fires and a standby takes the leader lock.
 
 ---
 
@@ -222,7 +221,7 @@ Implements [12-resilience-and-failure-design.md](12-resilience-and-failure-desig
 - [ ] k6 script simulating the flash-sale scenario from [04-deployment-design.md](04-deployment-design.md), with/without the waiting room, to get real p95/p99 numbers for the report
 - [x] `infra/k6/waiting-room.js` — queue-join/admit flow under load; asserts `admitted_into_sold_out == 0` (the release worker's capacity cap is what's supposed to guarantee that)
 - [ ] k6 read-path script (event detail + seat-map state under 5k VUs) — verify cache hit ratio and origin Postgres req/s per [04-deployment-design.md](04-deployment-design.md) §2a
-- [ ] Chaos checks from [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md): redelivered broker message → one ticket; Redis hold expiry mid-payment → auto-refund, oversell counter stays 0; kill a task / the release worker → recovery + alert
+- [ ] Chaos checks from [12-resilience-and-failure-design.md](12-resilience-and-failure-design.md): redelivered broker message → one ticket; Redis hold expiry mid-payment → order canceled, oversell counter stays 0; kill a task / the release worker → recovery + alert
 - [ ] GitHub Actions workflow: lint + test + build per service on push
 
 ---

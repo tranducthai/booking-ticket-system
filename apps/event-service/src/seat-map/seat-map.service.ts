@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { canManage, Manager } from "../auth/manager";
+import { assertEditable, canManage, Manager } from "../auth/manager";
 import { SeatStatus } from "../generated/prisma";
 import { eventCacheKey, seatHoldKey, seatMapLayoutKey, seatMapStateKey } from "../common/redis-keys";
 import { SingleFlight } from "../common/single-flight";
@@ -26,6 +26,8 @@ export interface SeatMapLayout {
     color: string | null;
     /** Standing zones: the ticket type buyers hold by quantity (null for seated zones). */
     ticketTypeId: string | null;
+    /** Standing zones: the canvas cells the zone covers (a drawn area, no seats). Empty = not drawn on the map. */
+    areaCells: Array<{ r: number; c: number }>;
     seats: Array<{ id: string; row: string; number: string; gridRow: number | null; gridCol: number | null }>;
   }>;
 }
@@ -76,6 +78,7 @@ export class SeatMapService {
     if (!canManage(event.organizerId, actor)) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(event, actor);
     if (event.ticketMode !== "SEATMAP") {
       throw new BadRequestException("Chỉ sự kiện chọn chỗ trên sơ đồ mới có sơ đồ ghế");
     }
@@ -98,15 +101,15 @@ export class SeatMapService {
       const used = new Set<string>();
       const cells: Array<{ zone: number; r: number; c: number }> = [];
       dto.zones.forEach((zone, zi) => {
-        if (zone.isGeneral) return;
         for (const cell of zone.cells ?? []) {
           if (cell.r >= canvas.rows || cell.c >= canvas.cols) {
-            throw new BadRequestException(`Ghế (${cell.r},${cell.c}) của khu "${zone.name}" nằm ngoài sơ đồ ${canvas.rows}x${canvas.cols}`);
+            throw new BadRequestException(`Ô (${cell.r},${cell.c}) của khu "${zone.name}" nằm ngoài sơ đồ ${canvas.rows}x${canvas.cols}`);
           }
           const key = `${cell.r}:${cell.c}`;
           if (used.has(key)) throw new BadRequestException(`Ô (${cell.r},${cell.c}) được gán cho hai khu`);
           used.add(key);
-          cells.push({ zone: zi, r: cell.r, c: cell.c });
+          // A standing zone's cells are only a drawn area — they carry no seats.
+          if (!zone.isGeneral) cells.push({ zone: zi, r: cell.r, c: cell.c });
         }
       });
       if (cells.length > MAX_CANVAS_SEATS) throw new BadRequestException(`Sơ đồ tối đa ${MAX_CANVAS_SEATS} ghế`);
@@ -134,6 +137,7 @@ export class SeatMapService {
             isGeneral: zoneDto.isGeneral ?? false,
             capacity: zoneDto.isGeneral ? zoneDto.capacity : null,
             color: zoneDto.color ?? null,
+            ...(zoneDto.isGeneral && canvas && zoneDto.cells?.length ? { areaCells: zoneDto.cells.map((c) => ({ r: c.r, c: c.c })) } : {}),
           },
         });
 
@@ -229,6 +233,7 @@ export class SeatMapService {
           capacity: z.capacity,
           color: z.color,
           ticketTypeId: z.ticketType?.id ?? null,
+          areaCells: z.isGeneral && Array.isArray(z.areaCells) ? (z.areaCells as Array<{ r: number; c: number }>) : [],
           seats: z.seats.map((s) => ({ id: s.id, row: s.row, number: s.number, gridRow: s.gridRow, gridCol: s.gridCol })),
         })),
       };
@@ -325,6 +330,7 @@ export class SeatMapService {
     if (!canManage(seat.zone.seatMap.event.organizerId, actor)) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(seat.zone.seatMap.event, actor);
     if (seat.status !== SeatStatus.AVAILABLE && seat.status !== SeatStatus.BLOCKED) {
       throw new BadRequestException(`Cannot block a seat that is currently ${seat.status}`);
     }

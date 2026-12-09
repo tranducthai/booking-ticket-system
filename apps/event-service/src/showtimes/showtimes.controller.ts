@@ -16,13 +16,13 @@ export class ShowtimesController {
   constructor(private readonly showtimes: ShowtimesService) {}
 
   @Post("events/:eventId/showtimes")
-  @LogActivity({ action: "showtime.created", targetType: "event", summary: ({ result }) => `Thêm ${result.length} suất diễn` })
+  @LogActivity({ action: "showtime.created", targetType: "event", summary: ({ result }) => `Thêm ${result.length} buổi` })
   create(@Param("eventId") eventId: string, @CurrentActor() actor: { userId: string; role: Role }, @Body() dto: CreateShowtimesDto) {
     return this.showtimes.create(eventId, actor, dto);
   }
 
   @Delete("showtimes/:id")
-  @LogActivity({ action: "showtime.deleted", targetType: "showtime", summary: () => "Xóa một suất diễn" })
+  @LogActivity({ action: "showtime.deleted", targetType: "showtime", summary: () => "Xóa một buổi" })
   remove(@Param("id") id: string, @CurrentActor() actor: { userId: string; role: Role }) {
     return this.showtimes.remove(id, actor);
   }

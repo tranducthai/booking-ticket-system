@@ -75,12 +75,12 @@ flowchart LR
     gateway[/"Payment Gateway"/]
     notify[/"Notification System"/]
 
-    customer -- "browse, buy tickets, request refunds" --> system
+    customer -- "browse, buy tickets, cancel tickets" --> system
     organizer -- "create events, set prices, view revenue" --> system
     admin -- "approve events, moderate, configure commission" --> system
     staff -- "scan e-tickets at the gate" --> system
 
-    system -- "charge / refund" --> gateway
+    system -- "charge" --> gateway
     gateway -- "payment result" --> system
     system -- "order confirmation, e-ticket, reminders" --> notify
     notify -- "email / SMS" --> customer
@@ -99,7 +99,7 @@ flowchart LR
   - For Seat Map events: view the visual map (available/sold/held seats), pick specific seats, seats are **held temporarily** (e.g. 10 minutes) during checkout, auto-released on expiry
 - **Cart & checkout**: apply discount codes, choose payment method, confirm order
 - **Receive e-ticket**: QR/barcode sent via email or stored in-app
-- **Order management**: view purchase history, order status, request refund/cancellation (if policy allows)
+- **Order management**: view purchase history, order status, cancel an unused ticket (no refund)
 - **Rate events** after attending (optional extension)
 - **Receive notifications**: event reminders, promotions, schedule changes
 
@@ -124,7 +124,7 @@ flowchart LR
 - **User management**: lock/unlock accounts, assign roles
 - **Configure commission / service fees**
 - **Manage event categories**
-- **Handle complaints, refund requests**
+- **Handle complaints**
 - **View system-wide reports & statistics**: revenue, transaction count, trending events
 
 ### 3.4. Automated system features
@@ -163,7 +163,7 @@ stateDiagram-v2
     Held --> Available: hold expired / customer canceled
     Available --> Blocked: Organizer locks seat\n(broken seat / reserved for VIPs)
     Blocked --> Available: Organizer unlocks seat
-    Booked --> Available: approved refund/cancellation\nbefore the event (UC-04, 02-use-cases.md)
+    Booked --> Available: holder canceled the ticket\n(no refund — UC-04, 02-use-cases.md)
 ```
 
 **Concurrency — the most important issue:**
@@ -187,7 +187,7 @@ These are the "backbone" problems typically valued highly in a ticketing-system 
 1. **Preventing overselling** when many people buy at once → needs a temporary lock mechanism (reservation timeout ~5-15 minutes) + transaction/lock handling at the database layer (applies to both General Admission tickets and Seat Map seats).
 2. **Generating and validating tamper-proof e-tickets** — QR code with a digital signature or hash, checked at the check-in gate to prevent a screenshotted ticket from being reused.
 3. **Financial reconciliation** between Ticketbox (the platform) and the Organizer (commission %, when the organizer gets paid).
-4. **Refund/cancellation process** — refund policy, who bears the transaction fee for the refund.
+4. **Ticket cancellation** — tickets are never refunded; a holder may cancel an unused ticket, which frees the seat/slot for sale and no longer counts against the per-account limit.
 5. **Order status flow**: Pending payment → Paid → Ticket issued → Used / Canceled.
    ```mermaid
    stateDiagram-v2
@@ -196,7 +196,8 @@ These are the "backbone" problems typically valued highly in a ticketing-system 
        PendingPayment --> Canceled: hold expired / customer canceled
        Paid --> TicketIssued: e-ticket generated
        TicketIssued --> Used: scanned at check-in
-       TicketIssued --> Canceled: approved refund
+       TicketIssued --> Canceled: event canceled
+       note right of TicketIssued: a holder canceling one ticket voids that ticket only (no refund)
        Canceled --> [*]
        Used --> [*]
    ```

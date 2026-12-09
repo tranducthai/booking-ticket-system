@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { canManage, Manager } from "../auth/manager";
+import { assertEditable, canManage, Manager } from "../auth/manager";
 import { eventCacheKey } from "../common/redis-keys";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
@@ -22,10 +22,10 @@ export class TicketTypesService {
     }
     const showtimes = await this.prisma.showtime.findMany({ where: { eventId }, select: { id: true } });
     if (showtimes.length > 0 && !showtimes.some((s) => s.id === dto.showtimeId)) {
-      throw new BadRequestException("Sự kiện có nhiều suất diễn — chọn suất diễn cho hạng vé này");
+      throw new BadRequestException("Sự kiện có nhiều buổi — chọn buổi cho hạng vé này");
     }
     if (showtimes.length === 0 && dto.showtimeId) {
-      throw new BadRequestException("Suất diễn không thuộc sự kiện này");
+      throw new BadRequestException("Buổi không thuộc sự kiện này");
     }
     assertOrderBounds(dto.minPerOrder ?? 1, dto.maxPerOrder ?? null, dto.quantityTotal);
     assertSalesWindow(dto.salesEnd, event.endTime);
@@ -67,6 +67,7 @@ export class TicketTypesService {
     if (!canManage(event.organizerId, actor)) {
       throw new ForbiddenException("You do not own this event");
     }
+    assertEditable(event, actor);
     return event;
   }
 
@@ -79,10 +80,10 @@ export class TicketTypesService {
 
 function assertOrderBounds(min: number, max: number | null, total: number) {
   if (max !== null && max < min) {
-    throw new BadRequestException(`Số vé tối đa mỗi đơn (${max}) không được nhỏ hơn số vé tối thiểu (${min})`);
+    throw new BadRequestException(`Số vé tối đa mỗi giao dịch (${max}) không được nhỏ hơn số vé tối thiểu (${min})`);
   }
   if (total > 0 && min > total) {
-    throw new BadRequestException(`Số vé tối thiểu mỗi đơn (${min}) không được lớn hơn tổng số vé (${total})`);
+    throw new BadRequestException(`Số vé tối thiểu mỗi giao dịch (${min}) không được lớn hơn tổng số vé (${total})`);
   }
 }
 

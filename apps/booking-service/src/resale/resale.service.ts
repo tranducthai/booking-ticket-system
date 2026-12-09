@@ -47,9 +47,9 @@ export class ResaleService {
       if (open) return open;
 
       const item = await this.prisma.orderItem.findUnique({ where: { id: lock.orderItemId }, include: { order: true } });
-      if (!item || item.order.userId !== sellerId) throw new ForbiddenException("Vé không thuộc đơn hàng của bạn");
-      if (item.order.status !== OrderStatus.TICKET_ISSUED) throw new BadRequestException("Chỉ bán lại được vé của đơn đã phát hành vé");
-      if (item.refundedAt || item.transferredAt) throw new BadRequestException("Vé này đã được hoàn hoặc đã bán lại");
+      if (!item || item.order.userId !== sellerId) throw new ForbiddenException("Vé không thuộc giao dịch của bạn");
+      if (item.order.status !== OrderStatus.TICKET_ISSUED) throw new BadRequestException("Chỉ bán lại được vé của giao dịch đã phát hành vé");
+      if (item.refundedAt || item.transferredAt || item.canceledAt) throw new BadRequestException("Vé này không còn hiệu lực");
       const facePrice = Number(item.price);
       if (facePrice <= 0) throw new BadRequestException("Vé miễn phí không bán lại được");
       if (price > facePrice) throw new BadRequestException(`Giá bán lại không được cao hơn giá gốc (${vnd(facePrice)})`);
@@ -106,7 +106,7 @@ export class ResaleService {
       this.prisma.resaleListing.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * limit, take: limit }),
       this.prisma.resaleListing.count({ where }),
     ]);
-    const data = rows.map(({ sellerId: _s, buyerId: _b, reservedOrderId: _r, orderItemId: _o, ticketId: _t, feeAmount: _f, ...pub }) => pub);
+    const data = rows.map(({ sellerId: _s, buyerId: _b, reservedOrderId: _r, orderItemId: _o, ticketId: _t, feeAmount: _f, paidOutAt: _p, paidOutBy: _a, ...pub }) => pub);
     return { data, page, limit, total };
   }
 
@@ -114,14 +114,45 @@ export class ResaleService {
   async getPublic(id: string) {
     const row = await this.prisma.resaleListing.findUnique({ where: { id } });
     if (!row || row.status === ResaleStatus.CANCELED) throw new NotFoundException("Tin bán lại không còn");
-    const { sellerId: _s, buyerId: _b, reservedOrderId: _r, orderItemId: _o, ticketId: _t, feeAmount: _f, ...pub } = row;
+    const { sellerId: _s, buyerId: _b, reservedOrderId: _r, orderItemId: _o, ticketId: _t, feeAmount: _f, paidOutAt: _p, paidOutBy: _a, ...pub } = row;
     return pub;
   }
 
   /** "Vé đang bán lại" — the seller's own listings with what they'll receive. */
   async listMine(sellerId: string) {
     const rows = await this.prisma.resaleListing.findMany({ where: { sellerId }, orderBy: { createdAt: "desc" }, take: 100 });
-    return rows.map((l) => ({ ...l, payoutAmount: Number(l.price) - Number(l.feeAmount) }));
+    return rows.map(({ paidOutBy: _a, ...l }) => ({ ...l, payoutAmount: Number(l.price) - Number(l.feeAmount) }));
+  }
+
+  /** Admin: sold listings still owed to their seller (oldest sale first), or the ones already paid (latest first). */
+  async listPayouts(paid: boolean, page = 1, limit = 20) {
+    const where: Prisma.ResaleListingWhereInput = { status: ResaleStatus.SOLD, paidOutAt: paid ? { not: null } : null };
+    const [rows, total] = await Promise.all([
+      this.prisma.resaleListing.findMany({ where, orderBy: paid ? { paidOutAt: "desc" } : { soldAt: "asc" }, skip: (page - 1) * limit, take: limit }),
+      this.prisma.resaleListing.count({ where }),
+    ]);
+    return { data: rows.map((l) => ({ ...l, payoutAmount: Number(l.price) - Number(l.feeAmount) })), page, limit, total };
+  }
+
+  /** Admin: "the money was sent". Only records it — the transfer itself happens at the bank. Safe to repeat. */
+  async markPaidOut(id: string, adminId: string) {
+    const { count } = await this.prisma.resaleListing.updateMany({ where: { id, status: ResaleStatus.SOLD, paidOutAt: null }, data: { paidOutAt: new Date(), paidOutBy: adminId } });
+    const listing = await this.prisma.resaleListing.findUnique({ where: { id } });
+    if (!listing) throw new NotFoundException("Không tìm thấy tin bán lại");
+    if (count === 0) {
+      if (!listing.paidOutAt) throw new ConflictException("Vé chưa bán xong nên chưa có tiền để trả");
+      return listing;
+    }
+    const amount = Number(listing.price) - Number(listing.feeAmount);
+    await this.activity.record({
+      action: "resale.paid_out",
+      targetType: "resale_listing",
+      targetId: id,
+      eventId: listing.eventId,
+      subjectUserId: listing.sellerId,
+      summary: `Xác nhận đã chuyển ${vnd(amount)} cho người bán vé ${listing.code}`,
+    });
+    return listing;
   }
 
   async buy(listingId: string, buyerId: string) {
@@ -165,7 +196,7 @@ export class ResaleService {
         targetId: order.id,
         eventId: order.eventId,
         subjectUserId: buyerId,
-        summary: `Giữ vé bán lại ${listing.code}, ${vnd(listing.price)} (đơn #${order.id.slice(0, 8)})`,
+        summary: `Giữ vé bán lại ${listing.code}, ${vnd(listing.price)} (giao dịch #${order.id.slice(0, 8)})`,
       });
       return order;
     });
@@ -182,7 +213,7 @@ export class ResaleService {
 
   /**
    * Payment confirmed. Returns false if the reservation was lost (the order
-   * expired and the ticket went to someone else) — the caller then refunds.
+   * expired and the ticket went to someone else) — the caller cancels the order.
    * Idempotent: a redelivered PaymentSucceeded finds it SOLD to this order.
    */
   async complete(order: Order): Promise<boolean> {

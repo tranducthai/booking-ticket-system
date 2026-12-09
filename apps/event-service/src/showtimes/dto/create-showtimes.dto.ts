@@ -5,7 +5,7 @@ import { IsAfter, IsFuture } from "../../common/validators";
 export class ShowtimeSlotDto {
   @Type(() => Date)
   @IsDate()
-  @IsFuture("Giờ bắt đầu suất diễn phải sau thời điểm hiện tại")
+  @IsFuture("Giờ bắt đầu buổi phải sau thời điểm hiện tại")
   startTime!: Date;
 
   @Type(() => Date)

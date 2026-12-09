@@ -14,7 +14,7 @@ const VIEWS: Array<{ label: string; sources: ActivitySource[] }> = [
 
 /**
  * Per-event log for its organizer (docs/spec/14-activity-log-design.md §1):
- * who changed the event, who bought tickets, refunds, check-ins and
+ * who changed the event, who bought tickets, cancellations, check-ins and
  * refused scans. Buyers' IP/device are withheld by the backend.
  */
 export function OrganizerEventActivityPage() {

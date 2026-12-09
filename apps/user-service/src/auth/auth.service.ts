@@ -48,6 +48,8 @@ export class AuthService {
         passwordHash,
         fullName: dto.fullName,
         phone: dto.phone,
+        nationalId: dto.nationalId,
+        dateOfBirth: dto.dateOfBirth,
         ...(organizer ? { role: "ORGANIZER" as const, isOrganizerVerified: false } : {}),
       },
     });
@@ -78,6 +80,12 @@ export class AuthService {
       return this.loginFailed(dto.email, user.id, "bad_password");
     }
 
+    if (dto.area && user.role !== dto.area) {
+      // The four sites are unrelated to their users: on this one the account simply does not exist — same answer as
+      // a wrong password (the activity log keeps the real reason).
+      return this.loginFailed(dto.email, user.id, "wrong_area");
+    }
+
     await this.recordLogin(user, "password");
     return this.buildAuthResponse(user, "password");
   }
@@ -99,7 +107,7 @@ export class AuthService {
       summary: `Đăng nhập thất bại cho ${email}`,
       metadata: { email, reason },
     });
-    throw new UnauthorizedException(reason === "locked" ? "This account has been locked" : "Invalid email or password");
+    throw new UnauthorizedException(reason === "locked" ? "Tài khoản này đã bị khóa" : "Email hoặc mật khẩu không đúng");
   }
 
   private async recordLogin(user: { id: string; email: string; role: string }, method: string) {

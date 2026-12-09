@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { canManage, Manager } from "../auth/manager";
+import { assertEditable, canManage, Manager } from "../auth/manager";
 import { eventCacheKey } from "../common/redis-keys";
 import { EventStatus, Prisma, TicketMode } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
@@ -29,7 +29,7 @@ export class ShowtimesService {
     const template = dto.copyTicketTypesFrom
       ? await this.prisma.showtime.findFirst({ where: { id: dto.copyTicketTypesFrom, eventId }, include: { ticketTypes: true } })
       : null;
-    if (dto.copyTicketTypesFrom && !template) throw new BadRequestException("Suất mẫu không thuộc sự kiện này");
+    if (dto.copyTicketTypesFrom && !template) throw new BadRequestException("Buổi mẫu không thuộc sự kiện này");
 
     const created = await this.prisma.$transaction(async (tx) => {
       // First showtime(s) on an event that already sells tiers without one: those tiers (and any
@@ -77,7 +77,7 @@ export class ShowtimesService {
     if (!showtime) throw new NotFoundException("Showtime not found");
     await this.assertManageable(showtime.eventId, actor);
     if (showtime.ticketTypes.some((t) => t.quantitySold > 0)) {
-      throw new BadRequestException("Suất diễn đã có vé được bán — không thể xóa. Hãy dời lịch hoặc hủy sự kiện.");
+      throw new BadRequestException("Buổi đã có vé được bán — không thể xóa. Hãy dời lịch hoặc hủy sự kiện.");
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.ticketType.deleteMany({ where: { showtimeId } });
@@ -100,9 +100,10 @@ export class ShowtimesService {
     const event = await this.prisma.event.findUnique({ where: { id: eventId } });
     if (!event) throw new NotFoundException("Event not found");
     if (!canManage(event.organizerId, actor)) throw new ForbiddenException("You do not own this event");
+    assertEditable(event, actor);
     if (event.status === EventStatus.CANCELED) throw new BadRequestException("Sự kiện đã hủy");
     if (event.ticketMode !== TicketMode.GENERAL) {
-      throw new BadRequestException("Lịch diễn nhiều suất chỉ áp dụng cho sự kiện bán theo hạng vé (không phải sơ đồ ghế)");
+      throw new BadRequestException("Lịch diễn nhiều buổi chỉ áp dụng cho sự kiện bán theo hạng vé (không phải sơ đồ ghế)");
     }
     return event;
   }

@@ -3,12 +3,10 @@ import type {
   EventMemberBenefits,
   Category,
   CursorPage,
-  DiscountCode,
   EventItem,
   EventPrivateInfo,
   EventStatus,
   Paginated,
-  RefundPolicy,
   SeatMapLayout,
   SeatMapState,
   Showtime,
@@ -21,10 +19,14 @@ import type {
 export interface SearchEventsParams {
   categoryId?: string;
   location?: string;
+  /** Province/city name as in lib/vnAdminUnits (e.g. "Thành phố Hà Nội"). */
+  province?: string;
   keyword?: string;
   minPrice?: number;
   maxPrice?: number;
   startDateFrom?: string;
+  /** Only events that have not ended by this moment. */
+  endDateFrom?: string;
   startDateTo?: string;
   cursor?: string;
   limit?: number;
@@ -69,7 +71,51 @@ export interface TicketTypeInput {
   isHidden: boolean;
 }
 
+/** A hall as POST /event/events/:id/seat-map takes it (also what a template stores). */
+export interface SeatMapPayload {
+  canvas?: { rows: number; cols: number; stageLabel?: string };
+  zones: Array<{
+    name: string;
+    price: number;
+    color?: string;
+    isGeneral?: boolean;
+    capacity?: number;
+    cells?: Array<{ r: number; c: number }>;
+    rows?: number;
+    seatsPerRow?: number;
+  }>;
+}
+
+/** What a saved template holds: the hall's shape and zone types — never prices or capacities (those are set per event). */
+export interface SeatMapTemplateData {
+  canvas: { rows: number; cols: number; stageLabel?: string };
+  zones: Array<{ name: string; color?: string; isGeneral?: boolean; cells: Array<{ r: number; c: number }> }>;
+}
+
+export interface SeatMapTemplateSummary {
+  id: string;
+  name: string;
+  createdAt: string;
+  rows: number | null;
+  cols: number | null;
+  zones: number;
+  seats: number;
+  standingAreas: number;
+}
+
 export const eventsApi = {
+  /** Admin's one-click "Công khai" for an event that never went through review: approve it, then make it public. */
+  publishNow: async (id: string) => {
+    await api.patch(`/event/events/${id}/approve`);
+    return (await api.patch<EventItem>(`/event/events/${id}/public`, { isPublic: true })).data;
+  },
+
+  /** The home page tabs: events whose sales haven't opened yet, and the ones that opened most recently. */
+  saleTabs: () => api.get<{ upcoming: EventItem[]; newest: EventItem[] }>("/event/events/sale-tabs").then((r) => r.data),
+
+  /** The 5 events with the most tickets bought in the last 10 days (booking-service). */
+  popular: () => api.get<{ eventIds: string[] }>("/booking/popular-events").then((r) => r.data),
+
   search: (params: SearchEventsParams) =>
     api.get<CursorPage<EventItem>>("/event/events", { params }).then((r) => r.data),
 
@@ -102,7 +148,6 @@ export const eventsApi = {
     posterUrl?: string;
     galleryUrls?: string[];
     maxTicketsPerAccount?: number;
-    refundPolicy?: RefundPolicy;
     isOnline?: boolean;
     province?: string;
     ward?: string;
@@ -112,7 +157,7 @@ export const eventsApi = {
   } & Partial<EventDetailsInput>) => api.post<EventItem>("/event/events", data).then((r) => r.data),
 
   /** Admin console: every event, any status, with sales totals — event-service GET /events/admin. */
-  adminList: (params: { status?: EventStatus; q?: string; organizerId?: string; page?: number; limit?: number } = {}) =>
+  adminList: (params: { view?: "draft" | "public"; status?: EventStatus; q?: string; organizerId?: string; page?: number; limit?: number } = {}) =>
     api.get<Paginated<AdminEventRow>>("/event/events/admin", { params }).then((r) => r.data),
 
   update: (id: string, data: Partial<EventItem>) => api.patch<EventItem>(`/event/events/${id}`, data).then((r) => r.data),
@@ -138,15 +183,20 @@ export const eventsApi = {
   myEvents: (params: { page?: number; limit?: number } = {}) =>
     api.get<Paginated<AdminEventRow>>("/event/events/mine", { params }).then((r) => r.data),
 
-  // docs/spec/13-refund-and-anti-fraud-design.md §2.3/§2.4
   requestCancel: (id: string, reason: string) =>
     api.post<EventItem>(`/event/events/${id}/cancel-request`, { reason }).then((r) => r.data),
   cancelRequests: (params: { page?: number; limit?: number } = {}) =>
     api.get<Paginated<EventItem>>("/event/events/cancel-requests", { params }).then((r) => r.data),
   rejectCancelRequest: (id: string, reason: string) =>
     api.patch<EventItem>(`/event/events/${id}/cancel-request/reject`, { reason }).then((r) => r.data),
+  /** Admin: undo a cancellation — the event goes back to "Nháp" (voided tickets stay void). */
+  restore: (id: string) => api.patch<EventItem>(`/event/events/${id}/restore`).then((r) => r.data),
+
   cancel: (id: string, reason?: string) =>
     api.patch<EventItem>(`/event/events/${id}/cancel`, reason ? { reason } : {}).then((r) => r.data),
+  /** Show / hide an approved event on the buyers' site. */
+  setPublic: (id: string, isPublic: boolean) => api.patch<EventItem>(`/event/events/${id}/public`, { isPublic }).then((r) => r.data),
+
   postpone: (id: string, data: { startTime: string; endTime: string }) =>
     api.patch<EventItem>(`/event/events/${id}/postpone`, data).then((r) => r.data),
 
@@ -172,6 +222,13 @@ export const eventsApi = {
     api.get<RecommendedEvent[]>(`/event/events/${eventId}/recommendations`, { params: { limit } }).then((r) => r.data),
 
   seatMap: {
+    /** Saved hall designs of the signed-in organizer/admin. */
+    templates: {
+      list: () => api.get<SeatMapTemplateSummary[]>("/event/seat-map-templates").then((r) => r.data),
+      get: (id: string) => api.get<{ id: string; name: string; data: SeatMapTemplateData }>(`/event/seat-map-templates/${id}`).then((r) => r.data),
+      create: (name: string, data: SeatMapTemplateData) => api.post<SeatMapTemplateSummary>("/event/seat-map-templates", { name, data }).then((r) => r.data),
+      remove: (id: string) => api.delete<{ deleted: boolean }>(`/event/seat-map-templates/${id}`).then((r) => r.data),
+    },
     getLayout: (eventId: string) => api.get<SeatMapLayout>(`/event/events/${eventId}/seat-map/layout`).then((r) => r.data),
     getState: (eventId: string, queueSession?: string) =>
       api
@@ -199,33 +256,6 @@ export const eventsApi = {
     blockSeat: (seatId: string) => api.patch(`/event/seats/${seatId}/block`).then((r) => r.data),
   },
 
-  discountCodes: {
-    create: (
-      eventId: string,
-      data: {
-        code: string;
-        discountType: "PERCENT" | "FIXED";
-        value: number;
-        quantityTotal: number;
-        validFrom?: string;
-        validTo?: string;
-      },
-    ) => api.post<DiscountCode>(`/event/events/${eventId}/discount-codes`, data).then((r) => r.data),
-    validate: (eventId: string, code: string) =>
-      api.get<DiscountCode>("/event/discount-codes/validate", { params: { eventId, code } }).then((r) => r.data),
-    list: (eventId: string) => api.get<DiscountCode[]>(`/event/events/${eventId}/discount-codes`).then((r) => r.data),
-    update: (
-      id: string,
-      data: Partial<{
-        value: number;
-        quantityTotal: number;
-        validFrom: string | null;
-        validTo: string | null;
-        isActive: boolean;
-      }>,
-    ) => api.patch<DiscountCode>(`/event/discount-codes/${id}`, data).then((r) => r.data),
-    remove: (id: string) => api.delete<void>(`/event/discount-codes/${id}`).then((r) => r.data),
-  },
 };
 
 export const favoritesApi = {
@@ -259,10 +289,16 @@ export const EVENT_STATUS_TONE: Record<EventStatus, "neutral" | "brand" | "succe
   CANCELED: "danger",
 };
 
+/** What to show for an event: an approved one is "Đã công khai" only once it has been made public. */
+export function eventStatusLabel(e: { status: EventStatus; isPublic?: boolean }): string {
+  if (e.status === "PUBLISHED") return e.isPublic ? "Đã công khai" : "Nháp"; // approved, waiting to be made public ("Công khai") before it sells
+  return EVENT_STATUS_LABEL[e.status];
+}
+
 export const EVENT_STATUS_LABEL: Record<EventStatus, string> = {
   DRAFT: "Nháp",
   PENDING_APPROVAL: "Chờ duyệt",
-  PUBLISHED: "Đã công khai",
+  PUBLISHED: "Đã duyệt",
   REJECTED: "Bị từ chối",
   CANCELED: "Đã hủy",
 };

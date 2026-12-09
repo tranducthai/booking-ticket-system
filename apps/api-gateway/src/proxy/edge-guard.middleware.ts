@@ -3,8 +3,8 @@ import { NextFunction, Request, Response } from "express";
 /**
  * Paths that exist on every backend service but must never be reachable
  * from the Internet through the gateway:
- *  - `/<svc>/internal/...` — service-to-service routes (auto-refund, seat
- *    release, refund lock, user lookup...). Their InternalTokenGuard is a
+ *  - `/<svc>/internal/...` — service-to-service routes (start-payment, seat
+ *    release, ticket cancel, user lookup...). Their InternalTokenGuard is a
  *    second layer, not the only one.
  *  - `/<svc>/metrics` — Prometheus scrape target, scraped inside the network.
  *  - `/<svc>/docs*` — Swagger, which also documents the internal routes.

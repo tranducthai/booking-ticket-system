@@ -12,11 +12,13 @@ import { Badge } from "../components/ui/Badge";
 import { RecommendedEvents } from "../components/events/RecommendedEvents";
 import { ShowtimeSchedule } from "../components/events/ShowtimeSchedule";
 import { TicketTierList, ZoneMap } from "../components/events/TicketTierList";
+import { isBuyable, tierSale } from "../lib/saleWindow";
 import { MemberBenefitsBox } from "../components/events/MemberBenefitsBox";
 import { RichContent } from "../components/ui/RichContent";
 import { RichText } from "../components/ui/RichText";
 import { PageSpinner } from "../components/ui/Spinner";
 import { useFavorites } from "../hooks/useFavorites";
+import { useSeatMapLive } from "../hooks/useSeatMapLive";
 import { useWaitingRoom } from "../hooks/useWaitingRoom";
 import { ImageGallery } from "../components/ui/ImageGallery";
 import { formatDateTime, formatDateTimeRange, formatVnd } from "../lib/format";
@@ -50,13 +52,14 @@ export function EventDetailPage() {
     queryFn: () => eventsApi.seatMap.getLayout(id),
     enabled: isSeatMap && waitingRoom.locked !== true,
   });
+  const live = useSeatMapLive(id, isSeatMap && waitingRoom.locked !== true);
   const { data: state } = useQuery({
     queryKey: ["seat-map-state", id],
     queryFn: () => eventsApi.seatMap.getState(id, sessionId),
     enabled: isSeatMap && waitingRoom.locked !== true,
-    // Read-path design (docs/spec/04-deployment-design.md §2a): poll instead
-    // of a WS subscription so other shoppers' holds/releases show up live.
-    refetchInterval: 3000,
+    // Colours arrive over the seat-map socket (useSeatMapLive); this poll is only the safety net — slow while the socket
+    // is up (it also catches a hold that expired quietly in Redis), fast again if the socket drops.
+    refetchInterval: live ? 10_000 : 3000,
   });
   // Merge the two into the shape SeatMapView expects — it doesn't need to
   // know layout and state came from separate cached/polled requests.
@@ -141,12 +144,16 @@ export function EventDetailPage() {
   const selectedCount = isSeatMap ? selectedSeats.size + quantityCount : quantityCount;
   // Event-level sales window, for the summary box — the server (event-service purchase-check) is what enforces it, per tier too.
   const now = Date.now();
-  const salesStart = event.salesStartTime ? new Date(event.salesStartTime) : null;
-  const lateSalesOpen = !!event.lateSalesUntil && new Date(event.lateSalesUntil).getTime() > now;
-  const salesClosed = !lateSalesOpen && (event.salesEndTime ? new Date(event.salesEndTime).getTime() <= now : new Date(event.endTime).getTime() <= now);
   const presaleHours = memberBenefits?.member?.presaleHours ?? 0;
-  const notOpenYet = !!salesStart && salesStart.getTime() > now;
-  const inPresale = notOpenYet && presaleHours > 0 && salesStart!.getTime() - presaleHours * 3_600_000 <= now;
+  // A seat map sells on the event's dates; otherwise every ticket category has its own (lib/saleWindow.ts).
+  const categories = event.ticketMode === "SEATMAP" ? [] : (event.ticketTypes ?? []);
+  const windows = (categories.length > 0 ? categories : [{ salesStart: null, salesEnd: null }]).map((t) => tierSale(t, event, presaleHours, now));
+  const salesClosed = windows.every((w) => w.state === "ended");
+  const waiting = windows.filter((w) => w.state === "notYet" && w.opensAt).sort((a, b) => a.opensAt!.getTime() - b.opensAt!.getTime());
+  const notOpenYet = !windows.some(isBuyable) && waiting.length > 0;
+  const nextOpening = waiting[0]?.opensAt ?? null;
+  const inPresale = !windows.some((w) => w.state === "open") && windows.some((w) => w.state === "presale");
+  const salesStart = windows.map((w) => w.opensAt).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
   const salesBlocked = salesClosed || (notOpenYet && !inPresale);
   const memberDiscount = Math.floor((selectedTotal * (memberBenefits?.member?.discountPercent ?? 0)) / 100);
   const hasOrganizer = Boolean(event.organizerName || event.organizerDescription || event.organizerLogoUrl);
@@ -200,7 +207,7 @@ export function EventDetailPage() {
                 icon="calendar"
                 text={
                   hasShowtimes && event.showtimes!.length > 1
-                    ? `${event.showtimes!.length} suất diễn · từ ${formatDateTime(event.startTime)} đến ${formatDateTime(event.endTime)}`
+                    ? `${event.showtimes!.length} buổi · từ ${formatDateTime(event.startTime)} đến ${formatDateTime(event.endTime)}`
                     : formatDateTimeRange(event.startTime, event.endTime)
                 }
               />
@@ -254,7 +261,6 @@ export function EventDetailPage() {
                         </span>
                       )}
                       {l.artist.name}
-                      {l.artist.isVerified && <span className="text-emerald-500">✓</span>}
                     </Link>
                   ))}
                 </div>
@@ -331,6 +337,8 @@ export function EventDetailPage() {
                     quantities={quantities}
                     onQuantitiesChange={setQuantities}
                     maxTicketsPerAccount={event.maxTicketsPerAccount}
+                    sales={event}
+                    presaleHours={presaleHours}
                     onBuy={submitHold}
                     buying={holdMutation.isPending}
                     error={error}
@@ -341,6 +349,8 @@ export function EventDetailPage() {
                     quantities={quantities}
                     onChange={(tierId, v) => setQuantities((q) => ({ ...q, [tierId]: v }))}
                     maxTicketsPerAccount={event.maxTicketsPerAccount}
+                    sales={event}
+                    presaleHours={presaleHours}
                   />
               )}
             </div>
@@ -394,21 +404,14 @@ export function EventDetailPage() {
             </div>
             {salesClosed ? (
               <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-600">
-                Đã hết thời gian bán vé.{" "}
-                <Link to="/resale" className="font-semibold text-brand-600 hover:underline">
-                  Xem vé bán lại
-                </Link>
-              </p>
-            ) : lateSalesOpen ? (
-              <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-                Ban tổ chức mở bán lại vé còn trống đến {formatDateTime(event.lateSalesUntil!)}.
+                Đã hết thời gian bán vé.
               </p>
             ) : inPresale ? (
               <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">
-                Bạn đang mua sớm dành cho thành viên — mở bán chung lúc {formatDateTime(event.salesStartTime!)}.
+                Bạn đang mua sớm dành cho thành viên{salesStart ? ` — mở bán chung lúc ${formatDateTime(salesStart.toISOString())}` : ""}.
               </p>
             ) : notOpenYet ? (
-              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Vé mở bán lúc {formatDateTime(event.salesStartTime!)}.</p>
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Vé mở bán sớm nhất lúc {formatDateTime(nextOpening!.toISOString())}.</p>
             ) : null}
             {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
             <button

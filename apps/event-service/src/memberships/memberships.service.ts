@@ -1,12 +1,13 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomInt } from "crypto";
 import { MembershipStatus, Prisma } from "../generated/prisma";
+import { canManage, Manager } from "../auth/manager";
 import { PrismaService } from "../prisma/prisma.service";
 import { UpsertMembershipPlanDto } from "./dto/upsert-plan.dto";
 import { checkPurchaseWindow } from "./purchase-window";
 
 const DAY = 86_400_000;
-const ARTIST_BRIEF = { select: { id: true, name: true, avatarUrl: true } } as const;
+const ARTIST_BRIEF = { select: { id: true, name: true, avatarUrl: true, coverUrl: true } } as const;
 
 export type MembershipFilter = "active" | "expired" | "canceled";
 
@@ -29,6 +30,31 @@ export class MembershipsService {
   constructor(private readonly prisma: PrismaService) {}
 
   // ------------------------------------------------------------- plans (admin)
+
+  /**
+   * sold: every card bought (renewals included); buyers: distinct people; active: running now; expired: ran out;
+   * canceled: stopped by its holder. A renewal that hasn't started yet is only in sold.
+   */
+  async artistStats(artistId: string, actor: Manager) {
+    const artist = await this.prisma.artist.findUnique({ where: { id: artistId }, select: { createdById: true } });
+    if (!artist) throw new NotFoundException("Không tìm thấy nghệ sĩ");
+    if (!canManage(artist.createdById ?? "", actor)) throw new ForbiddenException("Bạn không quản lý nghệ sĩ này");
+    const now = new Date();
+    const running = { artistId, status: MembershipStatus.ACTIVE };
+    const [sold, buyers, active, expired, canceled] = await Promise.all([
+      this.prisma.artistMembership.count({ where: { artistId } }),
+      this.prisma.artistMembership.findMany({ where: { artistId }, distinct: ["userId"], select: { userId: true } }),
+      this.prisma.artistMembership.count({ where: { ...running, startsAt: { lte: now }, expiresAt: { gt: now } } }),
+      this.prisma.artistMembership.count({ where: { ...running, expiresAt: { lte: now } } }),
+      this.prisma.artistMembership.count({ where: { artistId, status: MembershipStatus.CANCELED } }),
+    ]);
+    return { sold, buyers: buyers.length, active, expired, canceled };
+  }
+
+  async planIdsByOrganizer(organizerId: string): Promise<string[]> {
+    const plans = await this.prisma.artistMembershipPlan.findMany({ where: { artist: { createdById: organizerId } }, select: { id: true } });
+    return plans.map((p) => p.id);
+  }
 
   async upsertPlan(artistId: string, dto: UpsertMembershipPlanDto) {
     const artist = await this.prisma.artist.findUnique({ where: { id: artistId }, select: { id: true } });
@@ -71,7 +97,7 @@ export class MembershipsService {
 
   /** What booking-service needs to open a MEMBERSHIP order. */
   async planForCheckout(planId: string, userId: string) {
-    const plan = await this.prisma.artistMembershipPlan.findUnique({ where: { id: planId }, include: { artist: { select: { name: true } } } });
+    const plan = await this.prisma.artistMembershipPlan.findUnique({ where: { id: planId }, include: { artist: { select: { name: true, isPaused: true } } } });
     if (!plan) throw new NotFoundException("Không tìm thấy gói thành viên");
     const current = await this.currentCard(plan.artistId, userId);
     return {
@@ -81,7 +107,7 @@ export class MembershipsService {
       artistName: plan.artist.name,
       price: Number(plan.price),
       durationDays: plan.durationDays,
-      isActive: plan.isActive,
+      isActive: plan.isActive && !plan.artist.isPaused,
       activeUntil: current?.expiresAt ?? null,
     };
   }
@@ -181,7 +207,6 @@ export class MembershipsService {
         salesStartTime: true,
         salesEndTime: true,
         endTime: true,
-        lateSalesUntil: true,
         memberBenefits: true,
         lineup: { select: { artistId: true } },
         ticketTypes: { where: { id: { in: ticketTypeIds } }, select: { id: true, salesStart: true, salesEnd: true } },

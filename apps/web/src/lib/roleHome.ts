@@ -12,6 +12,8 @@ export function roleHomePath(role: Role): string {
       return "/organization";
     case "ADMIN":
       return "/admin";
+    case "CHECKER":
+      return "/checker";
     default:
       return "/";
   }

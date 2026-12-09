@@ -5,14 +5,14 @@ import { vnd } from "../activity-log/format";
 import { EventServiceClient } from "../event-client/event-service.client";
 import { Order, OrderItem, OrderKind, OrderStatus } from "../generated/prisma";
 import { MetricsService } from "../metrics/metrics.service";
-import { PaymentServiceClient } from "../payment-client/payment-service.client";
+import { HoldsReleaseService } from "./holds-release.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { ResaleService } from "../resale/resale.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 
 /**
  * PENDING_PAYMENT -> PAID and everything that goes with it: confirm held
- * seats, redeem the discount code, publish OrderPaid (ticket-service issues
+ * seats, publish OrderPaid (ticket-service issues
  * the tickets). Shared by the payment saga (PaymentEventsConsumer, after a
  * gateway confirms money moved) and free orders (OrdersService.confirmFree —
  * a 0đ order never goes through a gateway).
@@ -25,7 +25,7 @@ export class OrderFulfillmentService {
     private readonly prisma: PrismaService,
     private readonly activity: ActivityLogService,
     private readonly eventClient: EventServiceClient,
-    private readonly paymentClient: PaymentServiceClient,
+    private readonly holdsRelease: HoldsReleaseService,
     private readonly rabbit: RabbitMqService,
     private readonly metrics: MetricsService,
     private readonly resale: ResaleService,
@@ -50,47 +50,27 @@ export class OrderFulfillmentService {
     }
 
     if (anyHoldLost && meta.free) {
-      // Nothing was paid, so nothing to refund — the buyer just picks again.
+      // Nothing was paid — the buyer just picks again.
       throw new ConflictException("Ghế đã hết thời gian giữ — vui lòng chọn lại");
     }
     if (anyHoldLost) {
-      // docs/spec/12-resilience-and-failure-design.md "on a lost hold at
-      // confirm, fire a compensating auto-refund instead of BOOKED".
-      // Payment already succeeded (real money moved) — the order must NOT
-      // become PAID/ticketed for a seat that's no longer actually held.
-      // Simplification: a lost hold on ANY item cancels the WHOLE order
-      // rather than partially refunding just that item — safer (never
-      // oversells) at the cost of occasionally refunding a bit more than
-      // strictly necessary for a multi-seat order.
-      this.logger.error(`Order ${order.id}: lost hold on confirm — triggering compensating auto-refund`);
-      this.metrics.autoRefundsTotal.inc();
-      try {
-        await this.paymentClient.autoRefund(order.id, "System: seat hold lost before payment could be confirmed");
-        await this.activity.record({
-          action: "order.auto_refunded",
-          targetType: "order",
-          targetId: order.id,
-          eventId: order.eventId,
-          subjectUserId: order.userId,
-          summary: `Mất giữ ghế khi xác nhận đơn #${order.id.slice(0, 8)} — hoàn tiền tự động`,
-        });
-      } catch {
-        // Already logged loudly inside paymentClient.autoRefund — order
-        // stays PENDING_PAYMENT here so it's visibly wrong rather than
-        // silently marked something misleading; needs manual intervention.
-      }
+      // Payment already succeeded (real money moved) but a seat's hold ran
+      // out before confirm — the order must NOT become PAID/ticketed for a
+      // seat that's no longer held. A lost hold on ANY item cancels the
+      // WHOLE order (never oversells). There is no automatic refund: the
+      // payment is left for an admin to settle by hand.
+      this.logger.error(`Order ${order.id}: lost hold on confirm — order canceled, payment needs manual handling`);
+      await this.holdsRelease.releaseOnce(order);
+      await this.prisma.order.update({ where: { id: order.id }, data: { status: OrderStatus.CANCELED, paymentInProgress: false } });
+      await this.activity.record({
+        action: "order.hold_lost",
+        targetType: "order",
+        targetId: order.id,
+        eventId: order.eventId,
+        subjectUserId: order.userId,
+        summary: `Mất giữ ghế khi xác nhận giao dịch #${order.id.slice(0, 8)} — giao dịch bị hủy, khoản đã thanh toán cần xử lý thủ công`,
+      });
       return;
-    }
-
-    if (order.discountCode) {
-      const redeemed = await this.eventClient.redeemDiscountCode(eventId, order.discountCode);
-      if (!redeemed) {
-        // Not fatal — the customer already paid the discounted price they
-        // were shown at checkout; a race that exhausted the code between
-        // "apply" and "confirm" is logged for the organizer to notice, not
-        // grounds to cancel an already-paid order over.
-        this.logger.warn(`Order ${order.id}: discount code ${order.discountCode} could not be redeemed (exhausted)`);
-      }
     }
 
     await this.prisma.order.update({ where: { id: order.id }, data: { status: OrderStatus.PAID } });
@@ -105,8 +85,8 @@ export class OrderFulfillmentService {
       eventId: order.eventId,
       subjectUserId: order.userId,
       summary: meta.free
-        ? `Đăng ký miễn phí ${quantity} vé (đơn #${order.id.slice(0, 8)})`
-        : `Thanh toán thành công ${quantity} vé — ${vnd(order.totalAmount)} (đơn #${order.id.slice(0, 8)})`,
+        ? `Đăng ký miễn phí ${quantity} vé (giao dịch #${order.id.slice(0, 8)})`
+        : `Thanh toán thành công ${quantity} vé — ${vnd(order.totalAmount)} (giao dịch #${order.id.slice(0, 8)})`,
       metadata: { quantity, totalAmount: Number(order.totalAmount), paymentId: meta.paymentId, method: meta.method },
     });
 

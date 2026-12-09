@@ -14,7 +14,7 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
 
 /**
  * Shared shell of the customer's account pages (Vé của tôi, thẻ thành viên,
- * đơn hàng, yêu thích, hồ sơ) — breadcrumb, a left menu with the account's name, and the
+ * giao dịch, yêu thích, hồ sơ) — breadcrumb, a left menu with the account's name, and the
  * page title. Ticketbox's "my-tickets" layout.
  */
 export function AccountLayout({ title, crumbs, children }: { title: string; crumbs: Crumb[]; children: ReactNode }) {
@@ -60,7 +60,7 @@ export function AccountLayout({ title, crumbs, children }: { title: string; crum
             </NavLink>
           </div>
           <p className="flex items-center gap-2.5 px-3 pt-2 text-sm font-semibold text-ink-700">
-            <TicketIcon /> Đơn hàng của tôi
+            <TicketIcon /> Giao dịch của tôi
           </p>
           <div className="ml-7 space-y-0.5">
             <NavLink to="/my-tickets" className={linkClass}>
@@ -71,9 +71,6 @@ export function AccountLayout({ title, crumbs, children }: { title: string; crum
             </NavLink>
             <NavLink to="/resale/mine" className={linkClass}>
               Vé đang bán lại
-            </NavLink>
-            <NavLink to="/orders" end className={linkClass}>
-              Lịch sử đơn hàng
             </NavLink>
           </div>
           <NavLink to="/favorites" className={linkClass}>

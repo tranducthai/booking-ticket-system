@@ -19,7 +19,8 @@ export class CartController {
     @Body() dto: HoldCartDto,
     @Headers("x-queue-session") queueSession?: string,
   ) {
-    await this.users.assertHasNationalId(actor.userId);
-    return this.cartService.holdCart(actor.userId, dto, queueSession);
+    // The CCCD lookup (a call to user-service) runs inside holdCart AFTER the waiting-room check, so a request the
+    // queue turns away costs as little as possible.
+    return this.cartService.holdCart(actor.userId, dto, queueSession, () => this.users.assertHasNationalId(actor.userId));
   }
 }

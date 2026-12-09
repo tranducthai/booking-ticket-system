@@ -3,7 +3,6 @@ import { ConfigModule } from "@nestjs/config";
 import { ActivityLogModule } from "./activity-log/activity-log.module";
 import { ArtistsModule } from "./artists/artists.module";
 import { CategoriesModule } from "./categories/categories.module";
-import { DiscountCodesModule } from "./discount-codes/discount-codes.module";
 import { EventsModule } from "./events/events.module";
 import { HealthController } from "./health/health.controller";
 import { HoldsModule } from "./holds/holds.module";
@@ -39,7 +38,6 @@ import { WaitingRoomModule } from "./waiting-room/waiting-room.module";
     MediaModule,
     SeatMapModule,
     HoldsModule,
-    DiscountCodesModule,
     MembershipsModule,
   ],
   controllers: [HealthController],

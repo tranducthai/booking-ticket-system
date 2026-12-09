@@ -46,7 +46,7 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Uploaded refund evidence (payment-service EVIDENCE_STORAGE_DIR default)
+# Local storage dirs (legacy payment-service EVIDENCE_STORAGE_DIR)
 apps/*/storage/
 
 # Logs

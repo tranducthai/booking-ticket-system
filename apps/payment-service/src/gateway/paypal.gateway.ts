@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import {
   BuildPaymentUrlInput,
@@ -7,8 +7,6 @@ import {
   PaymentGateway,
   QueryStatusInput,
   QueryStatusOutcome,
-  RefundInput,
-  RefundOutcome,
 } from "./payment-gateway.interface";
 
 interface PaypalOrder {
@@ -67,25 +65,31 @@ export class PaypalGateway implements PaymentGateway {
 
   async buildPaymentUrl(input: BuildPaymentUrlInput): Promise<BuiltPaymentUrl> {
     const value = this.toPaypalAmount(input.amount);
-    const order = await this.api<PaypalOrder>("/v2/checkout/orders", "POST", {
-      intent: "CAPTURE",
-      purchase_units: [
-        {
-          reference_id: input.paymentId,
-          description: input.orderInfo.slice(0, 127), // PayPal caps description length
-          amount: { currency_code: this.currency, value },
+    let order: PaypalOrder;
+    try {
+      order = await this.api<PaypalOrder>("/v2/checkout/orders", "POST", {
+        intent: "CAPTURE",
+        purchase_units: [
+          {
+            reference_id: input.paymentId,
+            description: input.orderInfo.slice(0, 127), // PayPal caps description length
+            amount: { currency_code: this.currency, value },
+          },
+        ],
+        application_context: {
+          // paymentId round-tripped in the query string too, as a second way
+          // to find the Payment row if a future change stops trusting
+          // reference_id — cheap redundancy, PayPal preserves extra query
+          // params on return_url verbatim alongside its own token/PayerID.
+          return_url: `${this.returnUrl}?paymentId=${encodeURIComponent(input.paymentId)}`,
+          cancel_url: this.cancelUrl,
+          user_action: "PAY_NOW",
         },
-      ],
-      application_context: {
-        // paymentId round-tripped in the query string too, as a second way
-        // to find the Payment row if a future change stops trusting
-        // reference_id — cheap redundancy, PayPal preserves extra query
-        // params on return_url verbatim alongside its own token/PayerID.
-        return_url: `${this.returnUrl}?paymentId=${encodeURIComponent(input.paymentId)}`,
-        cancel_url: this.cancelUrl,
-        user_action: "PAY_NOW",
-      },
-    });
+      });
+    } catch (err) {
+      this.logger.error(`PayPal create-order failed: ${(err as Error).message}`);
+      throw new ServiceUnavailableException("Không kết nối được cổng PayPal — vui lòng thử lại hoặc chọn phương thức thanh toán khác.");
+    }
 
     const approve = order.links?.find((l) => l.rel === "approve")?.href;
     if (!approve) {
@@ -136,25 +140,6 @@ export class PaypalGateway implements PaymentGateway {
         message: (err as Error).message,
         raw: params,
       };
-    }
-  }
-
-  async refund(input: RefundInput): Promise<RefundOutcome> {
-    if (!input.gatewayTxnId) {
-      return { success: false, message: "No PayPal capture id on this payment — cannot refund" };
-    }
-    const value = this.toPaypalAmount(input.amount);
-    try {
-      const res = await this.api<{ id?: string; status?: string }>(
-        `/v2/payments/captures/${input.gatewayTxnId}/refund`,
-        "POST",
-        { amount: { currency_code: this.currency, value }, note_to_payer: input.orderInfo.slice(0, 255) },
-      );
-      const success = res.status === "COMPLETED" || res.status === undefined; // PayPal omits status on some sandbox responses but still 200/201s
-      return { success, gatewayRefundId: res.id, message: res.status ?? "Refund accepted" };
-    } catch (err) {
-      this.logger.error(`PayPal refund failed: ${(err as Error).message}`);
-      return { success: false, message: (err as Error).message };
     }
   }
 

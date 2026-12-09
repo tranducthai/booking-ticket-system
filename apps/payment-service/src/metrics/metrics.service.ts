@@ -35,13 +35,6 @@ export class MetricsService {
     registers: [this.registry],
   });
 
-  readonly refundsCompletedTotal = new client.Counter({
-    name: "refunds_completed_total",
-    help: "Refunds (manual or auto) completed",
-    labelNames: ["kind"], // "manual" | "auto" | "event_canceled" | "postponed"
-    registers: [this.registry],
-  });
-
   readonly reconciliationMismatchesTotal = new client.Counter({
     name: "reconciliation_mismatches_total",
     help: "Payments the reconciliation job found stuck PENDING past its threshold",

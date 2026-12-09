@@ -1,9 +1,9 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { Role } from "../auth/role";
-import { ApplyDiscountDto } from "./dto/apply-discount.dto";
 import { GetOrderStatsDto } from "./dto/get-order-stats.dto";
+import { hideMoney } from "../stats/hide-money";
 import { ListOrdersDto } from "./dto/list-orders.dto";
 import { OrdersService } from "./orders.service";
 import { MembershipOrdersService } from "./membership-orders.service";
@@ -31,9 +31,8 @@ export class OrdersController {
   @Get("orders")
   @UseGuards(RequireAuthGuard)
   list(@CurrentActor() actor: { userId: string; role: Role }, @Query() query: ListOrdersDto) {
-    if (actor.role === Role.ORGANIZER || actor.role === Role.ADMIN) {
-      return this.ordersService.listForDashboard(actor, query);
-    }
+    if (actor.role === Role.ADMIN) return this.ordersService.listForDashboard(actor, query);
+    if (actor.role === Role.ORGANIZER) return this.ordersService.listForDashboard(actor, query).then(hideMoney);
     return this.ordersService.listMine(actor.userId, query);
   }
 
@@ -51,12 +50,23 @@ export class OrdersController {
       if (actor.role !== Role.ORGANIZER && actor.role !== Role.ADMIN) {
         throw new ForbiddenException("Only organizers/admins can view sales stats");
       }
-      return this.ordersService.getEventStats(query.eventId, actor, query);
+      const stats = this.ordersService.getEventStats(query.eventId, actor, query);
+      return actor.role === Role.ADMIN ? stats : stats.then(hideMoney);
     }
     if (actor.role !== Role.ADMIN) {
       throw new ForbiddenException("System-wide stats are admin-only");
     }
     return this.ordersService.getSystemStats(query);
+  }
+
+  /** An event's buyer list for its organizer (no money) or an admin. Before "orders/:id". */
+  @Get("orders/event-buyers")
+  @UseGuards(RequireAuthGuard)
+  eventBuyers(@CurrentActor() actor: { userId: string; role: Role }, @Query("eventId") eventId?: string) {
+    if (actor.role !== Role.ORGANIZER && actor.role !== Role.ADMIN) throw new ForbiddenException("Chỉ ban tổ chức hoặc quản trị viên xem được danh sách người mua");
+    if (!eventId) throw new BadRequestException("eventId is required");
+    const rows = this.ordersService.eventBuyers(eventId, actor);
+    return actor.role === Role.ADMIN ? rows : rows.then(hideMoney);
   }
 
   @Get("orders/:id")
@@ -68,21 +78,18 @@ export class OrdersController {
     return this.ordersService.findOwned(id, actor.userId);
   }
 
-  @Post("orders/:id/apply-discount")
-  @UseGuards(RequireAuthGuard)
-  applyDiscount(
-    @Param("id") id: string,
-    @CurrentActor() actor: { userId: string },
-    @Body() dto: ApplyDiscountDto,
-  ) {
-    return this.ordersService.applyDiscount(id, actor.userId, dto);
-  }
-
   /** 0đ orders: fulfil without a payment (free registration / 100% discount). */
   @Post("orders/:id/confirm-free")
   @UseGuards(RequireAuthGuard)
   confirmFree(@Param("id") id: string, @CurrentActor() actor: { userId: string }) {
     return this.ordersService.confirmFree(id, actor.userId);
+  }
+
+  /** The holder cancels one of their issued tickets — no refund; the slot goes back on sale. */
+  @Post("orders/tickets/:ticketId/cancel")
+  @UseGuards(RequireAuthGuard)
+  cancelTicket(@Param("ticketId") ticketId: string, @CurrentActor() actor: { userId: string }) {
+    return this.ordersService.cancelTicket(ticketId, actor.userId);
   }
 
   @Post("orders/:id/cancel")

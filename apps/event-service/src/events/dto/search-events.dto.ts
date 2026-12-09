@@ -14,6 +14,11 @@ export class SearchEventsDto {
   @IsString()
   location?: string;
 
+  /** Exact province/city name as stored by the event wizard (e.g. "Thành phố Hà Nội"); older events without it are matched on their address text. */
+  @IsOptional()
+  @IsString()
+  province?: string;
+
   /** docs/spec/01-business-analysis.md §3.1 "price range" — matches an event with at least one ticket type or seat zone priced >= this. */
   @IsOptional()
   @Type(() => Number)
@@ -32,6 +37,11 @@ export class SearchEventsDto {
   @IsOptional()
   @IsDateString()
   startDateFrom?: string;
+
+  /** Event.endTime >= this — events that have not ended yet (a multi-day event that started earlier still counts). */
+  @IsOptional()
+  @IsDateString()
+  endDateFrom?: string;
 
   /** Event.startTime <= this. */
   @IsOptional()

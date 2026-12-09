@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 
 /**
@@ -10,20 +10,29 @@ import { eventsApi } from "../../api/events";
  */
 export function CategoryNavBar() {
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
+  const { pathname, search } = useLocation();
   if (!categories || categories.length === 0) return null;
+  const active = pathname === "/events" ? new URLSearchParams(search).get("category") : null;
 
   return (
-    <div className="bg-ink-900 border-t-[3px] border-gold-500">
-      <nav className="container-page flex items-center gap-6 overflow-x-auto py-2.5 text-sm font-semibold text-white/80">
-        {[...categories].reverse().map((c) => (
-          <Link
-            key={c.id}
-            to={`/events?category=${c.slug}`}
-            className="shrink-0 whitespace-nowrap transition-colors hover:text-gold-400"
-          >
-            {c.name}
-          </Link>
-        ))}
+    <div className="container-page pt-4">
+      <nav className="flex items-center gap-3 overflow-x-auto px-1 py-1.5 text-sm font-semibold">
+        {[...categories].reverse().map((c) => {
+          const isActive = active === c.slug;
+          return (
+            <Link
+              key={c.id}
+              to={`/events?category=${c.slug}`}
+              className={`shrink-0 whitespace-nowrap rounded-2xl px-5 py-2.5 shadow-card ring-1 transition-all hover:-translate-y-0.5 ${
+                isActive
+                  ? "bg-brand-500 text-white ring-brand-500"
+                  : "bg-white/90 text-ink-700 ring-ink-100 backdrop-blur-md hover:text-brand-600 hover:ring-brand-200"
+              }`}
+            >
+              {c.name}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

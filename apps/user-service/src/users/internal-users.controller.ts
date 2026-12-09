@@ -1,4 +1,4 @@
-import { Controller, Get, Param, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, UseGuards } from "@nestjs/common";
 import { InternalTokenGuard } from "../common/internal-token.guard";
 import { UsersService } from "./users.service";
 
@@ -14,6 +14,12 @@ import { UsersService } from "./users.service";
 @UseGuards(InternalTokenGuard)
 export class InternalUsersController {
   constructor(private readonly usersService: UsersService) {}
+
+  /** Name / email / phone of many users at once — an event's buyer list. Unknown ids are left out. Before ":id". */
+  @Post("contacts")
+  contacts(@Body() body: { ids?: string[] }) {
+    return this.usersService.contacts(Array.isArray(body?.ids) ? body.ids.filter((id) => typeof id === "string").slice(0, 5000) : []);
+  }
 
   @Get(":id")
   findById(@Param("id") id: string) {

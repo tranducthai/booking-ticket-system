@@ -53,7 +53,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | POST | `/events/:id/showtimes` | organizer (owner) / admin | Add one or many performances (`items[]`, optional `copyTicketTypesFrom`); GENERAL events only |
 | DELETE | `/showtimes/:id` | organizer (owner) / admin | Remove an unsold performance |
 | POST | `/events` | organizer | Create an event (`status = DRAFT`) |
-| PATCH | `/events/:id` | organizer (owner) / admin | Edit event info (admins may also `POST /events` with `organizerId` to create on a partner's behalf). Once `PUBLISHED`, `startTime`/`endTime` are locked for everyone (use postpone) and the venue fields (`venueName`, `venueAddress`, `isOnline`, `province`, `ward`, `streetAddress`) are editable by an **admin only** |
+| PATCH | `/events/:id` | organizer (owner) / admin | Edit event info (admins may also `POST /events` with `organizerId` to create on a partner's behalf). Once `PUBLISHED`, `startTime`/`endTime` and the venue fields (`venueName`, `venueAddress`, `isOnline`, `province`, `ward`, `streetAddress`) are locked for organizers (they move the date with postpone) and editable directly by an **admin** |
 | POST | `/events/:id/submit` | organizer (owner) | Submit for Admin approval (`status = PENDING_APPROVAL`) |
 | PATCH | `/events/:id/approve` | admin | Approve (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Reject with a reason (`status = REJECTED`) |
@@ -96,10 +96,11 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | GET | `/orders/:id` | customer (owner) | Order detail |
 | GET | `/orders` | customer | My orders, paginated |
 | POST | `/orders/:id/cancel` | customer (owner) | Customer-initiated cancel before payment (releases the hold) |
+| POST | `/orders/tickets/:ticketId/cancel` | customer (ticket holder) | UC-04: cancel one issued ticket — **no refund**. The ticket is voided (ticket-service `POST /internal/tickets/:id/owner-cancel`), the order item gets `canceledAt`, `OrderCanceled` (partial) releases the seat / restocks GA. The order keeps its status and money; the ticket stops counting against `maxTicketsPerAccount`. Refused for a used or resale-listed ticket. Idempotent |
 | GET | `/orders` (admin/organizer view) | admin/organizer | Filter by event/status for dashboards |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` for one of the caller's own events (or any event as admin), omitted for admin-only system-wide stats. `?days=` window (default 30) — revenue, order/ticket counts, daily trend, top events (system-wide only) |
 
-Booking Service exposes no refund endpoint — refunds are owned and served by Payment Service (see below); Booking only reacts to the resulting `RefundApproved`/`OrderCanceled` events (see [09-event-contracts.md](09-event-contracts.md)).
+There is no refund endpoint anywhere: tickets are never refunded. A payment that lands on an order that's already dead (expired, canceled, hold lost at confirm) is logged for an admin to settle by hand.
 
 ---
 
@@ -111,11 +112,6 @@ Booking Service exposes no refund endpoint — refunds are owned and served by P
 | POST | `/payments/webhook/:provider` | gateway signature (SePay: `Authorization: Apikey …`) | Server-to-server async callback (IPN) from the gateway confirming success/failure; SePay calls it for every movement on the linked bank account, unmatched ones are acknowledged and ignored |
 | GET | `/payments/return/:provider` | gateway redirect | Browser redirect back from the gateway's own checkout page; redirects on into apps/web with the outcome |
 | GET | `/payments/:id` | customer (owner) | Payment status; a PENDING `sepay` payment also carries `bankTransfer` (QR image URL, account, amount, transfer content) |
-| GET | `/refunds/quote` | customer | `?orderId&orderItemIds=a,b&reasonCategory` → what those exact tickets would get back (pro rata on what was paid, discount included), plus `autoApprove` |
-| POST | `/refunds` | customer | `{ orderId, orderItemIds?, reasonCategory?, reason }` + evidence files — UC-04 per-ticket cancellation (omitted `orderItemIds` = every remaining ticket). If the event has `refundPolicy.autoApprove` and the reason needs no evidence: approved and paid out at once, otherwise it waits for the organizer |
-| GET | `/refunds` | organizer/admin | List refund requests (filterable by event/status) |
-| PATCH | `/refunds/:id/approve` | organizer/admin | Approve → executes the refund via the gateway |
-| PATCH | `/refunds/:id/reject` | organizer/admin | Reject with a reason |
 
 ---
 

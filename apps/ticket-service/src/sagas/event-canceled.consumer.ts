@@ -7,11 +7,8 @@ import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 import { EVENT_CANCELED_REASON } from "../tickets/tickets.service";
 
 /**
- * docs/spec/13-refund-and-anti-fraud-design.md §2.3 — every not-yet-used
- * ticket of a canceled event dies immediately, before any money moves, so
- * there's no window where a refunded ticket still scans. REFUND_PENDING
- * tickets are included: their open request is superseded by the 100%
- * event-cancellation refund.
+ * Every not-yet-used ticket of a canceled event dies immediately (no
+ * refund). REFUND_PENDING only exists on legacy rows and is voided too.
  */
 @Injectable()
 export class EventCanceledConsumer implements OnModuleInit {

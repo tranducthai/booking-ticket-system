@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate } from "react-router-dom";
+import { eventsApi } from "../../api/events";
+import { artistsApi } from "../../api/artists";
+
+const SUGGEST_LIMIT = 5;
+
+/**
+ * Header search box with live suggestions: typing queries events (title keyword)
+ * and artists (name) in parallel and lists matches to click through to; Enter
+ * (or "Xem tất cả kết quả") falls back to the full /events?keyword= results page.
+ */
+export function HeaderSearch() {
+  const [keyword, setKeyword] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(keyword.trim()), 250);
+    return () => clearTimeout(t);
+  }, [keyword]);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (!boxRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, []);
+
+  const enabled = debounced.length >= 1;
+  const { data: events, isFetching: loadingEvents } = useQuery({
+    queryKey: ["suggest", "events", debounced],
+    queryFn: () => eventsApi.search({ keyword: debounced, limit: SUGGEST_LIMIT }),
+    enabled,
+    staleTime: 30_000,
+  });
+  const { data: artists, isFetching: loadingArtists } = useQuery({
+    queryKey: ["suggest", "artists", debounced],
+    queryFn: () => artistsApi.search({ q: debounced, verified: true, limit: SUGGEST_LIMIT }),
+    enabled,
+    staleTime: 30_000,
+  });
+
+  const eventList = events?.data ?? [];
+  const artistList = artists?.data ?? [];
+  const loading = loadingEvents || loadingArtists || debounced !== keyword.trim();
+  const showPanel = open && keyword.trim().length > 0;
+
+  function close() {
+    setOpen(false);
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    close();
+    navigate(keyword.trim() ? `/events?keyword=${encodeURIComponent(keyword.trim())}` : "/events");
+  }
+
+  return (
+    <div ref={boxRef} className="relative hidden max-w-md flex-1 sm:block">
+      <form onSubmit={onSubmit}>
+        <div className="relative">
+          <svg viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-ink-400">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.8" />
+            <path d="m20 20-3-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+          <input
+            value={keyword}
+            onChange={(e) => {
+              setKeyword(e.target.value);
+              setOpen(true);
+            }}
+            onFocus={() => setOpen(true)}
+            onKeyDown={(e) => e.key === "Escape" && close()}
+            placeholder="Tìm sự kiện, nghệ sĩ, địa điểm..."
+            className="input rounded-full bg-white pl-10 shadow-sm ring-ink-200"
+            autoComplete="off"
+          />
+        </div>
+      </form>
+
+      {showPanel && (
+        <div className="absolute left-0 right-0 top-12 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-ink-100 bg-white p-2 shadow-card">
+          {loading && eventList.length === 0 && artistList.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-ink-500">Đang tìm…</p>
+          ) : eventList.length === 0 && artistList.length === 0 ? (
+            <p className="px-3 py-3 text-sm text-ink-500">Không tìm thấy kết quả cho “{debounced}”.</p>
+          ) : (
+            <>
+              {artistList.length > 0 && (
+                <section>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">Nghệ sĩ</p>
+                  {artistList.map((a) => (
+                    <Link
+                      key={a.id}
+                      to={`/artists/${a.id}`}
+                      onClick={close}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-ink-50"
+                    >
+                      {a.avatarUrl ? (
+                        <img src={a.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-800 text-sm font-bold text-white">
+                          {a.name[0]?.toUpperCase()}
+                        </span>
+                      )}
+                      <span className="truncate text-sm font-semibold text-ink-800">{a.name}</span>
+                    </Link>
+                  ))}
+                </section>
+              )}
+              {eventList.length > 0 && (
+                <section>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">Sự kiện</p>
+                  {eventList.map((ev) => (
+                    <Link
+                      key={ev.id}
+                      to={`/events/${ev.id}`}
+                      onClick={close}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-ink-50"
+                    >
+                      {ev.posterUrl || ev.bannerUrl ? (
+                        <img src={(ev.posterUrl || ev.bannerUrl) as string} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                      ) : (
+                        <span className="h-10 w-10 shrink-0 rounded-lg bg-ink-100" />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink-800">{ev.title}</span>
+                        <span className="block truncate text-xs text-ink-500">
+                          {new Date(ev.startTime).toLocaleDateString("vi-VN")}
+                          {ev.venueName ? ` · ${ev.venueName}` : ""}
+                        </span>
+                      </span>
+                    </Link>
+                  ))}
+                </section>
+              )}
+            </>
+          )}
+          <Link
+            to={`/events?keyword=${encodeURIComponent(keyword.trim())}`}
+            onClick={close}
+            className="mt-1 block rounded-xl border-t border-ink-100 px-3 py-2.5 text-sm font-semibold text-brand-600 hover:bg-brand-50"
+          >
+            Xem tất cả kết quả cho “{keyword.trim()}” →
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}

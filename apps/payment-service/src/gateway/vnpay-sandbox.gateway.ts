@@ -8,8 +8,6 @@ import {
   PaymentGateway,
   QueryStatusInput,
   QueryStatusOutcome,
-  RefundInput,
-  RefundOutcome,
 } from "./payment-gateway.interface";
 
 /**
@@ -21,8 +19,6 @@ import {
  *     URL-encoded "key=value&..." query string).
  *   - return/IPN verification: identical algorithm, over the callback's own
  *     params minus vnp_SecureHash.
- *   - refund: sign = HMAC-SHA512(vnp_HashSecret, a FIXED pipe-delimited
- *     concatenation, NOT the sorted-query-string format above).
  * VNPAY_TMN_CODE/VNPAY_HASH_SECRET are sandbox placeholders in .env.example —
  * without a real merchant sandbox account this class builds a correctly
  * *formed* request/signature but VNPay will reject the TMN code. The
@@ -36,7 +32,7 @@ export class VnpaySandboxGateway implements PaymentGateway {
   private readonly hashSecret: string;
   private readonly returnUrl: string;
   private readonly payUrl: string;
-  private readonly refundApiUrl: string;
+  private readonly transactionApiUrl: string;
 
   constructor(private readonly config: ConfigService) {
     this.tmnCode = config.get<string>("VNPAY_TMN_CODE") ?? "";
@@ -46,10 +42,8 @@ export class VnpaySandboxGateway implements PaymentGateway {
     // why this is a separate leg from the POST webhook/:provider IPN.
     this.returnUrl = config.get<string>("VNPAY_RETURN_URL") ?? "http://localhost:4000/payment/payments/return/vnpay";
     this.payUrl = config.get<string>("VNPAY_PAY_URL") ?? "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
-    // Confirm this against your merchant account's actual API docs before
-    // relying on it — VNPay's refund endpoint wasn't fully confirmable from
-    // the public sandbox docs alone at the time this was written.
-    this.refundApiUrl = config.get<string>("VNPAY_REFUND_API_URL") ?? "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
+    // VNPay's merchant transaction API (querydr). The env name is historical.
+    this.transactionApiUrl = config.get<string>("VNPAY_REFUND_API_URL") ?? "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction";
   }
 
   async buildPaymentUrl(input: BuildPaymentUrlInput): Promise<BuiltPaymentUrl> {
@@ -90,62 +84,10 @@ export class VnpaySandboxGateway implements PaymentGateway {
     };
   }
 
-  async refund(input: RefundInput): Promise<RefundOutcome> {
-    const now = new Date();
-    const requestId = `RF${now.getTime()}`;
-    const fields = {
-      vnp_RequestId: requestId,
-      vnp_Version: "2.1.0",
-      vnp_Command: "refund",
-      vnp_TmnCode: this.tmnCode,
-      vnp_TransactionType: input.partial ? "03" : "02", // 03 = partial refund, 02 = full
-      vnp_TxnRef: input.paymentId,
-      vnp_Amount: String(Math.round(input.amount * 100)),
-      vnp_TransactionNo: input.gatewayTxnId ?? "",
-      vnp_TransactionDate: formatVnpDate(now),
-      vnp_CreateBy: "system",
-      vnp_CreateDate: formatVnpDate(now),
-      vnp_IpAddr: "127.0.0.1",
-      vnp_OrderInfo: input.orderInfo,
-    };
-    // Refund uses a fixed pipe-delimited hash string, NOT the sorted
-    // query-string format the pay/return APIs use.
-    const hashData = [
-      fields.vnp_RequestId,
-      fields.vnp_Version,
-      fields.vnp_Command,
-      fields.vnp_TmnCode,
-      fields.vnp_TransactionType,
-      fields.vnp_TxnRef,
-      fields.vnp_Amount,
-      fields.vnp_TransactionNo,
-      fields.vnp_TransactionDate,
-      fields.vnp_CreateBy,
-      fields.vnp_CreateDate,
-      fields.vnp_IpAddr,
-      fields.vnp_OrderInfo,
-    ].join("|");
-    const vnp_SecureHash = this.hmac(hashData);
-
-    try {
-      const res = await fetch(this.refundApiUrl, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...fields, vnp_SecureHash }),
-      });
-      const body = (await res.json().catch(() => ({}))) as { vnp_ResponseCode?: string; vnp_Message?: string };
-      const success = body.vnp_ResponseCode === "00";
-      return { success, message: body.vnp_Message ?? `vnp_ResponseCode=${body.vnp_ResponseCode}` };
-    } catch (err) {
-      this.logger.error(`VNPay refund call failed: ${(err as Error).message}`);
-      return { success: false, message: "Could not reach VNPay refund API" };
-    }
-  }
-
   /**
    * VNPay's querydr API — verified against sandbox.vnpayment.vn/apis/docs
    * (2026-09-02). Sign is yet ANOTHER fixed pipe-delimited format, distinct
-   * from both pay/return's sorted-query-string and refund's own field list.
+   * from pay/return's sorted-query-string.
    */
   async queryStatus(input: QueryStatusInput): Promise<QueryStatusOutcome> {
     const now = new Date();
@@ -174,7 +116,7 @@ export class VnpaySandboxGateway implements PaymentGateway {
     const vnp_SecureHash = this.hmac(hashData);
 
     try {
-      const res = await fetch(this.refundApiUrl, {
+      const res = await fetch(this.transactionApiUrl, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...fields, vnp_SecureHash }),

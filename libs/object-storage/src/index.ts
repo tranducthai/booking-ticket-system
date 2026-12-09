@@ -4,11 +4,9 @@
  * with the project's service_role key, which bypasses bucket RLS, so it must
  * never reach a browser.
  *
- * Two kinds of bucket are used:
- *   - public  — event banners, organizer logos, zone maps, avatars; served
- *               straight from Supabase's CDN via publicUrl().
- *   - private — refund evidence; only ever streamed back through an
- *               authorization-checked endpoint via download().
+ * Public bucket: event banners, organizer logos, zone maps, avatars; served
+ * straight from Supabase's CDN via publicUrl(). download() is for private
+ * buckets, streamed back through an authorization-checked endpoint.
  */
 export interface SupabaseStorageConfig {
   /** https://<project-ref>.supabase.co */

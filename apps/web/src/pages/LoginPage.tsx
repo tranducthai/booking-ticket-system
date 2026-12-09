@@ -5,6 +5,7 @@ import { useAuth } from "../auth/AuthContext";
 import { AuthCard } from "../components/auth/AuthCard";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { PasswordInput } from "../components/auth/PasswordInput";
+import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { roleHomePath } from "../lib/roleHome";
 import { rules } from "../lib/validation";
 
@@ -72,15 +73,27 @@ export function LoginPage() {
           {loading ? "Đang đăng nhập..." : "Đăng nhập"}
         </button>
       </form>
-      <div className="mt-4">
-        <OAuthButtons />
-      </div>
-      <p className="mt-6 text-center text-sm text-ink-500">
-        Chưa có tài khoản?{" "}
-        <Link to="/register" className="font-semibold text-brand-600 hover:underline">
-          Đăng ký ngay
-        </Link>
-      </p>
+      {AREA === "customer" && (
+        <div className="mt-4">
+          <OAuthButtons />
+        </div>
+      )}
+      {(AREA === "customer" || AREA === "organization") && (
+        <p className="mt-6 text-center text-sm text-ink-500">
+          Chưa có tài khoản?{" "}
+          <Link to="/register" className="font-semibold text-brand-600 hover:underline">
+            Đăng ký ngay
+          </Link>
+        </p>
+      )}
+      {AREA === "customer" && (
+        <p className="mt-2 text-center text-sm text-ink-500">
+          Bạn là ban tổ chức?{" "}
+          <a href={`${ORGANIZATION_URL}/login`} className="font-semibold text-brand-600 hover:underline">
+            Đăng nhập ở đây
+          </a>
+        </p>
+      )}
     </AuthCard>
   );
 }

@@ -46,16 +46,14 @@ sequenceDiagram
 Các cổng khác (VNPay, MoMo, PayPal) có cùng hình dạng: `payment-service` khởi tạo thanh toán, cổng báo kết quả về cho nó, rồi nó báo `booking-service`. Thanh toán thất bại thì hủy đơn và nhả vé giống như hết 10 phút.
 
 
-## 2. Hết hạn giữ chỗ & hoàn tiền (UC-04 + luồng ngoại lệ hết hạn giữ ghế)
+## 2. Hết hạn giữ chỗ & hủy vé (UC-04 + luồng ngoại lệ hết hạn giữ ghế)
 
 ```mermaid
 sequenceDiagram
     actor C as Khách hàng
-    actor OA as Ban tổ chức/Admin
     participant GW as API Gateway
     participant BK as Booking Service
     participant EV as Event Service
-    participant PM as Payment Service
     participant TK as Ticket Service
     participant MQ as Broker (RabbitMQ)
 
@@ -67,20 +65,15 @@ sequenceDiagram
     end
 
     rect rgb(245,245,245)
-    Note over C,TK: Yêu cầu hoàn tiền (UC-04)
-    C->>GW: POST /payment/refunds {orderId, reason}
-    GW->>PM: chuyển tiếp
-    PM->>PM: tạo Refund (REQUESTED)
-    PM-->>C: 201 Refund {id, status}
-
-    OA->>GW: PATCH /payment/refunds/:id/approve
-    GW->>PM: chuyển tiếp
-    PM->>PM: thực hiện hoàn tiền qua Payment Gateway
-    PM->>PM: Refund.status = COMPLETED
-    PM-)MQ: publish RefundApproved
-    MQ-)BK: consume RefundApproved
-    BK->>BK: Order.status = CANCELED
-    BK-)MQ: publish OrderCanceled {items}
+    Note over C,TK: Chủ vé tự hủy vé (UC-04) — không hoàn tiền
+    C->>GW: POST /booking/orders/tickets/:ticketId/cancel
+    GW->>BK: chuyển tiếp
+    BK->>TK: POST /internal/tickets/:id/owner-cancel
+    TK->>TK: ISSUED -> CANCELED (USER_CANCELED), tăng phiên bản QR
+    TK-->>BK: {orderItemId, eventId}
+    BK->>BK: OrderItem.canceledAt = now (đơn giữ nguyên trạng thái và số tiền)
+    BK-->>C: 200 {canceled: true}
+    BK-)MQ: publish OrderCanceled {items, partial: true}
     MQ-)EV: consume OrderCanceled -> nhả ghế / khôi phục số lượng
     MQ-)TK: consume OrderCanceled -> Ticket.status = CANCELED
     end

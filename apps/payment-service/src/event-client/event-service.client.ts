@@ -1,24 +1,22 @@
 import { BadGatewayException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import CircuitBreaker from "opossum";
-import { RefundEventContext } from "../refunds/refund-policy";
 
 /**
- * Reads event-service's internal refund context (policy, start time,
- * postponement window, organizer) — docs/spec/13-refund-and-anti-fraud-design.md §2.
- * Behind a breaker like BookingServiceClient.getOrder(): it's on the path
- * of every refund quote/request/review.
+ * Reads an event's organizer from event-service's internal event read —
+ * the ownership check of the organizer's activity-log view. Behind a
+ * breaker like BookingServiceClient.getOrder().
  */
 @Injectable()
 export class EventServiceClient {
   private readonly baseUrl: string;
   private readonly internalToken?: string;
-  private readonly breaker: CircuitBreaker<[string], RefundEventContext>;
+  private readonly breaker: CircuitBreaker<[string], { organizerId: string }>;
 
   constructor(config: ConfigService) {
     this.baseUrl = config.get<string>("EVENT_SERVICE_URL") ?? "http://localhost:3002";
     this.internalToken = config.get<string>("INTERNAL_TOKEN") || undefined;
-    this.breaker = new CircuitBreaker((eventId: string) => this.rawGetRefundContext(eventId), {
+    this.breaker = new CircuitBreaker((eventId: string) => this.rawGetEvent(eventId), {
       timeout: 5000,
       errorThresholdPercentage: 50,
       resetTimeout: 15000,
@@ -28,9 +26,9 @@ export class EventServiceClient {
     });
   }
 
-  async getRefundContext(eventId: string): Promise<RefundEventContext> {
+  async getOrganizerId(eventId: string): Promise<string> {
     try {
-      return await this.breaker.fire(eventId);
+      return (await this.breaker.fire(eventId)).organizerId;
     } catch (err) {
       if (this.breaker.opened) {
         throw new ServiceUnavailableException("Event Service is temporarily unavailable");
@@ -39,10 +37,10 @@ export class EventServiceClient {
     }
   }
 
-  private async rawGetRefundContext(eventId: string): Promise<RefundEventContext> {
+  private async rawGetEvent(eventId: string): Promise<{ organizerId: string }> {
     let res: Response;
     try {
-      res = await fetch(`${this.baseUrl}/internal/events/${eventId}/refund-context`, {
+      res = await fetch(`${this.baseUrl}/internal/events/${eventId}`, {
         headers: this.internalToken ? { "x-internal-token": this.internalToken } : {},
         signal: AbortSignal.timeout(5000),
       });
@@ -51,6 +49,6 @@ export class EventServiceClient {
     }
     if (res.status === 404) throw new NotFoundException("Event not found");
     if (!res.ok) throw new BadGatewayException("Event Service is unavailable");
-    return (await res.json()) as RefundEventContext;
+    return (await res.json()) as { organizerId: string };
   }
 }
