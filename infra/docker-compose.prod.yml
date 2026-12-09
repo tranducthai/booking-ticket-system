@@ -1,0 +1,115 @@
+# Production overlay: the whole system on one host, published to the Internet
+# through a Cloudflare Tunnel (no port is opened on the host or the router).
+#
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.apps.yml \
+#     -f infra/docker-compose.prod.yml up -d
+#
+# Values come from infra/.env on the server (never committed):
+#   DOMAIN=eventpass.ap.vn
+#   TUNNEL_TOKEN=...            # Cloudflare Zero Trust → Tunnels → the tunnel's token
+#   INTERNAL_TOKEN=...          # random, shared by every service
+#   JWT_ACCESS_SECRET=...       # random
+#   JWT_REFRESH_SECRET=...      # random
+#
+# Public hostnames to add on the tunnel (Cloudflare dashboard), service = http://<name>:<port>:
+#   ${DOMAIN}               → http://web:80
+#   www.${DOMAIN}           → http://web:80
+#   org.${DOMAIN}           → http://web-organization:80
+#   admin.${DOMAIN}         → http://web-admin:80
+#   checker.${DOMAIN}       → http://web-checker:80
+#   ws-notify.${DOMAIN}     → http://notification-service:3006   (Socket.io: live notifications)
+#   ws-event.${DOMAIN}      → http://event-service:3002          (Socket.io: live seat map)
+# The web sites call the API on their own origin (/api, proxied by nginx to the
+# gateway), so the gateway needs no hostname of its own; payment webhooks and the
+# Google OAuth callback also go through https://${DOMAIN}/api/...
+
+x-public-urls: &public-urls
+  FRONTEND_URL: https://${DOMAIN}
+  ORGANIZATION_URL: https://org.${DOMAIN}
+
+x-web-origins: &web-origins https://${DOMAIN},https://www.${DOMAIN},https://org.${DOMAIN},https://admin.${DOMAIN},https://checker.${DOMAIN}
+
+x-web-args: &web-args
+  VITE_NOTIFICATION_WS_URL: https://ws-notify.${DOMAIN}
+  VITE_EVENT_WS_URL: https://ws-event.${DOMAIN}
+  VITE_CUSTOMER_URL: https://${DOMAIN}
+  VITE_ORGANIZATION_URL: https://org.${DOMAIN}
+
+services:
+  # ---- nothing listens on the host: the tunnel reaches containers by name ----
+  postgres-user: { ports: !reset [] }
+  postgres-event: { ports: !reset [] }
+  postgres-booking: { ports: !reset [] }
+  postgres-payment: { ports: !reset [] }
+  postgres-ticket: { ports: !reset [] }
+  postgres-notification: { ports: !reset [] }
+  redis: { ports: !reset [] }
+  rabbitmq: { ports: !reset [] }
+  mailpit: { ports: !reset [] }
+
+  user-service:
+    ports: !reset []
+    environment:
+      <<: *public-urls
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set in infra/.env}
+      GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/user/auth/google/callback
+
+  event-service:
+    ports: !reset []
+
+  booking-service:
+    ports: !reset []
+
+  payment-service:
+    ports: !reset []
+    environment:
+      FRONTEND_URL: https://${DOMAIN}
+      # Browser-facing: the mock payment page and gateway return URLs go through the web's /api proxy.
+      SELF_BASE_URL: https://${DOMAIN}/api/payment
+      VNPAY_RETURN_URL: https://${DOMAIN}/api/payment/payments/return/vnpay
+      MOMO_REDIRECT_URL: https://${DOMAIN}/api/payment/payments/return/momo
+      MOMO_IPN_URL: https://${DOMAIN}/api/payment/payments/webhook/momo
+      PAYPAL_RETURN_URL: https://${DOMAIN}/api/payment/payments/return/paypal
+      PAYPAL_CANCEL_URL: https://${DOMAIN}/checkout
+
+  ticket-service:
+    ports: !reset []
+
+  notification-service:
+    ports: !reset []
+    environment:
+      <<: *public-urls
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
+      CORS_ORIGIN: *web-origins
+
+  api-gateway:
+    ports: !reset []
+    environment:
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
+      CORS_ORIGIN: *web-origins
+
+  web:
+    ports: !reset []
+    build:
+      args: *web-args
+  web-organization:
+    ports: !reset []
+    build:
+      args: *web-args
+  web-admin:
+    ports: !reset []
+    build:
+      args: *web-args
+  web-checker:
+    ports: !reset []
+    build:
+      args: *web-args
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set in infra/.env}
+    depends_on: [web, web-organization, web-admin, web-checker, api-gateway, notification-service, event-service]
