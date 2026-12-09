@@ -10,6 +10,8 @@
 #   INTERNAL_TOKEN=...          # random, shared by every service
 #   JWT_ACCESS_SECRET=...       # random
 #   JWT_REFRESH_SECRET=...      # random
+#   BREVO_API_KEY=...           # Brevo → SMTP & API → API keys (Authorised IPs blocking must be off for API keys)
+#   SMTP_FROM=EventPass <sender@example.com>   # a sender verified in Brevo
 #
 # Public hostnames to add on the tunnel (Cloudflare dashboard), service = http://<name>:<port>:
 #   ${DOMAIN}               → http://web:80
@@ -82,6 +84,10 @@ services:
       <<: *public-urls
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
       CORS_ORIGIN: *web-origins
+      # Real email through Brevo's HTTPS API (Mailpit only catches mail locally).
+      EMAIL_PROVIDER: brevo
+      BREVO_API_KEY: ${BREVO_API_KEY:?set in infra/.env}
+      SMTP_FROM: ${SMTP_FROM:?set in infra/.env}
 
   api-gateway:
     ports: !reset []
