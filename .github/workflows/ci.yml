@@ -47,9 +47,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build libs/event-contracts
+      - name: Build shared libs
         if: matrix.service != 'web'
-        run: pnpm --filter @booking-ticket-system/event-contracts build
+        run: pnpm --filter "./libs/*" build
 
       - name: Build
         run: pnpm --filter @booking-ticket-system/${{ matrix.service }} build
