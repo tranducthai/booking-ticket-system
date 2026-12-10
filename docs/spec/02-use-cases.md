@@ -115,7 +115,7 @@ flowchart LR
 | Field | Content |
 |---|---|
 | **Primary actor** | Customer (also applies to the Organizer/Admin login path) |
-| **Secondary actor** | OAuth provider (Google/Facebook), Notification System |
+| **Secondary actor** | OAuth provider (Google), Notification System |
 | **Description** | A new user creates an account or logs into an existing one |
 | **Preconditions** | None for registration; for login, an account must already exist |
 | **Main flow** | 1. User chooses register or login<br>2. Register: enters email/phone + password, or picks OAuth → system creates the account, sends a verification email<br>3. Login: enters credentials or OAuth → system verifies and issues a JWT access token + refresh token |

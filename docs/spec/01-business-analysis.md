@@ -91,7 +91,7 @@ flowchart LR
 ## 3. Functional Requirements
 
 ### 3.1. Customer-facing features
-- **Register / Log in** (email, phone number, or OAuth Google/Facebook)
+- **Register / Log in** (email, phone number, or OAuth Google)
 - **Search & filter events** by: category, location, time, price range, keyword
 - **View event details**: description, time, location, seating map (if any), ticket types & prices
 - **Select tickets & reserve**:

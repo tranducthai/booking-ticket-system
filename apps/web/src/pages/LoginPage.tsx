@@ -11,10 +11,10 @@ import { rules } from "../lib/validation";
 
 /** `?loi=` codes from user-service's OAuthController (src/auth/oauth/oauth-errors.ts). */
 const OAUTH_ERRORS: Record<string, string> = {
-  oauth: "Đăng nhập bằng Google/Facebook không thành công — vui lòng thử lại.",
-  oauth_chua_cau_hinh: "Đăng nhập bằng Google/Facebook chưa được cấu hình trên hệ thống này.",
-  oauth_huy: "Bạn đã huỷ đăng nhập bằng Google/Facebook.",
-  oauth_state: "Phiên đăng nhập bằng Google/Facebook đã hết hạn hoặc không hợp lệ — vui lòng thử lại.",
+  oauth: "Đăng nhập bằng Google không thành công — vui lòng thử lại.",
+  oauth_chua_cau_hinh: "Đăng nhập bằng Google chưa được cấu hình trên hệ thống này.",
+  oauth_huy: "Bạn đã huỷ đăng nhập bằng Google.",
+  oauth_state: "Phiên đăng nhập bằng Google đã hết hạn hoặc không hợp lệ — vui lòng thử lại.",
   oauth_email_chua_xac_minh: "Email của tài khoản Google này chưa được xác minh.",
   oauth_email_da_ton_tai: "Email này đã có tài khoản — hãy đăng nhập bằng mật khẩu hoặc Google.",
   oauth_tai_khoan_bi_khoa: "Tài khoản này đã bị khóa.",

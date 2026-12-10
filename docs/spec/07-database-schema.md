@@ -25,7 +25,7 @@ model User {
   passwordHash  String?  // nullable: OAuth-only accounts have no password
   fullName      String
   role          Role     @default(CUSTOMER)
-  oauthProvider String?  // "google" | "facebook" | null
+  oauthProvider String?  // "google" | null ("facebook" only on legacy rows)
   oauthId       String?
   isOrganizerVerified Boolean @default(false) // set by Admin after reviewing an organizer application
   isLocked      Boolean  @default(false)
@@ -76,7 +76,7 @@ model Session {
   id                   String    @id @default(uuid())
   userId               String
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  method               String    // "password" | "register" | "google" | "facebook"
+  method               String    // "password" | "register" | "google" ("facebook" only on legacy rows)
   refreshTokenHash     String    // SHA-256 of the one currently valid refresh token
   prevRefreshTokenHash String?   // the one rotated out last (grace window)
   rotatedAt            DateTime?
@@ -96,7 +96,7 @@ model OAuthLoginCode {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   codeHash  String    @unique
-  method    String    // "google" | "facebook"
+  method    String    // "google" ("facebook" only on legacy rows)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

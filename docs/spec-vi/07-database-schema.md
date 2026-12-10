@@ -25,7 +25,7 @@ model User {
   passwordHash  String?  // nullable: tài khoản chỉ dùng OAuth thì không có password
   fullName      String
   role          Role     @default(CUSTOMER)
-  oauthProvider String?  // "google" | "facebook" | null
+  oauthProvider String?  // "google" | null ("facebook" only on legacy rows)
   oauthId       String?
   isOrganizerVerified Boolean @default(false) // do Admin set sau khi duyệt đơn xin làm organizer
   isLocked      Boolean  @default(false)
@@ -76,7 +76,7 @@ model Session {
   id                   String    @id @default(uuid())
   userId               String
   user                 User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  method               String    // "password" | "register" | "google" | "facebook"
+  method               String    // "password" | "register" | "google" ("facebook" only on legacy rows)
   refreshTokenHash     String    // SHA-256 của refresh token duy nhất đang hợp lệ
   prevRefreshTokenHash String?   // token vừa bị thay gần nhất (khoảng ân hạn)
   rotatedAt            DateTime?
@@ -96,7 +96,7 @@ model OAuthLoginCode {
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   codeHash  String    @unique
-  method    String    // "google" | "facebook"
+  method    String    // "google" ("facebook" only on legacy rows)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

@@ -115,7 +115,7 @@ flowchart LR
 | Mục | Nội dung |
 |---|---|
 | **Actor chính** | Khách hàng (áp dụng luôn cho luồng đăng nhập của Ban tổ chức/Admin) |
-| **Actor phụ** | Nhà cung cấp OAuth (Google/Facebook), Hệ thống thông báo |
+| **Actor phụ** | Nhà cung cấp OAuth (Google), Hệ thống thông báo |
 | **Mô tả** | Người dùng mới tạo tài khoản hoặc đăng nhập vào tài khoản đã có |
 | **Tiền điều kiện** | Không có với đăng ký; với đăng nhập, tài khoản phải đã tồn tại |
 | **Luồng chính** | 1. Người dùng chọn đăng ký hoặc đăng nhập<br>2. Đăng ký: nhập email/số điện thoại + mật khẩu, hoặc chọn OAuth → hệ thống tạo tài khoản, gửi email xác minh<br>3. Đăng nhập: nhập thông tin đăng nhập hoặc OAuth → hệ thống xác thực và cấp JWT access token + refresh token |
