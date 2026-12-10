@@ -11,6 +11,10 @@ import { roleHomePath } from "../lib/roleHome";
  * (never the tokens themselves). The code is single-use and valid for 60
  * seconds; POST /user/auth/oauth/exchange trades it for the same
  * AuthResponse every other login path produces.
+ *
+ * Supabase-brokered Google sign-in (user-service SupabaseAuthService) lands
+ * here instead with ?s=<state> and #access_token=... (or #error=...), which
+ * POST /user/auth/oauth/supabase trades for the same AuthResponse.
  */
 export function OAuthCallbackPage() {
   const [params] = useSearchParams();
@@ -23,8 +27,31 @@ export function OAuthCallbackPage() {
     ran.current = true;
 
     const code = params.get("code");
-    // Out of the address bar (and history) right away.
+    const state = params.get("s");
+    const fragment = new URLSearchParams(window.location.hash.slice(1));
+    // Out of the address bar (and history) right away — the fragment carries a token.
     window.history.replaceState(null, "", "/oauth/callback");
+
+    if (state) {
+      const providerError = fragment.get("error") ?? params.get("error");
+      const accessToken = fragment.get("access_token");
+      if (providerError || !accessToken) {
+        navigate(`/login?loi=${providerError === "access_denied" ? "oauth_huy" : "oauth"}`, { replace: true });
+        return;
+      }
+      authApi
+        .supabaseLogin(accessToken, state)
+        .then((res) => {
+          saveAuth(res);
+          navigate(roleHomePath(res.user.role), { replace: true });
+        })
+        .catch((err) => {
+          const reason = apiErrorMessage(err, "oauth");
+          navigate(`/login?loi=${/^oauth[a-z_]*$/.test(reason) ? reason : "oauth"}`, { replace: true });
+        });
+      return;
+    }
+
     if (!code) {
       setError("Thiếu thông tin đăng nhập từ nhà cung cấp.");
       return;

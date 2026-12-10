@@ -1,12 +1,17 @@
-import { Controller, Get, Logger, Query, Req, Res } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import { AuthService } from "../auth.service";
+import { SupabaseLoginDto } from "../dto/supabase-login.dto";
 import { GoogleOAuthService } from "./google-oauth.service";
 import { OAuthErrorCode, OAuthLoginError } from "./oauth-errors";
 import { consumeOAuthState, issueOAuthState } from "./oauth-state";
+import { SupabaseAuthService } from "./supabase-auth.service";
 
 type Provider = "google";
+
+/** Own state-cookie namespace, so a direct-Google state can't be replayed on the Supabase leg or vice versa. */
+const SUPABASE_STATE = "google-supabase";
 
 interface ProviderClient {
   isConfigured(): boolean;
@@ -34,12 +39,50 @@ export class OAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly google: GoogleOAuthService,
+    private readonly supabase: SupabaseAuthService,
     private readonly config: ConfigService,
   ) {}
 
+  /**
+   * `return_to` is the web origin the button was clicked on (customer or
+   * organizer site); only origins from FRONTEND_URL/ORGANIZATION_URL are
+   * honored. With Supabase configured the browser goes through Supabase Auth
+   * (see SupabaseAuthService); otherwise straight to Google.
+   */
   @Get("google")
-  googleRedirect(@Res() res: Response) {
+  googleRedirect(@Query("return_to") returnTo: string | undefined, @Res() res: Response) {
+    if (this.supabase.isConfigured()) {
+      const state = issueOAuthState(res, SUPABASE_STATE, this.frontendUrl().startsWith("https://"));
+      const callback = `${this.returnOrigin(returnTo)}/oauth/callback?s=${state}`;
+      res.redirect(this.supabase.buildAuthorizeUrl(callback));
+      return;
+    }
     this.redirectToProvider(res, "google");
+  }
+
+  /**
+   * apps/web's /oauth/callback, Supabase leg: trades the Supabase access token
+   * (from the URL fragment) for this system's own session. The state cookie
+   * check is the same login-CSRF guard as the direct flow's callback. Errors
+   * come back as 401 with an OAuthErrorCode as the message, which the page
+   * turns into /login?loi=<code>.
+   */
+  @Post("oauth/supabase")
+  @HttpCode(HttpStatus.OK)
+  async supabaseLogin(@Body() dto: SupabaseLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    if (!this.supabase.isConfigured()) throw new UnauthorizedException("oauth_chua_cau_hinh");
+    if (!consumeOAuthState(req, res, SUPABASE_STATE, dto.state, this.frontendUrl().startsWith("https://"))) {
+      this.logger.warn("Supabase OAuth login rejected: state missing or mismatched");
+      throw new UnauthorizedException("oauth_state");
+    }
+    try {
+      const profile = await this.supabase.verify(dto.accessToken);
+      const user = await this.authService.resolveOAuthUser("google", profile);
+      return await this.authService.completeOAuthLogin(user);
+    } catch (err) {
+      this.logger.warn(`Supabase OAuth login failed: ${(err as Error).message}`);
+      throw new UnauthorizedException(err instanceof OAuthLoginError ? err.code : "oauth");
+    }
   }
 
   @Get("google/callback")
@@ -55,6 +98,12 @@ export class OAuthController {
 
   private client(_provider: Provider): ProviderClient {
     return this.google;
+  }
+
+  private returnOrigin(requested: string | undefined): string {
+    const allowed = [this.frontendUrl(), (this.config.get<string>("ORGANIZATION_URL") ?? "").replace(/\/+$/, "")].filter(Boolean);
+    const wanted = (requested ?? "").replace(/\/+$/, "");
+    return allowed.includes(wanted) ? wanted : this.frontendUrl();
   }
 
   private frontendUrl(): string {

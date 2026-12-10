@@ -221,6 +221,12 @@ export class AuthService {
     return this.buildAuthResponse(row.user, "google");
   }
 
+  /** Supabase-brokered Google sign-in (OAuthController.supabaseLogin): the user is already resolved, start the session directly. */
+  async completeOAuthLogin(user: AuthUser) {
+    await this.recordLogin(user, "google");
+    return this.buildAuthResponse(user, "google");
+  }
+
   /** Rotates the refresh token — see SessionService.rotate for reuse detection. */
   async refresh(refreshToken: string) {
     const { user, tokens } = await this.sessions.rotate(refreshToken);

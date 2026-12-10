@@ -19,9 +19,10 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/auth/register` | none | Create an account (email/phone + password) |
-| GET | `/auth/google` | none | Redirect to the provider's consent screen (browser navigation, not XHR) |
+| GET | `/auth/google?return_to=<web origin>` | none | Redirect to the provider's consent screen (browser navigation, not XHR). With `SUPABASE_URL`/`SUPABASE_ANON_KEY` set, goes through Supabase Auth instead and comes back to `<return_to>/oauth/callback?s=<state>#access_token=…` (`return_to` limited to FRONTEND_URL/ORGANIZATION_URL) |
 | GET | `/auth/google/callback` | none | Provider's redirect back — checks the `state` cookie, find-or-create the User (an existing account is only linked when the provider verified the email), then redirects into apps/web's `/oauth/callback?code=<one-time code>`; failures go to `/login?loi=<code>` |
 | POST | `/auth/oauth/exchange` | none | `{ code }` (single-use, 60 s) → access + refresh token, like login |
+| POST | `/auth/oauth/supabase` | none | `{ accessToken, state }` — Supabase leg: checks the `state` cookie, verifies the token against Supabase `/auth/v1/user`, find-or-create the User by Google `sub` → access + refresh token; failures are 401 with an `oauth_*` code as message |
 | POST | `/auth/login` | none | Log in, returns access + refresh token; revokes the user's other session |
 | POST | `/auth/refresh` | refresh token | Rotate: returns a new access + refresh token pair; the old refresh token stops working. Re-presenting a rotated-out one revokes the session |
 | POST | `/auth/logout` | refresh token | `{ refreshToken }` → `200 { ok: true }`; revokes the session, so its access token is rejected immediately |
