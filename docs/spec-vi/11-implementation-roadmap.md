@@ -31,7 +31,7 @@ Mọi thứ khác đều cần JWT, nên phase này đi trước.
 - [ ] JWT strategy (`passport-jwt`) + role guard (`CUSTOMER`/`ORGANIZER`/`ADMIN`)
 - [ ] `GET/PATCH /users/me`
 - [ ] Unit test cho các luồng auth (đăng ký trùng email, sai mật khẩu, refresh token)
-- [ ] *(mở rộng, có thể để sau)* OAuth Google/Facebook
+- [ ] *(mở rộng, có thể để sau)* OAuth Google (đã bỏ Facebook)
 
 **Commit checkpoint:** đăng ký được, đăng nhập được, nhận về một JWT giải mã đúng.
 

@@ -91,7 +91,7 @@ flowchart LR
 ## 3. Yêu cầu chức năng (Functional Requirements)
 
 ### 3.1. Nhóm chức năng dành cho Khách hàng
-- **Đăng ký / Đăng nhập** (email, số điện thoại, hoặc OAuth Google/Facebook)
+- **Đăng ký / Đăng nhập** (email, số điện thoại, hoặc OAuth Google)
 - **Tìm kiếm & lọc sự kiện** theo: danh mục, địa điểm, thời gian, khoảng giá, từ khóa
 - **Xem chi tiết sự kiện**: mô tả, thời gian, địa điểm, sơ đồ chỗ ngồi (nếu có), loại vé & giá
 - **Chọn vé & đặt chỗ**:

@@ -125,11 +125,11 @@ export class AuthService {
 
   /**
    * docs/spec/11-implementation-roadmap.md Phase 1 "(stretch, can defer)
-   * OAuth Google/Facebook". Find-or-create by (oauthProvider, oauthId) first,
-   * falling back to linking an existing account with the same email — but
-   * only when the provider vouches for that email (Google's
-   * `email_verified`). Facebook gives no such guarantee, so a Facebook login
-   * never takes over an existing account; it can only create a new one.
+   * OAuth Google/Facebook" — only Google is offered (Facebook login was
+   * removed). Find-or-create by (oauthProvider, oauthId) first, falling back
+   * to linking an existing account with the same email — but only when the
+   * provider vouches for that email (Google's `email_verified`); an
+   * unverified email never takes over an existing account.
    *
    * Linking also closes the "pre-hijacking" hole: if someone registered this
    * email with a password but never proved they own it, that password is
@@ -140,7 +140,7 @@ export class AuthService {
    * Returns the user only — the session starts later, when apps/web redeems
    * the one-time code (createOAuthLoginCode → exchangeOAuthCode).
    */
-  async resolveOAuthUser(provider: "google" | "facebook", profile: OAuthProfile) {
+  async resolveOAuthUser(provider: "google", profile: OAuthProfile) {
     let user = await this.prisma.user.findFirst({ where: { oauthProvider: provider, oauthId: profile.oauthId } });
     if (!user) {
       const existingByEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
@@ -170,7 +170,7 @@ export class AuthService {
           metadata: { provider, droppedUnverifiedPassword: dropPassword },
         });
       } else {
-        if (provider === "google" && !profile.emailVerified) {
+        if (!profile.emailVerified) {
           throw new OAuthLoginError("oauth_email_chua_xac_minh", `Google email ${profile.email} is not verified`);
         }
         user = await this.prisma.user.create({
@@ -200,7 +200,7 @@ export class AuthService {
   }
 
   /** Only the SHA-256 is stored — the plaintext code exists only in the redirect URL. */
-  async createOAuthLoginCode(userId: string, provider: "google" | "facebook"): Promise<string> {
+  async createOAuthLoginCode(userId: string, provider: "google"): Promise<string> {
     const code = randomBytes(32).toString("hex");
     await this.prisma.oAuthLoginCode.create({
       data: { userId, codeHash: sha256(code), method: provider, expiresAt: new Date(Date.now() + OAUTH_CODE_TTL_MS) },
@@ -217,9 +217,8 @@ export class AuthService {
     if (burned.count === 0) throw invalid();
     if (row.user.isLocked) throw new UnauthorizedException("This account has been locked");
 
-    const method = row.method === "facebook" ? "facebook" : "google";
-    await this.recordLogin(row.user, method);
-    return this.buildAuthResponse(row.user, method);
+    await this.recordLogin(row.user, "google");
+    return this.buildAuthResponse(row.user, "google");
   }
 
   /** Rotates the refresh token — see SessionService.rotate for reuse detection. */

@@ -31,7 +31,7 @@ Everything else needs JWTs, so this goes first.
 - [ ] JWT strategy (`passport-jwt`) + role guard (`CUSTOMER`/`ORGANIZER`/`ADMIN`)
 - [ ] `GET/PATCH /users/me`
 - [ ] Unit tests for auth flows (register duplicate email, wrong password, token refresh)
-- [ ] *(stretch, can defer)* OAuth Google/Facebook
+- [ ] *(stretch, can defer)* OAuth Google (Facebook dropped)
 
 **Commit checkpoint:** can register, log in, get back a JWT that decodes correctly.
 

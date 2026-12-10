@@ -19,8 +19,8 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/auth/register` | none | Create an account (email/phone + password) |
-| GET | `/auth/google` \| `/auth/facebook` | none | Redirect to the provider's consent screen (browser navigation, not XHR) |
-| GET | `/auth/google/callback` \| `/auth/facebook/callback` | none | Provider's redirect back — checks the `state` cookie, find-or-create the User (an existing account is only linked when the provider verified the email), then redirects into apps/web's `/oauth/callback?code=<one-time code>`; failures go to `/login?loi=<code>` |
+| GET | `/auth/google` | none | Redirect to the provider's consent screen (browser navigation, not XHR) |
+| GET | `/auth/google/callback` | none | Provider's redirect back — checks the `state` cookie, find-or-create the User (an existing account is only linked when the provider verified the email), then redirects into apps/web's `/oauth/callback?code=<one-time code>`; failures go to `/login?loi=<code>` |
 | POST | `/auth/oauth/exchange` | none | `{ code }` (single-use, 60 s) → access + refresh token, like login |
 | POST | `/auth/login` | none | Log in, returns access + refresh token; revokes the user's other session |
 | POST | `/auth/refresh` | refresh token | Rotate: returns a new access + refresh token pair; the old refresh token stops working. Re-presenting a rotated-out one revokes the session |

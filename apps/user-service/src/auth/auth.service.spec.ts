@@ -113,12 +113,12 @@ describe("AuthService", () => {
       expect(prisma.user.update.mock.calls[0][0].data).not.toHaveProperty("passwordHash");
     });
 
-    it("never lets an unverified (Facebook) email take over an existing account", async () => {
+    it("never lets an unverified email take over an existing account", async () => {
       prisma.user.findFirst.mockResolvedValue(null);
       prisma.user.findUnique.mockResolvedValue({ id: "u1", passwordHash: "owner-hash", emailVerifiedAt: null });
 
       await expect(
-        service.resolveOAuthUser("facebook", { oauthId: "f1", email: "a@test.com", fullName: "A", emailVerified: false }),
+        service.resolveOAuthUser("google", { ...googleProfile, email: "a@test.com", emailVerified: false }),
       ).rejects.toMatchObject({ code: "oauth_email_da_ton_tai" });
       expect(prisma.user.update).not.toHaveBeenCalled();
     });

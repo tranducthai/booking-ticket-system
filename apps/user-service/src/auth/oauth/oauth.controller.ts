@@ -2,12 +2,11 @@ import { Controller, Get, Logger, Query, Req, Res } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import { AuthService } from "../auth.service";
-import { FacebookOAuthService } from "./facebook-oauth.service";
 import { GoogleOAuthService } from "./google-oauth.service";
 import { OAuthErrorCode, OAuthLoginError } from "./oauth-errors";
 import { consumeOAuthState, issueOAuthState } from "./oauth-state";
 
-type Provider = "google" | "facebook";
+type Provider = "google";
 
 interface ProviderClient {
   isConfigured(): boolean;
@@ -17,7 +16,7 @@ interface ProviderClient {
 }
 
 /**
- * Two legs per provider, mirroring payment-service's gateway redirect
+ * Two legs per provider (only Google today), mirroring payment-service's gateway redirect
  * pattern: GET .../<provider> sends the browser to the provider's consent
  * screen, GET .../<provider>/callback is where it comes back with a `code`.
  *
@@ -35,7 +34,6 @@ export class OAuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly google: GoogleOAuthService,
-    private readonly facebook: FacebookOAuthService,
     private readonly config: ConfigService,
   ) {}
 
@@ -55,24 +53,8 @@ export class OAuthController {
     return this.handleCallback(req, res, "google", { code, state, error });
   }
 
-  @Get("facebook")
-  facebookRedirect(@Res() res: Response) {
-    this.redirectToProvider(res, "facebook");
-  }
-
-  @Get("facebook/callback")
-  facebookCallback(
-    @Query("code") code: string | undefined,
-    @Query("state") state: string | undefined,
-    @Query("error") error: string | undefined,
-    @Req() req: Request,
-    @Res() res: Response,
-  ) {
-    return this.handleCallback(req, res, "facebook", { code, state, error });
-  }
-
-  private client(provider: Provider): ProviderClient {
-    return provider === "google" ? this.google : this.facebook;
+  private client(_provider: Provider): ProviderClient {
+    return this.google;
   }
 
   private frontendUrl(): string {

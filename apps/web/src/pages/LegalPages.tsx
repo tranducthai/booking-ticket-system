@@ -163,7 +163,7 @@ export function PrivacyPage() {
           ]}
         />
         <p className="font-semibold text-ink-800">c) Dữ liệu từ dịch vụ đăng nhập bên thứ ba</p>
-        <p>Nếu bạn đăng nhập bằng Google hoặc Facebook, chúng tôi nhận email, họ tên và ảnh đại diện mà nhà cung cấp đó cho phép chia sẻ. Chúng tôi không nhận mật khẩu của bạn ở các dịch vụ này.</p>
+        <p>Nếu bạn đăng nhập bằng Google, chúng tôi nhận email, họ tên và ảnh đại diện mà Google cho phép chia sẻ. Chúng tôi không nhận mật khẩu Google của bạn.</p>
       </Clause>
 
       <Clause title="3. Mục đích sử dụng">
@@ -190,7 +190,7 @@ export function PrivacyPage() {
               <strong>Nhân viên soát vé:</strong> khi quét mã QR tại cổng thấy thông tin tài khoản của chủ vé (họ tên, ảnh đại diện, email, số điện thoại, ngày sinh, số CCCD) và lịch sử check-in.
             </>,
             <>
-              <strong>Nhà cung cấp dịch vụ:</strong> ngân hàng và đơn vị đối soát chuyển khoản, dịch vụ lưu trữ tệp, dịch vụ gửi email, nhà cung cấp đăng nhập Google/Facebook. Họ chỉ được xử lý dữ liệu theo yêu cầu của chúng tôi và cho mục đích nêu trên.
+              <strong>Nhà cung cấp dịch vụ:</strong> ngân hàng và đơn vị đối soát chuyển khoản, dịch vụ lưu trữ tệp, dịch vụ gửi email, nhà cung cấp đăng nhập Google. Họ chỉ được xử lý dữ liệu theo yêu cầu của chúng tôi và cho mục đích nêu trên.
             </>,
             <>
               <strong>Cơ quan nhà nước có thẩm quyền:</strong> khi có yêu cầu hợp pháp theo quy định pháp luật.

@@ -14,8 +14,8 @@ const MAX_AGE_MS = 10 * 60_000;
  * Both legs (/auth/<provider> and its callback) go through the same
  * api-gateway host, so the cookie set on the first comes back on the second.
  * SameSite=Lax is what lets it ride along on the provider's top-level
- * redirect back. Bound to the provider, so a Google state can't complete a
- * Facebook callback.
+ * redirect back. Bound to the provider, so a state issued for one provider can't
+ * complete another provider's callback.
  */
 export function issueOAuthState(res: Response, provider: string, secure: boolean): string {
   const state = randomBytes(24).toString("hex");

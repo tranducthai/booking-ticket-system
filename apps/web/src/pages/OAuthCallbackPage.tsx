@@ -6,7 +6,7 @@ import { PageSpinner } from "../components/ui/Spinner";
 import { roleHomePath } from "../lib/roleHome";
 
 /**
- * Landing page for GOOGLE_REDIRECT_URI/FACEBOOK_REDIRECT_URI's final hop —
+ * Landing page for GOOGLE_REDIRECT_URI's final hop —
  * user-service's OAuthController redirects here with ?code=<one-time code>
  * (never the tokens themselves). The code is single-use and valid for 60
  * seconds; POST /user/auth/oauth/exchange trades it for the same
