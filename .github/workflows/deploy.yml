@@ -1,0 +1,118 @@
+name: Deploy
+
+# Continuous delivery to the production server (infra/docker-compose.prod.yml behind a Cloudflare Tunnel).
+# Runs after CI passes on a push to develop (i.e. a merge), or by hand (Actions → Deploy → Run workflow):
+#   1. build the 11 images on GitHub's runners and push them to GHCR, tagged with the commit SHA + latest;
+#   2. join the Tailscale network, SSH to the server, check out that commit and run scripts/deploy-server.sh
+#      (pull images → prisma migrate deploy → restart what changed → check nothing crash-loops).
+#
+# Repository secrets:   TS_OAUTH_CLIENT_ID, TS_OAUTH_SECRET  (Tailscale OAuth client, scope auth_keys, tag:ci)
+#                       DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS
+# Repository variable:  DOMAIN (optional, default eventpass.ap.vn) — baked into the web builds.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  IMAGE_PREFIX: ghcr.io/${{ github.repository_owner }}/booking-ticket-system
+  DOMAIN: ${{ vars.DOMAIN || 'eventpass.ap.vn' }}
+
+jobs:
+  build:
+    # Only a green CI run of a push (a merge into develop) — not of a pull request.
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { name: api-gateway, dockerfile: apps/api-gateway/Dockerfile }
+          - { name: user-service, dockerfile: apps/user-service/Dockerfile }
+          - { name: event-service, dockerfile: apps/event-service/Dockerfile }
+          - { name: booking-service, dockerfile: apps/booking-service/Dockerfile }
+          - { name: payment-service, dockerfile: apps/payment-service/Dockerfile }
+          - { name: ticket-service, dockerfile: apps/ticket-service/Dockerfile }
+          - { name: notification-service, dockerfile: apps/notification-service/Dockerfile }
+          - { name: web, dockerfile: apps/web/Dockerfile, area: "" }
+          - { name: web-organization, dockerfile: apps/web/Dockerfile, area: organization }
+          - { name: web-admin, dockerfile: apps/web/Dockerfile, area: admin }
+          - { name: web-checker, dockerfile: apps/web/Dockerfile, area: checker }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          push: true
+          tags: |
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:${{ env.SHA }}
+            ${{ env.IMAGE_PREFIX }}-${{ matrix.name }}:latest
+          # Only the web Dockerfile reads these; the backend ones ignore them.
+          build-args: |
+            VITE_APP_AREA=${{ matrix.area }}
+            VITE_NOTIFICATION_WS_URL=https://ws-notify.${{ env.DOMAIN }}
+            VITE_EVENT_WS_URL=https://ws-event.${{ env.DOMAIN }}
+            VITE_CUSTOMER_URL=https://${{ env.DOMAIN }}
+            VITE_ORGANIZATION_URL=https://org.${{ env.DOMAIN }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Join the Tailscale network
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: SSH key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      - name: Update the server
+        env:
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          USER: ${{ secrets.DEPLOY_USER }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          # The token goes over stdin (never on a command line); the checkout happens first so the
+          # new commit's deploy script, compose files and migrations are the ones used.
+          printf '%s' "$GHCR_TOKEN" | ssh -o BatchMode=yes -o ServerAliveInterval=15 "$USER@$HOST" \
+            "set -e; cd ~/booking-ticket-system && git fetch --quiet origin develop && git checkout --quiet develop && git reset --quiet --hard $SHA && bash scripts/deploy-server.sh $SHA $ACTOR"

@@ -4,6 +4,9 @@
 #   docker compose -f infra/docker-compose.yml -f infra/docker-compose.apps.yml \
 #     -f infra/docker-compose.prod.yml up -d
 #
+# The app images come from GHCR, built by .github/workflows/deploy.yml (IMAGE_TAG = commit SHA, default latest);
+# scripts/deploy-server.sh pulls and restarts them. `build:` still works for a local build of the same tags.
+#
 # Values come from infra/.env on the server (never committed):
 #   DOMAIN=eventpass.ap.vn
 #   TUNNEL_TOKEN=...            # Cloudflare Zero Trust → Tunnels → the tunnel's token
@@ -50,6 +53,7 @@ services:
   mailpit: { ports: !reset [] }
 
   user-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-user-service:${IMAGE_TAG:-latest}
     ports: !reset []
     environment:
       <<: *public-urls
@@ -58,12 +62,15 @@ services:
       GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/user/auth/google/callback
 
   event-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-event-service:${IMAGE_TAG:-latest}
     ports: !reset []
 
   booking-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-booking-service:${IMAGE_TAG:-latest}
     ports: !reset []
 
   payment-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-payment-service:${IMAGE_TAG:-latest}
     ports: !reset []
     environment:
       FRONTEND_URL: https://${DOMAIN}
@@ -76,9 +83,11 @@ services:
       PAYPAL_CANCEL_URL: https://${DOMAIN}/checkout
 
   ticket-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-ticket-service:${IMAGE_TAG:-latest}
     ports: !reset []
 
   notification-service:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-notification-service:${IMAGE_TAG:-latest}
     ports: !reset []
     environment:
       <<: *public-urls
@@ -90,24 +99,29 @@ services:
       SMTP_FROM: ${SMTP_FROM:?set in infra/.env}
 
   api-gateway:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-api-gateway:${IMAGE_TAG:-latest}
     ports: !reset []
     environment:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
       CORS_ORIGIN: *web-origins
 
   web:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web:${IMAGE_TAG:-latest}
     ports: !reset []
     build:
       args: *web-args
   web-organization:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-organization:${IMAGE_TAG:-latest}
     ports: !reset []
     build:
       args: *web-args
   web-admin:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-admin:${IMAGE_TAG:-latest}
     ports: !reset []
     build:
       args: *web-args
   web-checker:
+    image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-checker:${IMAGE_TAG:-latest}
     ports: !reset []
     build:
       args: *web-args
