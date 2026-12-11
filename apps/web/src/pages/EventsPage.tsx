@@ -8,6 +8,7 @@ import { EventFilters, type Filters } from "../components/events/EventFilters";
 import { EmptyState } from "../components/ui/EmptyState";
 import { useFavorites } from "../hooks/useFavorites";
 import { notEndedFrom } from "../lib/notEnded";
+import { tr } from "../i18n";
 
 export function EventsPage() {
   const [params, setParams] = useSearchParams();
@@ -65,9 +66,9 @@ export function EventsPage() {
   }
 
   const title = useMemo(() => {
-    if (keyword) return `Kết quả cho "${keyword}"`;
+    if (keyword) return tr("Kết quả cho \"{{keyword}}\"", { keyword: keyword });
     if (activeCategory) return activeCategory.name;
-    return "Tất cả sự kiện";
+    return tr("Tất cả sự kiện");
   }, [keyword, activeCategory]);
 
   function selectCategory(slug?: string) {
@@ -87,10 +88,10 @@ export function EventsPage() {
 
   return (
     <div className="container-page py-10">
-      <h1 className="text-3xl">Khám phá sự kiện</h1>
+      <h1 className="text-3xl">{tr("Khám phá sự kiện")}</h1>
 
       <form onSubmit={submitSearch} className="mt-5 max-w-lg sm:hidden">
-        <input value={keywordInput} onChange={(e) => setKeywordInput(e.target.value)} placeholder="Tìm sự kiện..." className="input" />
+        <input value={keywordInput} onChange={(e) => setKeywordInput(e.target.value)} placeholder={tr("Tìm sự kiện...")} className="input" />
       </form>
 
       {/* Categories on the left, the two filter blocks on the same line. */}
@@ -105,7 +106,7 @@ export function EventsPage() {
         <h2 className="text-lg font-bold text-ink-700">{title}</h2>
         {data && (
           <span className="text-sm text-ink-400">
-            {data.data.length} sự kiện{data.hasMore ? "+" : ""}
+            {data.data.length}{" "}{tr("sự kiện")}{data.hasMore ? "+" : ""}
           </span>
         )}
       </div>
@@ -125,7 +126,7 @@ export function EventsPage() {
 
       {!isLoading && data?.data.length === 0 && (
         <div className="mt-8">
-          <EmptyState title="Không tìm thấy sự kiện phù hợp" description="Thử một từ khóa hoặc danh mục khác." />
+          <EmptyState title={tr("Không tìm thấy sự kiện phù hợp")} description={tr("Thử một từ khóa hoặc danh mục khác.")} />
         </div>
       )}
     </div>

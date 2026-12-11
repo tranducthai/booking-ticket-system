@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 /** Page numbers around the current one: 1 … 4 5 [6] 7 8 … 20 — always the first, the last and a window of five. */
 function pageWindow(page: number, pages: number): Array<number | "gap-left" | "gap-right"> {
   if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
@@ -33,11 +34,11 @@ export function Pagination({ page, pages, onChange, className = "" }: { page: nu
   if (pages <= 1) return null;
   const go = (p: number) => onChange(Math.min(pages, Math.max(1, p)));
   return (
-    <nav aria-label="Phân trang" className={`flex flex-wrap items-center justify-center gap-1 ${className}`}>
-      <PageButton label="Trang đầu" disabled={page <= 1} onClick={() => go(1)}>
+    <nav aria-label={tr("Phân trang")} className={`flex flex-wrap items-center justify-center gap-1 ${className}`}>
+      <PageButton label={tr("Trang đầu")} disabled={page <= 1} onClick={() => go(1)}>
         «
       </PageButton>
-      <PageButton label="Trang trước" disabled={page <= 1} onClick={() => go(page - 1)}>
+      <PageButton label={tr("Trang trước")} disabled={page <= 1} onClick={() => go(page - 1)}>
         ‹
       </PageButton>
       {pageWindow(page, pages).map((p) =>
@@ -51,10 +52,10 @@ export function Pagination({ page, pages, onChange, className = "" }: { page: nu
           </span>
         ),
       )}
-      <PageButton label="Trang sau" disabled={page >= pages} onClick={() => go(page + 1)}>
+      <PageButton label={tr("Trang sau")} disabled={page >= pages} onClick={() => go(page + 1)}>
         ›
       </PageButton>
-      <PageButton label="Trang cuối" disabled={page >= pages} onClick={() => go(pages)}>
+      <PageButton label={tr("Trang cuối")} disabled={page >= pages} onClick={() => go(pages)}>
         »
       </PageButton>
     </nav>

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { eventsApi } from "../../api/events";
+import { tr } from "../../i18n";
 
 /**
  * Global secondary nav bar under the header, like Ticketbox's own — always
@@ -29,7 +30,7 @@ export function CategoryNavBar() {
                   : "bg-white text-ink-700 ring-ink-200 hover:text-night-900 hover:ring-ink-400"
               }`}
             >
-              {c.name}
+              {tr(c.name)}
             </Link>
           );
         })}

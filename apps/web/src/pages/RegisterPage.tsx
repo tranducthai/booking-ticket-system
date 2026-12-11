@@ -7,6 +7,7 @@ import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA } from "../lib/area";
 import { check, digitsOnly, normalizePhone, rules } from "../lib/validation";
+import { tr } from "../i18n";
 
 /** user-service SignupService only sends one email per address per minute. */
 const RESEND_COOLDOWN_S = 60;
@@ -42,7 +43,7 @@ export function RegisterPage() {
       setSent(data);
       setCooldown(RESEND_COOLDOWN_S);
     } catch (err) {
-      setError(apiErrorMessage(err, "Không thể đăng ký — vui lòng kiểm tra lại thông tin."));
+      setError(apiErrorMessage(err, tr("Không thể đăng ký — vui lòng kiểm tra lại thông tin.")));
     } finally {
       setLoading(false);
     }
@@ -56,14 +57,14 @@ export function RegisterPage() {
         rules.personName(form.fullName),
         rules.email(form.email),
         rules.phone(form.phone, organizer),
-        !organizer && !/^\d{12}$/.test(form.nationalId) ? "Số CCCD gồm đúng 12 chữ số" : null,
-        !organizer && !form.dateOfBirth ? "Vui lòng nhập ngày sinh" : null,
-        !organizer && (form.dateOfBirth > new Date().toISOString().slice(0, 10) || form.dateOfBirth < "1900-01-01") ? "Ngày sinh không hợp lệ" : null,
+        !organizer && !/^\d{12}$/.test(form.nationalId) ? tr("Số CCCD gồm đúng 12 chữ số") : null,
+        !organizer && !form.dateOfBirth ? tr("Vui lòng nhập ngày sinh") : null,
+        !organizer && (form.dateOfBirth > new Date().toISOString().slice(0, 10) || form.dateOfBirth < "1900-01-01") ? tr("Ngày sinh không hợp lệ") : null,
         rules.password(form.password),
         rules.confirm(form.confirm, form.password),
       );
     } catch (err) {
-      setError(apiErrorMessage(err, "Vui lòng kiểm tra lại thông tin."));
+      setError(apiErrorMessage(err, tr("Vui lòng kiểm tra lại thông tin.")));
       return;
     }
     void send({
@@ -78,17 +79,16 @@ export function RegisterPage() {
 
   if (sent) {
     return (
-      <AuthCard title="Kiểm tra hộp thư của bạn" subtitle="Còn một bước nữa: xác nhận email để kích hoạt tài khoản.">
+      <AuthCard title={tr("Kiểm tra hộp thư của bạn")} subtitle={tr("Còn một bước nữa: xác nhận email để kích hoạt tài khoản.")}>
         <div className="space-y-4 text-sm text-ink-600">
           <p>
-            Chúng tôi đã gửi email tới <strong className="text-ink-900">{sent.email}</strong>. Bấm <strong>“Xác nhận email”</strong> trong email để kích hoạt tài
-            khoản, sau đó đăng nhập bằng email và mật khẩu bạn vừa đặt. Liên kết có hiệu lực trong 24 giờ.
+            {tr("Chúng tôi đã gửi email tới")}{" "}<strong className="text-ink-900">{sent.email}</strong>{tr(". Bấm")}{" "}<strong>{tr("“Xác nhận email”")}</strong>{" "}{tr("trong email để kích hoạt tài khoản, sau đó đăng nhập bằng email và mật khẩu bạn vừa đặt. Liên kết có hiệu lực trong 24 giờ.")}
           </p>
-          {organizer && AREA !== "organization" && <p>Tài khoản ban tổ chức đăng nhập trên trang dành cho ban tổ chức; liên kết trong email sẽ mở trang đó.</p>}
-          <p className="text-ink-500">Không thấy email? Hãy kiểm tra thư mục Spam / Quảng cáo.</p>
+          {organizer && AREA !== "organization" && <p>{tr("Tài khoản ban tổ chức đăng nhập trên trang dành cho ban tổ chức; liên kết trong email sẽ mở trang đó.")}</p>}
+          <p className="text-ink-500">{tr("Không thấy email? Hãy kiểm tra thư mục Spam / Quảng cáo.")}</p>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-600">{error}</p>}
           <button type="button" disabled={loading || cooldown > 0} onClick={() => void send(sent)} className="btn-secondary w-full rounded-xl py-3">
-            {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : loading ? "Đang gửi..." : "Gửi lại email"}
+            {cooldown > 0 ? tr("Gửi lại sau {{cooldown}}s", { cooldown: cooldown }) : loading ? tr("Đang gửi...") : tr("Gửi lại email")}
           </button>
           <button
             type="button"
@@ -98,7 +98,7 @@ export function RegisterPage() {
             }}
             className="w-full text-center font-semibold text-brand-600 hover:underline"
           >
-            Sửa thông tin đăng ký
+            {tr("Sửa thông tin đăng ký")}
           </button>
         </div>
       </AuthCard>
@@ -107,15 +107,15 @@ export function RegisterPage() {
 
   return (
     <AuthCard
-      title="Tạo tài khoản"
-      subtitle={organizer ? "Đăng ký để tạo và bán vé sự kiện của bạn trên EventPass." : "Đăng ký để mua vé, thanh toán, và lưu vé điện tử của bạn."}
+      title={tr("Tạo tài khoản")}
+      subtitle={organizer ? tr("Đăng ký để tạo và bán vé sự kiện của bạn trên EventPass.") : tr("Đăng ký để mua vé, thanh toán, và lưu vé điện tử của bạn.")}
     >
       {/* Buyers' site offers both; an organizer's confirmation link opens on the organizers' site. */}
-      <div className={`mb-5 grid-cols-2 gap-2 ${AREA === "customer" ? "grid" : "hidden"}`} role="radiogroup" aria-label="Loại tài khoản">
+      <div className={`mb-5 grid-cols-2 gap-2 ${AREA === "customer" ? "grid" : "hidden"}`} role="radiogroup" aria-label={tr("Loại tài khoản")}>
         {(
           [
-            ["CUSTOMER", "Người mua vé", "Mua vé điện tử"],
-            ["ORGANIZER", "Ban tổ chức", "Tạo & bán vé sự kiện"],
+            ["CUSTOMER", tr("Người mua vé"), tr("Mua vé điện tử")],
+            ["ORGANIZER", tr("Ban tổ chức"), tr("Tạo & bán vé sự kiện")],
           ] as const
         ).map(([value, label, hint]) => (
           <button
@@ -136,7 +136,7 @@ export function RegisterPage() {
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className="label" htmlFor="reg-name">
-            {organizer ? "Tên nhà tổ chức" : "Họ và tên"}
+            {organizer ? tr("Tên nhà tổ chức") : tr("Họ và tên")}
           </label>
           <input id="reg-name" required maxLength={100} autoComplete="name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input" />
         </div>
@@ -145,12 +145,12 @@ export function RegisterPage() {
             Email
           </label>
           <input id="reg-email" type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input" />
-          <p className="mt-1 text-xs text-ink-400">Chúng tôi sẽ gửi email xác nhận tới địa chỉ này.</p>
+          <p className="mt-1 text-xs text-ink-400">{tr("Chúng tôi sẽ gửi email xác nhận tới địa chỉ này.")}</p>
         </div>
         <div>
           <label className="label" htmlFor="reg-phone">
-            {organizer ? "Số điện thoại liên hệ" : "Số điện thoại"}
-            {!organizer && <span className="font-normal text-ink-400"> (không bắt buộc)</span>}
+            {organizer ? tr("Số điện thoại liên hệ") : tr("Số điện thoại")}
+            {!organizer && <span className="font-normal text-ink-400">{" "}{tr("(không bắt buộc)")}</span>}
           </label>
           <input
             id="reg-phone"
@@ -168,7 +168,7 @@ export function RegisterPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="reg-cccd">
-                Số CCCD
+                {tr("Số CCCD")}
               </label>
               <input
                 id="reg-cccd"
@@ -182,7 +182,7 @@ export function RegisterPage() {
             </div>
             <div>
               <label className="label" htmlFor="reg-dob">
-                Ngày sinh
+                {tr("Ngày sinh")}
               </label>
               <input
                 id="reg-dob"
@@ -195,35 +195,35 @@ export function RegisterPage() {
                 className="input"
               />
             </div>
-            <p className="-mt-2 text-xs text-ink-400 sm:col-span-2">Số CCCD được in vào mã QR trên vé để soát vé tại cổng.</p>
+            <p className="-mt-2 text-xs text-ink-400 sm:col-span-2">{tr("Số CCCD được in vào mã QR trên vé để soát vé tại cổng.")}</p>
           </div>
         )}
         <div>
           <label className="label" htmlFor="reg-password">
-            Mật khẩu
+            {tr("Mật khẩu")}
           </label>
           <PasswordInput id="reg-password" required minLength={12} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          <p className="mt-1 text-xs text-ink-400">Ít nhất 12 ký tự, có chữ hoa và số.</p>
+          <p className="mt-1 text-xs text-ink-400">{tr("Ít nhất 12 ký tự, có chữ hoa và số.")}</p>
         </div>
         <div>
           <label className="label" htmlFor="reg-confirm">
-            Nhập lại mật khẩu
+            {tr("Nhập lại mật khẩu")}
           </label>
           <PasswordInput id="reg-confirm" required autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} />
-          {form.confirm && form.confirm !== form.password && <p className="mt-1 text-xs text-red-600">Mật khẩu nhập lại không khớp</p>}
+          {form.confirm && form.confirm !== form.password && <p className="mt-1 text-xs text-red-600">{tr("Mật khẩu nhập lại không khớp")}</p>}
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={loading} className="btn-primary w-full rounded-xl py-3 text-base">
-          {loading ? "Đang gửi..." : organizer ? "Đăng ký ban tổ chức" : "Đăng ký"}
+          {loading ? tr("Đang gửi...") : organizer ? tr("Đăng ký ban tổ chức") : tr("Đăng ký")}
         </button>
       </form>
       <div className="mt-4">
         <OAuthButtons />
       </div>
       <p className="mt-6 text-center text-sm text-ink-500">
-        Đã có tài khoản?{" "}
+        {tr("Đã có tài khoản?")}{" "}
         <Link to="/login" className="font-semibold text-brand-600 hover:underline">
-          Đăng nhập
+          {tr("Đăng nhập")}
         </Link>
       </p>
     </AuthCard>

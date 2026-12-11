@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { AREA } from "../../lib/area";
+import { tr } from "../../i18n";
 
 // Each site speaks to its own kind of account: buyers hear about buying, organizers about running events.
 const PERKS_BY_AREA = {
@@ -45,7 +46,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
                     <path d="M5 13l4 4L19 7" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </span>
-                {p}
+                {tr(p)}
               </li>
             ))}
           </ul>

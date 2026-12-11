@@ -4,6 +4,7 @@ import type { EventItem } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { ORGANIZATION_URL } from "../../lib/area";
 import { formatDayMonth } from "../../lib/format";
+import { tr } from "../../i18n";
 
 /** id of the homepage section "Khám phá sự kiện" scrolls to (pages/HomePage.tsx). */
 export const HOME_EVENTS_ANCHOR = "upcoming-events";
@@ -36,15 +37,15 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
       <div className={`container-page relative grid items-center gap-12 py-12 sm:py-16 lg:min-h-[500px] ${fanned.length ? "lg:grid-cols-[1fr_minmax(0,520px)]" : ""}`}>
         <div className="max-w-xl">
           <h1 className="text-[2.1rem] font-extrabold leading-[1.12] !text-white sm:text-5xl sm:leading-[1.08]">
-            Tìm sự kiện, mua vé điện tử trong vài phút
+            {tr("Tìm sự kiện, mua vé điện tử trong vài phút")}
           </h1>
           <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
-            Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.
+            {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.")}
           </p>
 
           <form onSubmit={search} role="search" className="mt-8 flex max-w-lg gap-2 rounded-2xl bg-white p-1.5 shadow-xl shadow-black/20">
             <label htmlFor="hero-search" className="sr-only">
-              Tìm sự kiện
+              {tr("Tìm sự kiện")}
             </label>
             <svg viewBox="0 0 24 24" fill="none" aria-hidden className="ml-3 h-5 w-5 shrink-0 self-center text-ink-400">
               <circle cx="11" cy="11" r="6.5" stroke="currentColor" strokeWidth="1.8" />
@@ -54,24 +55,24 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
               id="hero-search"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="Tên sự kiện, nghệ sĩ, địa điểm"
+              placeholder={tr("Tên sự kiện, nghệ sĩ, địa điểm")}
               className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] text-ink-900 placeholder:text-ink-400 focus:outline-none"
             />
             <button type="submit" className="btn-primary shrink-0 rounded-xl px-5 shadow-none">
-              Tìm vé
+              {tr("Tìm vé")}
             </button>
           </form>
 
           <p className="mt-6 text-sm text-white/60">
-            Bạn tổ chức sự kiện?{" "}
+            {tr("Bạn tổ chức sự kiện?")}{" "}
             <Link to={createHref} className="font-semibold text-gold-400 underline-offset-4 hover:underline">
-              Tạo sự kiện và bán vé
+              {tr("Tạo sự kiện và bán vé")}
             </Link>
           </p>
         </div>
 
         {fanned.length > 0 && (
-          <div className="relative hidden h-[400px] lg:block" aria-label="Sự kiện sắp diễn ra">
+          <div className="relative hidden h-[400px] lg:block" aria-label={tr("Sự kiện sắp diễn ra")}>
             {fanned.map((event, i) => (
               <HeroTicket key={event.id} event={event} slot={fanned.length === 1 ? 1 : fanned.length === 2 ? i * 2 : i} />
             ))}

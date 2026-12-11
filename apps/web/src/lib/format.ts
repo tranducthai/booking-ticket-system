@@ -1,10 +1,12 @@
+import { currentLang, currentLocale } from "../i18n";
+
 export function formatVnd(amount: string | number): string {
   const n = typeof amount === "string" ? Number(amount) : amount;
-  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n);
+  return new Intl.NumberFormat(currentLocale(), { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(n);
 }
 
 export function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString("vi-VN", {
+  return new Date(iso).toLocaleString(currentLocale(), {
     weekday: "short",
     day: "2-digit",
     month: "2-digit",
@@ -19,16 +21,16 @@ export function formatDateTimeRange(startIso: string, endIso: string): string {
   const start = new Date(startIso);
   const end = new Date(endIso);
   if (start.toDateString() !== end.toDateString()) return `${formatDateTime(startIso)} – ${formatDateTime(endIso)}`;
-  const hhmm = (d: Date) => d.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  const day = start.toLocaleDateString("vi-VN", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  const hhmm = (d: Date) => d.toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" });
+  const day = start.toLocaleDateString(currentLocale(), { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
   return `${hhmm(start)} – ${hhmm(end)} ${day}`;
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+  return new Date(iso).toLocaleDateString(currentLocale(), { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 export function formatDayMonth(iso: string): { day: string; month: string } {
   const d = new Date(iso);
-  return { day: String(d.getDate()).padStart(2, "0"), month: `Thg ${d.getMonth() + 1}` };
+  return { day: String(d.getDate()).padStart(2, "0"), month: currentLang() === "en" ? d.toLocaleDateString("en-US", { month: "short" }) : `Thg ${d.getMonth() + 1}` };
 }

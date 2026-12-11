@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 import { artistsApi } from "../../api/artists";
+import { tr, currentLocale } from "../../i18n";
 
 const SUGGEST_LIMIT = 5;
 
@@ -76,7 +77,7 @@ export function HeaderSearch() {
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => e.key === "Escape" && close()}
-            placeholder="Tìm sự kiện, nghệ sĩ, địa điểm..."
+            placeholder={tr("Tìm sự kiện, nghệ sĩ, địa điểm...")}
             className="input rounded-full bg-white pl-10 shadow-sm ring-ink-200"
             autoComplete="off"
           />
@@ -86,14 +87,14 @@ export function HeaderSearch() {
       {showPanel && (
         <div className="absolute left-0 right-0 top-12 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-ink-100 bg-white p-2 shadow-card">
           {loading && eventList.length === 0 && artistList.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-ink-500">Đang tìm…</p>
+            <p className="px-3 py-3 text-sm text-ink-500">{tr("Đang tìm…")}</p>
           ) : eventList.length === 0 && artistList.length === 0 ? (
-            <p className="px-3 py-3 text-sm text-ink-500">Không tìm thấy kết quả cho “{debounced}”.</p>
+            <p className="px-3 py-3 text-sm text-ink-500">{tr("Không tìm thấy kết quả cho “")}{debounced}”.</p>
           ) : (
             <>
               {artistList.length > 0 && (
                 <section>
-                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">Nghệ sĩ</p>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">{tr("Nghệ sĩ")}</p>
                   {artistList.map((a) => (
                     <Link
                       key={a.id}
@@ -115,7 +116,7 @@ export function HeaderSearch() {
               )}
               {eventList.length > 0 && (
                 <section>
-                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">Sự kiện</p>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">{tr("Sự kiện")}</p>
                   {eventList.map((ev) => (
                     <Link
                       key={ev.id}
@@ -131,7 +132,7 @@ export function HeaderSearch() {
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-ink-800">{ev.title}</span>
                         <span className="block truncate text-xs text-ink-500">
-                          {new Date(ev.startTime).toLocaleDateString("vi-VN")}
+                          {new Date(ev.startTime).toLocaleDateString(currentLocale())}
                           {ev.venueName ? ` · ${ev.venueName}` : ""}
                         </span>
                       </span>
@@ -146,7 +147,7 @@ export function HeaderSearch() {
             onClick={close}
             className="mt-1 block rounded-xl border-t border-ink-100 px-3 py-2.5 text-sm font-semibold text-brand-600 hover:bg-brand-50"
           >
-            Xem tất cả kết quả cho “{keyword.trim()}” →
+            {tr("Xem tất cả kết quả cho “")}{keyword.trim()}” →
           </Link>
         </div>
       )}

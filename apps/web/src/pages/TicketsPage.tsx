@@ -11,6 +11,7 @@ import { EMPTY_FILTER, inDateRange, ListFilters } from "../components/ui/ListFil
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange, formatVnd } from "../lib/format";
 import { orderItemLabel } from "../lib/orderTickets";
+import { tr } from "../i18n";
 
 type Tab = "upcoming" | "ended" | "canceled";
 
@@ -91,7 +92,7 @@ export function TicketsPage() {
   const filterActive = !!(filter.subject || filter.from || filter.to);
 
   return (
-    <AccountLayout title="Vé của tôi" crumbs={[{ label: "Giao dịch của tôi", to: "/my-tickets" }, { label: "Vé của tôi" }]}>
+    <AccountLayout title={tr("Vé của tôi")} crumbs={[{ label: tr("Giao dịch của tôi"), to: "/my-tickets" }, { label: tr("Vé của tôi") }]}>
       <div className="grid grid-cols-3 gap-2">
         {TABS.map((t) => (
           <button
@@ -102,7 +103,7 @@ export function TicketsPage() {
               tab === t.key ? "bg-brand-500 text-white" : "bg-ink-100 text-ink-500 hover:bg-ink-200"
             }`}
           >
-            {t.label}
+            {tr(t.label)}
           </button>
         ))}
       </div>
@@ -111,11 +112,11 @@ export function TicketsPage() {
         <ListFilters
           value={filter}
           onChange={setFilter}
-          subjectLabel="Sự kiện"
-          subjectAll="Tất cả sự kiện"
+          subjectLabel={tr("Sự kiện")}
+          subjectAll={tr("Tất cả sự kiện")}
           subjects={eventOptions}
-          dateLabel="Ngày diễn ra"
-          toLabel="Ngày kết thúc"
+          dateLabel={tr("Ngày diễn ra")}
+          toLabel={tr("Ngày kết thúc")}
         />
       </div>
 
@@ -123,10 +124,10 @@ export function TicketsPage() {
         {isLoading ? (
           <PageSpinner />
         ) : filtered.length === 0 && filterActive ? (
-          <p className="py-10 text-center text-sm text-ink-500">Không có vé nào khớp bộ lọc</p>
+          <p className="py-10 text-center text-sm text-ink-500">{tr("Không có vé nào khớp bộ lọc")}</p>
         ) : filtered.length === 0 ? (
           tab === "canceled" ? (
-            <p className="py-10 text-center text-sm text-ink-500">Bạn chưa hủy vé nào</p>
+            <p className="py-10 text-center text-sm text-ink-500">{tr("Bạn chưa hủy vé nào")}</p>
           ) : (
             <EmptyTickets />
           )
@@ -171,7 +172,7 @@ function OrderTicketCard({
         {start ? (
           <>
             <span className="text-3xl font-extrabold leading-none">{String(start.getDate()).padStart(2, "0")}</span>
-            <span className="mt-1 text-xs font-semibold text-brand-300">Tháng {start.getMonth() + 1}</span>
+            <span className="mt-1 text-xs font-semibold text-brand-300">{tr("Tháng")}{" "}{start.getMonth() + 1}</span>
             <span className="text-xs text-white/60">{start.getFullYear()}</span>
           </>
         ) : (
@@ -187,32 +188,32 @@ function OrderTicketCard({
               {event.title}
             </Link>
           ) : (
-            <span className="font-bold text-ink-500">Sự kiện không còn hiển thị</span>
+            <span className="font-bold text-ink-500">{tr("Sự kiện không còn hiển thị")}</span>
           )}
           {canceledView ? (
-            <Badge tone="danger">Đã hủy</Badge>
+            <Badge tone="danger">{tr("Đã hủy")}</Badge>
           ) : (
-            <Badge tone={STATUS_TONE[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
+            <Badge tone={STATUS_TONE[order.status]}>{tr(ORDER_STATUS_LABEL[order.status])}</Badge>
           )}
         </div>
 
         <div className="mt-2 space-y-1 text-sm text-ink-600">
           <p>
-            Giá tiền: <span className="font-semibold text-ink-800">{formatVnd(order.totalAmount)}</span>
+            {tr("Giá tiền:")}{" "}<span className="font-semibold text-ink-800">{formatVnd(order.totalAmount)}</span>
           </p>
           {event && (
             <>
               <p>
                 {formatDateTimeRange(event.startTime, event.endTime)}
               </p>
-              <p className="truncate">{event.isOnline ? `Sự kiện trực tuyến · ${event.venueName}` : `${event.venueName} · ${event.venueAddress}`}</p>
+              <p className="truncate">{event.isOnline ? tr("Sự kiện trực tuyến · {{venueName}}", { venueName: event.venueName }) : `${event.venueName} · ${event.venueAddress}`}</p>
             </>
           )}
         </div>
 
         {canceledView && (
           <p className="mt-2 text-sm text-ink-600">
-            Vé đã hủy:{" "}
+            {tr("Vé đã hủy:")}{" "}
             <span className="font-semibold text-ink-800">
               {order.items
                 .filter((i) => {
@@ -228,7 +229,7 @@ function OrderTicketCard({
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className="flex-1" />
           <Link to={`/orders/${order.id}`} className="text-sm font-semibold text-brand-600 hover:underline">
-            Chi tiết giao dịch →
+            {tr("Chi tiết giao dịch →")}
           </Link>
         </div>
       </div>
@@ -260,9 +261,9 @@ function EmptyTickets() {
           <rect x="25" y="60" width="9" height="12" rx="4" fill="#b8860b" />
         </g>
       </svg>
-      <p className="mt-4 text-sm text-ink-500">Bạn chưa có vé nào</p>
+      <p className="mt-4 text-sm text-ink-500">{tr("Bạn chưa có vé nào")}</p>
       <Link to="/events" className="btn-primary mt-5 px-6">
-        Mua vé ngay
+        {tr("Mua vé ngay")}
       </Link>
     </div>
   );

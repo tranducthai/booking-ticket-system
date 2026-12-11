@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 /** Value of the account-list filter bar: one "what" (event / artist) and a date range, all optional. */
 export interface ListFilterValue {
   subject: string;
@@ -63,7 +64,7 @@ export function ListFilters({
       {active && (
         <div className="mt-2 text-right">
           <button type="button" onClick={() => onChange(EMPTY_FILTER)} className="text-xs font-semibold text-brand-600 hover:underline">
-            Xóa bộ lọc
+            {tr("Xóa bộ lọc")}
           </button>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { tr, currentLocale } from "../i18n";
 /**
  * Client-side form checks — the same rules the backend enforces
  * (user-service common/validators.ts, event-service common/validators.ts and
@@ -27,55 +28,55 @@ export function normalizePhone(value: string): string {
 }
 
 export const rules = {
-  required: (value: string, label: string) => (value.trim() ? null : `Vui lòng nhập ${label}`),
+  required: (value: string, label: string) => (value.trim() ? null : tr("Vui lòng nhập {{label}}", { label: label })),
 
   length: (value: string, label: string, min: number, max: number) => {
     const n = value.trim().length;
-    return n < min || n > max ? `${label} từ ${min} đến ${max} ký tự` : null;
+    return n < min || n > max ? tr("{{label}} từ {{min}} đến {{max}} ký tự", { label: label, min: min, max: max }) : null;
   },
 
-  email: (value: string) => (EMAIL.test(value.trim()) && value.trim().length <= 254 ? null : "Email không đúng định dạng"),
+  email: (value: string) => (EMAIL.test(value.trim()) && value.trim().length <= 254 ? null : tr("Email không đúng định dạng")),
 
   /** Optional unless `required`: empty passes. */
   phone: (value: string, required = false) => {
     const v = normalizePhone(value);
-    if (!v) return required ? "Vui lòng nhập số điện thoại" : null;
-    return VN_PHONE.test(v) ? null : "Số điện thoại không hợp lệ";
+    if (!v) return required ? tr("Vui lòng nhập số điện thoại") : null;
+    return VN_PHONE.test(v) ? null : tr("Số điện thoại không hợp lệ");
   },
 
   personName: (value: string) => {
     const v = value.trim().replace(/\s+/g, " ");
-    if (v.length < 2 || v.length > 100) return "Họ tên từ 2 đến 100 ký tự";
-    return PERSON_NAME.test(v) ? null : "Họ tên chỉ gồm chữ cái và khoảng trắng";
+    if (v.length < 2 || v.length > 100) return tr("Họ tên từ 2 đến 100 ký tự");
+    return PERSON_NAME.test(v) ? null : tr("Họ tên chỉ gồm chữ cái và khoảng trắng");
   },
 
-  password: (value: string) => (PASSWORD.test(value) ? null : "Mật khẩu ít nhất 12 ký tự, có chữ hoa và số"),
+  password: (value: string) => (PASSWORD.test(value) ? null : tr("Mật khẩu ít nhất 12 ký tự, có chữ hoa và số")),
 
-  confirm: (value: string, original: string) => (value === original ? null : "Mật khẩu nhập lại không khớp"),
+  confirm: (value: string, original: string) => (value === original ? null : tr("Mật khẩu nhập lại không khớp")),
 
   /** Whole number in [min, max]; `optional` lets "" through. */
   int: (value: string, label: string, min: number, max: number, optional = false) => {
     if (value === "" && optional) return null;
     const n = Number(value);
-    if (value === "" || !Number.isInteger(n)) return `${label} phải là số nguyên`;
-    if (n < min || n > max) return `${label} từ ${min.toLocaleString("vi-VN")} đến ${max.toLocaleString("vi-VN")}`;
+    if (value === "" || !Number.isInteger(n)) return tr("{{label}} phải là số nguyên", { label: label });
+    if (n < min || n > max) return tr("{{label}} từ {{v1}} đến {{v2}}", { label: label, v1: min.toLocaleString(currentLocale()), v2: max.toLocaleString(currentLocale()) });
     return null;
   },
 
   /** VND amount: whole number, 0..1 tỷ by default. */
   money: (value: string, label: string, min = 0, max = 1_000_000_000) => {
     const n = Number(value);
-    if (value === "" || !Number.isFinite(n)) return `Vui lòng nhập ${label}`;
-    if (!Number.isInteger(n)) return `${label} phải là số nguyên (đồng)`;
-    if (n < min) return min === 0 ? `${label} không được âm` : `${label} tối thiểu ${min.toLocaleString("vi-VN")}đ`;
-    if (n > max) return `${label} tối đa ${max.toLocaleString("vi-VN")}đ`;
+    if (value === "" || !Number.isFinite(n)) return tr("Vui lòng nhập {{label}}", { label: label });
+    if (!Number.isInteger(n)) return tr("{{label}} phải là số nguyên (đồng)", { label: label });
+    if (n < min) return min === 0 ? tr("{{label}} không được âm", { label: label }) : tr("{{label}} tối thiểu {{v1}}đ", { label: label, v1: min.toLocaleString(currentLocale()) });
+    if (n > max) return tr("{{label}} tối đa {{v1}}đ", { label: label, v1: max.toLocaleString(currentLocale()) });
     return null;
   },
 
   /** A datetime-local value that must be later than now. */
   future: (value: string, label: string) => {
-    if (!value) return `Vui lòng chọn ${label}`;
-    return new Date(value).getTime() > Date.now() ? null : `${label} phải sau thời điểm hiện tại`;
+    if (!value) return tr("Vui lòng chọn {{label}}", { label: label });
+    return new Date(value).getTime() > Date.now() ? null : tr("{{label}} phải sau thời điểm hiện tại", { label: label });
   },
 
   /** `later` must be strictly after `earlier` (skipped if either is empty). */

@@ -4,6 +4,7 @@ import type { Showtime, TicketType } from "../../api/types";
 import { formatVnd } from "../../lib/format";
 import type { SaleDates } from "../../lib/saleWindow";
 import { TicketTierList } from "./TicketTierList";
+import { tr, currentLang, currentLocale } from "../../i18n";
 
 const WEEKDAYS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -14,7 +15,7 @@ const hhmm = (iso: string) => {
   const d = new Date(iso);
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const longDate = (d: Date) => d.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const longDate = (d: Date) => d.toLocaleDateString(currentLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 type ShowStatus = "ended" | "soldout" | "open";
 
@@ -102,22 +103,22 @@ export function ShowtimeSchedule({
             </svg>
             <span className={clsx("font-bold", status === "ended" ? "text-ink-400" : "text-ink-900")}>
               {hhmm(s.startTime)} - {hhmm(s.endTime)}
-              {showDate && <span className="font-semibold">, {new Date(s.startTime).toLocaleDateString("vi-VN", { day: "numeric", month: "long", year: "numeric" })}</span>}
+              {showDate && <span className="font-semibold">, {new Date(s.startTime).toLocaleDateString(currentLocale(), { day: "numeric", month: "long", year: "numeric" })}</span>}
             </span>
           </button>
           {status === "open" ? (
             <button type="button" onClick={() => setExpanded(s.id)} className="btn-primary shrink-0 px-4 py-1.5 text-sm">
-              Mua vé ngay
+              {tr("Mua vé ngay")}
             </button>
           ) : (
-            <span className="shrink-0 rounded-lg bg-ink-100 px-4 py-1.5 text-sm font-semibold text-ink-400">{status === "ended" ? "Đã kết thúc" : "Hết vé"}</span>
+            <span className="shrink-0 rounded-lg bg-ink-100 px-4 py-1.5 text-sm font-semibold text-ink-400">{status === "ended" ? tr("Đã kết thúc") : tr("Hết vé")}</span>
           )}
         </div>
         {isOpen && (
           <div className="border-t border-ink-100 px-4 py-4">
-            <p className="mb-3 text-sm font-bold text-ink-700">Thông tin vé</p>
+            <p className="mb-3 text-sm font-bold text-ink-700">{tr("Thông tin vé")}</p>
             {status === "ended" ? (
-              <p className="text-sm text-ink-400">Buổi này đã kết thúc.</p>
+              <p className="text-sm text-ink-400">{tr("Buổi này đã kết thúc.")}</p>
             ) : (
               <TicketTierList tiers={tiersOf(s.id)} quantities={quantities} onChange={setQty} maxTicketsPerAccount={maxTicketsPerAccount} sales={sales} presaleHours={presaleHours} />
             )}
@@ -142,7 +143,7 @@ export function ShowtimeSchedule({
   return (
     <div>
       <div className="flex items-center justify-between">
-        <p className="label mb-0">Các hạng mục vé</p>
+        <p className="label mb-0">{tr("Các hạng mục vé")}</p>
         <div className="flex overflow-hidden rounded-full border border-ink-200">
           {(["list", "calendar"] as const).map((v) => (
             <button
@@ -151,7 +152,7 @@ export function ShowtimeSchedule({
               onClick={() => setView(v)}
               className={clsx("px-3 py-1.5 text-xs font-semibold", view === v ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-ink-50")}
             >
-              {v === "list" ? "Danh sách" : "Lịch"}
+              {v === "list" ? tr("Danh sách") : tr("Lịch")}
             </button>
           ))}
         </div>
@@ -163,7 +164,7 @@ export function ShowtimeSchedule({
         <div className="mt-4">
           {/* month tabs */}
           <div className="flex items-center gap-1 border-b border-ink-100">
-            <button type="button" onClick={() => shiftMonth(-1)} className="px-2 py-2 text-ink-400 hover:text-ink-800" aria-label="Tháng trước">
+            <button type="button" onClick={() => shiftMonth(-1)} className="px-2 py-2 text-ink-400 hover:text-ink-800" aria-label={tr("Tháng trước")}>
               ‹
             </button>
             <div className="flex flex-1 gap-1 overflow-x-auto">
@@ -181,13 +182,13 @@ export function ShowtimeSchedule({
                       key === month ? "border-emerald-500 text-emerald-600" : "border-transparent text-ink-500 hover:text-ink-800",
                     )}
                   >
-                    <span className="block text-sm font-bold">{offset === 0 ? `Tháng ${d.getMonth() + 1}, ${d.getFullYear()}` : `Th ${d.getMonth() + 1}`}</span>
-                    <span className="block text-[11px]">{count} buổi</span>
+                    <span className="block text-sm font-bold">{offset === 0 ? tr("Tháng {{v0}}, {{v1}}", { v0: d.getMonth() + 1, v1: d.getFullYear() }) : currentLang() === "en" ? d.toLocaleDateString(currentLocale(), { month: "short" }) : `Th ${d.getMonth() + 1}`}</span>
+                    <span className="block text-[11px]">{count}{" "}{tr("buổi")}</span>
                   </button>
                 );
               })}
             </div>
-            <button type="button" onClick={() => shiftMonth(1)} className="px-2 py-2 text-ink-400 hover:text-ink-800" aria-label="Tháng sau">
+            <button type="button" onClick={() => shiftMonth(1)} className="px-2 py-2 text-ink-400 hover:text-ink-800" aria-label={tr("Tháng sau")}>
               ›
             </button>
           </div>
@@ -195,7 +196,7 @@ export function ShowtimeSchedule({
           <div className="mt-3 grid grid-cols-7 text-center text-xs font-bold text-ink-500">
             {WEEKDAYS.map((w) => (
               <div key={w} className="py-2">
-                {w}
+                {tr(w)}
               </div>
             ))}
           </div>
@@ -227,7 +228,7 @@ export function ShowtimeSchedule({
               );
             })}
           </div>
-          {monthIdx === -1 && <p className="mt-3 text-center text-sm text-ink-400">Không có buổi nào trong tháng này.</p>}
+          {monthIdx === -1 && <p className="mt-3 text-center text-sm text-ink-400">{tr("Không có buổi nào trong tháng này.")}</p>}
         </div>
       )}
 
@@ -239,18 +240,18 @@ export function ShowtimeSchedule({
           <div className="flex h-full w-full max-w-md flex-col bg-ink-50 shadow-2xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-ink-100 bg-white px-5 py-4">
               <p className="font-bold capitalize text-emerald-600">{longDate(new Date(`${openDay}T00:00:00`))}</p>
-              <button type="button" onClick={() => setOpenDay(null)} className="text-xl text-ink-400 hover:text-ink-800" aria-label="Đóng">
-                ×
+              <button type="button" onClick={() => setOpenDay(null)} className="text-xl text-ink-400 hover:text-ink-800" aria-label={tr("Đóng")}>
+                {tr("×")}
               </button>
             </div>
             <div className="flex-1 space-y-2.5 overflow-y-auto p-4">{(byDay.get(openDay) ?? []).map((s) => showtimeRow(s, false))}</div>
             <div className="border-t border-ink-100 bg-white p-4">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-ink-500">Đã chọn {pickedCount} vé</span>
+                <span className="text-ink-500">{tr("Đã chọn")}{" "}{pickedCount}{" "}{tr("vé")}</span>
                 <span className="text-base font-extrabold text-brand-600">{formatVnd(pickedTotal)}</span>
               </div>
               <button type="button" onClick={onBuy} disabled={buying || pickedCount === 0} className="btn-primary mt-3 w-full py-3">
-                {buying ? "Đang xử lý..." : "Mua vé"}
+                {buying ? tr("Đang xử lý...") : tr("Mua vé")}
               </button>
             </div>
           </div>

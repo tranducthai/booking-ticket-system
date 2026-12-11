@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { tr } from "../../i18n";
 
 /**
  * The confirm step before canceling something the user paid for (a ticket, a membership card):
@@ -46,9 +47,9 @@ export function CancelConfirmDialog({
         </ul>
 
         <p className="mt-4 text-center text-sm text-ink-500">
-          Xem đầy đủ{" "}
+          {tr("Xem đầy đủ")}{" "}
           <Link to="/cancel-policy" target="_blank" rel="noopener" className="font-semibold text-brand-600 hover:underline">
-            Chính sách hủy vé
+            {tr("Chính sách hủy vé")}
           </Link>
         </p>
 
@@ -56,7 +57,7 @@ export function CancelConfirmDialog({
 
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button type="button" onClick={onClose} disabled={pending} className="btn-secondary py-2.5">
-            Hủy
+            {tr("Hủy")}
           </button>
           <button
             type="button"

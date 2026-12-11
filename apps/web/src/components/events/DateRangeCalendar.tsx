@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { useState } from "react";
+import { tr } from "../../i18n";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -31,13 +32,13 @@ export function DateRangeCalendar({ from, to, onChange }: { from: string; to: st
         return (
           <div key={offset} className={offset === 1 ? "hidden md:block" : ""}>
             <div className="grid grid-cols-[2rem_1fr_2rem] items-center">
-              {offset === 0 ? <MonthArrow label="Tháng trước" symbol="‹" disabled={atStart} onClick={() => shift(-1)} /> : <span />}
+              {offset === 0 ? <MonthArrow label={tr("Tháng trước")} symbol="‹" disabled={atStart} onClick={() => shift(-1)} /> : <span />}
               <p className="text-center text-sm font-bold text-ink-900">
-                Tháng {pad(month.getMonth() + 1)}, {month.getFullYear()}
+                {tr("Tháng")}{" "}{pad(month.getMonth() + 1)}, {month.getFullYear()}
               </p>
               {/* The "next" arrow sits on whichever month is the right-most one on screen. */}
               <span className={clsx("justify-self-end", offset === 0 && "md:invisible")}>
-                <MonthArrow label="Tháng sau" symbol="›" onClick={() => shift(1)} />
+                <MonthArrow label={tr("Tháng sau")} symbol="›" onClick={() => shift(1)} />
               </span>
             </div>
             <div className="mt-3 grid grid-cols-7 text-center text-xs text-ink-500">

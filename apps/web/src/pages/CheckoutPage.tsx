@@ -10,6 +10,7 @@ import { paymentApi } from "../api/payment";
 import { Badge } from "../components/ui/Badge";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange, formatVnd } from "../lib/format";
+import { tr } from "../i18n";
 
 // Bank transfer (SePay/VietQR) is the only payment method; the id matches GATEWAY_METHODS in payment-service (src/gateway/payment-gateway.interface.ts).
 const PAYMENT_METHOD = "sepay";
@@ -49,23 +50,23 @@ export function CheckoutPage() {
     onSuccess: (res) => {
       window.location.href = res.redirectUrl;
     },
-    onError: (err) => setError(apiErrorMessage(err, "Không thể khởi tạo thanh toán.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể khởi tạo thanh toán."))),
   });
 
   const freeMutation = useMutation({
     mutationFn: () => bookingApi.confirmFree(orderId),
     onSuccess: () => navigate(`/orders/${orderId}`),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể xác nhận đăng ký.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể xác nhận đăng ký."))),
   });
 
   if (isError && !order) {
     // An unpaid order is deleted once its 10 minutes are up, so opening its checkout link later finds nothing.
     return (
-      <Result title="Hết thời gian đặt vé" tone="danger">
-        Giao dịch không còn nữa vì đã quá 10 phút chưa thanh toán. Vé đã được nhả lại — bạn có thể đặt lại.
+      <Result title={tr("Hết thời gian đặt vé")} tone="danger">
+        {tr("Giao dịch không còn nữa vì đã quá 10 phút chưa thanh toán. Vé đã được nhả lại — bạn có thể đặt lại.")}
         <div className="mt-6 flex justify-center gap-3">
           <Link to="/events" className="btn-primary">
-            Xem sự kiện
+            {tr("Xem sự kiện")}
           </Link>
         </div>
       </Result>
@@ -77,18 +78,18 @@ export function CheckoutPage() {
   if (returning) {
     if (order.status === "PENDING_PAYMENT") {
       return (
-        <Result title="Đang xác nhận thanh toán..." spinner>
-          Chỉ mất vài giây — trang sẽ tự cập nhật.
+        <Result title={tr("Đang xác nhận thanh toán...")} spinner>
+          {tr("Chỉ mất vài giây — trang sẽ tự cập nhật.")}
         </Result>
       );
     }
     if (isMembership && order.status === "PAID") {
       return (
-        <Result title="Đăng ký thành viên thành công" tone="success">
-          {order.itemLabel} đã được kích hoạt. Ưu đãi mua sớm và giảm giá áp dụng ngay cho các sự kiện tham gia chương trình.
+        <Result title={tr("Đăng ký thành viên thành công")} tone="success">
+          {order.itemLabel}{" "}{tr("đã được kích hoạt. Ưu đãi mua sớm và giảm giá áp dụng ngay cho các sự kiện tham gia chương trình.")}
           <div className="mt-6 flex justify-center gap-3">
             <Link to="/memberships" className="btn-primary">
-              Xem thẻ thành viên
+              {tr("Xem thẻ thành viên")}
             </Link>
           </div>
         </Result>
@@ -96,29 +97,29 @@ export function CheckoutPage() {
     }
     if (order.status === "PAID" || order.status === "TICKET_ISSUED") {
       return (
-        <Result title="Thanh toán thành công" tone="success">
-          Vé điện tử của bạn đang được tạo và sẽ có trong mục{" "}
+        <Result title={tr("Thanh toán thành công")} tone="success">
+          {tr("Vé điện tử của bạn đang được tạo và sẽ có trong mục")}{" "}
           <Link to="/my-tickets" className="font-semibold text-brand-600 underline">
-            Vé của tôi
+            {tr("Vé của tôi")}
           </Link>{" "}
-          trong giây lát.
+          {tr("trong giây lát.")}
           <div className="mt-6 flex justify-center gap-3">
             <Link to="/my-tickets" className="btn-primary">
-              Xem vé của tôi
+              {tr("Xem vé của tôi")}
             </Link>
             <Link to={`/orders/${orderId}`} className="btn-secondary">
-              Xem giao dịch
+              {tr("Xem giao dịch")}
             </Link>
           </div>
         </Result>
       );
     }
     return (
-      <Result title="Thanh toán không thành công" tone="danger">
-        Giao dịch của bạn chưa được thanh toán. Vé giữ cho bạn sẽ được nhả lại khi hết 10 phút.
+      <Result title={tr("Thanh toán không thành công")} tone="danger">
+        {tr("Giao dịch của bạn chưa được thanh toán. Vé giữ cho bạn sẽ được nhả lại khi hết 10 phút.")}
         <div className="mt-6 flex justify-center gap-3">
           <Link to={event ? `/events/${event.id}` : isMembership ? "/memberships" : "/events"} className="btn-primary">
-            Thử lại
+            {tr("Thử lại")}
           </Link>
         </div>
       </Result>
@@ -131,9 +132,9 @@ export function CheckoutPage() {
 
   if (order.status !== "PENDING_PAYMENT") {
     return (
-      <Result title={ORDER_STATUS_LABEL[order.status]} tone={order.status === "PAID" ? "success" : "neutral"}>
+      <Result title={tr(ORDER_STATUS_LABEL[order.status])} tone={order.status === "PAID" ? "success" : "neutral"}>
         <Link to={`/orders/${orderId}`} className="btn-primary mt-4">
-          Xem giao dịch
+          {tr("Xem giao dịch")}
         </Link>
       </Result>
     );
@@ -142,11 +143,11 @@ export function CheckoutPage() {
   const msLeft = order.expiresAt ? new Date(order.expiresAt).getTime() - Date.now() : null;
   if (msLeft !== null && msLeft <= 0) {
     return (
-      <Result title="Hết thời gian đặt vé" tone="danger">
-        Giao dịch chưa được thanh toán trong 10 phút nên đã hết hạn và vé đã được nhả lại cho người khác. Bạn có thể đặt lại.
+      <Result title={tr("Hết thời gian đặt vé")} tone="danger">
+        {tr("Giao dịch chưa được thanh toán trong 10 phút nên đã hết hạn và vé đã được nhả lại cho người khác. Bạn có thể đặt lại.")}
         <div className="mt-6 flex justify-center gap-3">
           <Link to={event ? `/events/${event.id}` : isMembership ? "/memberships" : "/events"} className="btn-primary">
-            Đặt lại
+            {tr("Đặt lại")}
           </Link>
         </div>
       </Result>
@@ -158,7 +159,7 @@ export function CheckoutPage() {
   const lines = new Map<string, { label: string; quantity: number; amount: number }>();
   for (const item of order.items) {
     // The ticket type's name from the event (e.g. "VIP"); a seat shows as "Ghế".
-    const label = item.seatId ? "Ghế" : (event?.ticketTypes?.find((t) => t.id === item.ticketTypeId)?.name ?? "Vé");
+    const label = item.seatId ? tr("Ghế") : (event?.ticketTypes?.find((t) => t.id === item.ticketTypeId)?.name ?? tr("Vé"));
     const key = `${label}:${item.price}`;
     const line = lines.get(key) ?? { label, quantity: 0, amount: 0 };
     line.quantity += item.quantity;
@@ -171,11 +172,11 @@ export function CheckoutPage() {
       <div className="bg-ink-900 text-white">
         <div className="container-page flex flex-wrap items-center justify-between gap-6 py-8">
           <div className="min-w-0 flex-1 space-y-3">
-            <h1 className="text-2xl font-extrabold uppercase leading-tight text-white sm:text-3xl">{event?.title ?? order.itemLabel ?? "Giao dịch"}</h1>
+            <h1 className="text-2xl font-extrabold uppercase leading-tight text-white sm:text-3xl">{event?.title ?? order.itemLabel ?? tr("Giao dịch")}</h1>
             {event && (
               <>
                 <p className="border-t border-white/20 pt-3 text-sm font-semibold">{formatDateTimeRange(event.startTime, event.endTime)}</p>
-                <p className="text-sm text-white/80">{event.isOnline ? `Sự kiện trực tuyến · ${event.venueName}` : `${event.venueName} · ${event.venueAddress}`}</p>
+                <p className="text-sm text-white/80">{event.isOnline ? tr("Sự kiện trực tuyến · {{venueName}}", { venueName: event.venueName }) : `${event.venueName} · ${event.venueAddress}`}</p>
               </>
             )}
           </div>
@@ -184,35 +185,35 @@ export function CheckoutPage() {
       </div>
 
       <div className="container-page py-8">
-        <h2 className="text-xl font-extrabold uppercase text-brand-600">Thanh toán</h2>
+        <h2 className="text-xl font-extrabold uppercase text-brand-600">{tr("Thanh toán")}</h2>
 
         <div className="mt-5 max-w-3xl">
           <div className="space-y-4">
             <section className="card p-5">
-              <h3 className="font-bold text-brand-600">Thông tin nhận vé</h3>
+              <h3 className="font-bold text-brand-600">{tr("Thông tin nhận vé")}</h3>
               <p className="mt-2 text-sm text-ink-700">
-                {isMembership ? "Thẻ thành viên được kích hoạt ngay trên tài khoản" : <>Sau khi thanh toán, vé điện tử sẽ được hiển thị trong mục <strong>"Vé của tôi"</strong> của tài khoản</>}{" "}
+                {isMembership ? tr("Thẻ thành viên được kích hoạt ngay trên tài khoản") : <>{tr("Sau khi thanh toán, vé điện tử sẽ được hiển thị trong mục")}{" "}<strong>{tr("\"Vé của tôi\"")}</strong>{" "}{tr("của tài khoản")}</>}{" "}
                 <span className="font-semibold text-ink-900">{user?.email}</span>
               </p>
             </section>
 
             <section className="card p-5">
               <div className="flex items-center justify-between">
-                <h3 className="font-bold text-ink-900">Thông tin đặt vé</h3>
+                <h3 className="font-bold text-ink-900">{tr("Thông tin đặt vé")}</h3>
                 {event && (
                   <Link to={`/events/${event.id}`} className="text-sm font-semibold text-brand-600 hover:underline">
-                    Chọn lại vé
+                    {tr("Chọn lại vé")}
                   </Link>
                 )}
               </div>
               <div className="mt-3 flex justify-between text-xs font-bold uppercase text-ink-500">
-                <span>Loại vé</span>
-                <span>Số lượng</span>
+                <span>{tr("Loại vé")}</span>
+                <span>{tr("Số lượng")}</span>
               </div>
               <div className="mt-2 space-y-3 text-sm">
                 {isMembership && (
                   <div className="flex justify-between gap-3">
-                    <span className="text-ink-800">{order.itemLabel ?? "Thẻ thành viên"}</span>
+                    <span className="text-ink-800">{order.itemLabel ?? tr("Thẻ thành viên")}</span>
                     <span className="font-mono">01</span>
                   </div>
                 )}
@@ -232,36 +233,36 @@ export function CheckoutPage() {
             </section>
 
             <section className="card p-5">
-              <h3 className="font-bold text-ink-900">Thông tin giao dịch</h3>
+              <h3 className="font-bold text-ink-900">{tr("Thông tin giao dịch")}</h3>
               <div className="mt-3 space-y-1 border-b border-dashed border-ink-200 pb-3 text-sm">
                 <div className="flex justify-between text-ink-600">
-                  <span>Tạm tính</span>
+                  <span>{tr("Tạm tính")}</span>
                   <span>{formatVnd(order.subtotal)}</span>
                 </div>
                 {Number(order.memberDiscountAmount ?? 0) > 0 && (
                   <div className="flex justify-between text-emerald-600">
-                    <span>Ưu đãi thẻ thành viên</span>
+                    <span>{tr("Ưu đãi thẻ thành viên")}</span>
                     <span>-{formatVnd(order.memberDiscountAmount!)}</span>
                   </div>
                 )}
               </div>
               <div className="mt-3 flex items-center justify-between">
-                <span className="font-bold text-ink-900">Tổng tiền</span>
+                <span className="font-bold text-ink-900">{tr("Tổng tiền")}</span>
                 <span className="text-xl font-extrabold text-brand-600">{formatVnd(order.totalAmount)}</span>
               </div>
 
               <label className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-ink-500">
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-500" />
                 <span>
-                  Bằng việc tiến hành đặt mua, bạn đã đồng ý với{" "}
+                  {tr("Bằng việc tiến hành đặt mua, bạn đã đồng ý với")}{" "}
                   <Link to="/terms" target="_blank" className="font-semibold text-brand-600 hover:underline">
-                    Điều khoản người dùng
+                    {tr("Điều khoản người dùng")}
                   </Link>{" "}
-                  và{" "}
+                  {tr("và")}{" "}
                   <Link to="/privacy" target="_blank" className="font-semibold text-brand-600 hover:underline">
-                    Chính sách bảo mật
+                    {tr("Chính sách bảo mật")}
                   </Link>{" "}
-                  của nền tảng.
+                  {tr("của nền tảng.")}
                 </span>
               </label>
 
@@ -269,11 +270,11 @@ export function CheckoutPage() {
 
               {free ? (
                 <button onClick={() => freeMutation.mutate()} disabled={!agreed || freeMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
-                  {freeMutation.isPending ? "Đang xác nhận..." : "Xác nhận đăng ký (miễn phí)"}
+                  {freeMutation.isPending ? tr("Đang xác nhận...") : tr("Xác nhận đăng ký (miễn phí)")}
                 </button>
               ) : (
                 <button onClick={() => payMutation.mutate()} disabled={!agreed || payMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
-                  {payMutation.isPending ? "Đang tạo mã chuyển khoản..." : "Thanh toán bằng chuyển khoản"}
+                  {payMutation.isPending ? tr("Đang tạo mã chuyển khoản...") : tr("Thanh toán bằng chuyển khoản")}
                 </button>
               )}
             </section>
@@ -292,7 +293,7 @@ function CountdownBox({ msLeft }: { msLeft: number }) {
   const digit = "flex h-16 w-16 items-center justify-center rounded-xl bg-red-500 text-3xl font-extrabold tabular-nums";
   return (
     <div className="rounded-2xl bg-white/10 px-6 py-5 text-center ring-1 ring-white/15">
-      <p className="text-sm font-semibold">Hoàn tất đặt vé trong</p>
+      <p className="text-sm font-semibold">{tr("Hoàn tất đặt vé trong")}</p>
       <div className="mt-3 flex items-center justify-center gap-2">
         <span className={digit}>{mm}</span>
         <span className="text-2xl font-extrabold">:</span>
@@ -311,12 +312,12 @@ function CountdownLine({ expiresAt }: { expiresAt: string }) {
   }, []);
   const ms = new Date(expiresAt).getTime() - Date.now();
   if (ms <= 0) {
-    return <p className="mt-1 text-sm text-amber-700">Đã hết thời gian giữ vé — vé đã được nhả lại. Nếu bạn vừa chuyển khoản, hãy liên hệ hỗ trợ kèm ảnh chụp giao dịch.</p>;
+    return <p className="mt-1 text-sm text-amber-700">{tr("Đã hết thời gian giữ vé — vé đã được nhả lại. Nếu bạn vừa chuyển khoản, hãy liên hệ hỗ trợ kèm ảnh chụp giao dịch.")}</p>;
   }
   const total = Math.floor(ms / 1000);
   return (
     <p className="mt-1 text-sm text-brand-600">
-      Hoàn tất đặt vé trong{" "}
+      {tr("Hoàn tất đặt vé trong")}{" "}
       <span className="font-mono font-bold">
         {String(Math.floor(total / 60)).padStart(2, "0")}:{String(total % 60).padStart(2, "0")}
       </span>
@@ -341,9 +342,9 @@ function BankTransfer({ paymentId, expiresAt, onBack }: { paymentId: string; exp
 
   if (isError) {
     return (
-      <Result title="Không tải được thông tin chuyển khoản" tone="danger">
+      <Result title={tr("Không tải được thông tin chuyển khoản")} tone="danger">
         <button onClick={onBack} className="btn-primary mt-4">
-          Quay lại
+          {tr("Quay lại")}
         </button>
       </Result>
     );
@@ -352,30 +353,31 @@ function BankTransfer({ paymentId, expiresAt, onBack }: { paymentId: string; exp
   const info = payment.bankTransfer;
   if (!info) return <PageSpinner />;
 
-  const rows: Array<[string, string]> = [
-    ["Ngân hàng", info.bankName],
-    ["Số tài khoản", info.accountNumber],
-    ["Chủ tài khoản", info.accountName],
-    ["Số tiền", formatVnd(info.amount)],
-    ["Nội dung", info.transferContent],
+  // [id, label, value] — the id (not the translated label) decides which rows get a copy button.
+  const rows: Array<[string, string, string]> = [
+    ["bank", tr("Ngân hàng"), info.bankName],
+    ["account", tr("Số tài khoản"), info.accountNumber],
+    ["holder", tr("Chủ tài khoản"), info.accountName],
+    ["amount", tr("Số tiền"), formatVnd(info.amount)],
+    ["content", tr("Nội dung"), info.transferContent],
   ];
 
   return (
     <div className="container-page max-w-3xl py-10">
-      <h1 className="text-2xl">Chuyển khoản ngân hàng</h1>
+      <h1 className="text-2xl">{tr("Chuyển khoản ngân hàng")}</h1>
       {expiresAt && <CountdownLine expiresAt={expiresAt} />}
       <div className="card mt-6 grid gap-6 p-6 sm:grid-cols-2">
-        <img src={info.qrImageUrl} alt="Mã VietQR chuyển khoản" className="mx-auto w-full max-w-xs rounded-xl" />
+        <img src={info.qrImageUrl} alt={tr("Mã VietQR chuyển khoản")} className="mx-auto w-full max-w-xs rounded-xl" />
         <div className="space-y-3 text-sm">
-          <p className="text-ink-500">Quét mã bằng ứng dụng ngân hàng, hoặc chuyển khoản thủ công với thông tin sau:</p>
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex items-center justify-between gap-3 border-b border-ink-100 pb-2">
+          <p className="text-ink-500">{tr("Quét mã bằng ứng dụng ngân hàng, hoặc chuyển khoản thủ công với thông tin sau:")}</p>
+          {rows.map(([id, label, value]) => (
+            <div key={id} className="flex items-center justify-between gap-3 border-b border-ink-100 pb-2">
               <span className="text-ink-500">{label}</span>
               <span className="flex items-center gap-2 font-semibold text-ink-900">
-                <span className={label === "Nội dung" ? "font-mono text-brand-600" : ""}>{value}</span>
-                {(label === "Số tài khoản" || label === "Nội dung") && (
+                <span className={id === "content" ? "font-mono text-brand-600" : ""}>{value}</span>
+                {(id === "account" || id === "content") && (
                   <button onClick={() => navigator.clipboard?.writeText(value)} className="btn-ghost px-2 py-0.5 text-xs">
-                    Sao chép
+                    {tr("Sao chép")}
                   </button>
                 )}
               </span>
@@ -384,7 +386,7 @@ function BankTransfer({ paymentId, expiresAt, onBack }: { paymentId: string; exp
         </div>
       </div>
       <button onClick={onBack} className="btn-ghost mt-6 text-sm">
-        Quay lại
+        {tr("Quay lại")}
       </button>
     </div>
   );

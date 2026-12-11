@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { tr } from "../../i18n";
 
 /** A grid of thumbnails; clicking one opens it full-size in a lightbox you can page through (buttons, ← →, Esc, click outside). */
 export function ImageGallery({ urls, alt = "" }: { urls: string[]; alt?: string }) {
@@ -27,7 +28,7 @@ export function ImageGallery({ urls, alt = "" }: { urls: string[]; alt?: string 
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {urls.map((url, i) => (
-          <button key={url} type="button" onClick={() => setCurrent(i)} className="group overflow-hidden rounded-xl" aria-label={`Xem ảnh ${i + 1}`}>
+          <button key={url} type="button" onClick={() => setCurrent(i)} className="group overflow-hidden rounded-xl" aria-label={tr("Xem ảnh {{v0}}", { v0: i + 1 })}>
             <img src={url} alt={alt} className="aspect-square w-full cursor-zoom-in object-cover transition group-hover:scale-105" />
           </button>
         ))}
@@ -35,7 +36,7 @@ export function ImageGallery({ urls, alt = "" }: { urls: string[]; alt?: string 
 
       {current !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4" onClick={close} role="dialog" aria-modal="true">
-          <button type="button" onClick={close} className="absolute right-4 top-4 rounded-full bg-white/10 px-3 py-1.5 text-xl leading-none text-white hover:bg-white/20" aria-label="Đóng">
+          <button type="button" onClick={close} className="absolute right-4 top-4 rounded-full bg-white/10 px-3 py-1.5 text-xl leading-none text-white hover:bg-white/20" aria-label={tr("Đóng")}>
             ✕
           </button>
           {count > 1 && (
@@ -46,7 +47,7 @@ export function ImageGallery({ urls, alt = "" }: { urls: string[]; alt?: string 
                 step(-1);
               }}
               className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 px-4 py-3 text-2xl leading-none text-white hover:bg-white/20"
-              aria-label="Ảnh trước"
+              aria-label={tr("Ảnh trước")}
             >
               ‹
             </button>
@@ -60,7 +61,7 @@ export function ImageGallery({ urls, alt = "" }: { urls: string[]; alt?: string 
                 step(1);
               }}
               className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 px-4 py-3 text-2xl leading-none text-white hover:bg-white/20"
-              aria-label="Ảnh sau"
+              aria-label={tr("Ảnh sau")}
             >
               ›
             </button>

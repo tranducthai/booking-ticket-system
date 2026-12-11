@@ -1,5 +1,6 @@
 import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
+import { tr } from "../../i18n";
 
 /** A ticket QR as a thumbnail; pressing it opens a big version with a download button (PNG). */
 export function QrViewer({ value, size = 150, title, fileName = "ve-qr" }: { value: string; size?: number; title?: string; fileName?: string }) {
@@ -27,7 +28,7 @@ export function QrViewer({ value, size = 150, title, fileName = "ve-qr" }: { val
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title="Bấm để phóng to"
+        title={tr("Bấm để phóng to")}
         className="rounded-2xl bg-white p-3 shadow-card ring-1 ring-ink-100 transition-shadow hover:shadow-pop"
       >
         <QRCodeSVG value={value} size={size} />
@@ -39,7 +40,7 @@ export function QrViewer({ value, size = 150, title, fileName = "ve-qr" }: { val
           onClick={() => setOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Mã QR của vé"
+          aria-label={tr("Mã QR của vé")}
         >
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-xl" onClick={(e) => e.stopPropagation()}>
             {title && <p className="mb-4 line-clamp-2 font-bold text-ink-900">{title}</p>}
@@ -47,10 +48,10 @@ export function QrViewer({ value, size = 150, title, fileName = "ve-qr" }: { val
             <QRCodeCanvas ref={canvas} value={value} size={600} marginSize={2} style={{ width: 288, height: 288 }} className="mx-auto rounded-lg" />
             <div className="mt-5 flex gap-3">
               <button type="button" onClick={download} className="btn-primary flex-1 py-3">
-                Tải xuống
+                {tr("Tải xuống")}
               </button>
               <button type="button" onClick={() => setOpen(false)} className="btn-secondary flex-1 py-3">
-                Đóng
+                {tr("Đóng")}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import type { ArtistStatus } from "../../api/types";
+import { tr } from "../../i18n";
 
 export type ArtistStatusFilterValue = "ALL" | ArtistStatus;
 
@@ -19,7 +20,7 @@ export function ArtistStatusFilter({ value, onChange }: { value: ArtistStatusFil
           onClick={() => onChange(o.value)}
           className={`segment ${value === o.value ? "segment-active" : ""}`}
         >
-          {o.label}
+          {tr(o.label)}
         </button>
       ))}
     </div>

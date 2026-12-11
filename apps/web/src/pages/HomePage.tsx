@@ -10,6 +10,7 @@ import { FeaturedArtists } from "../components/home/FeaturedArtists";
 import { FeaturedEvents } from "../components/home/FeaturedEvents";
 import { SaleTabs } from "../components/home/SaleTabs";
 import { notEndedFrom } from "../lib/notEnded";
+import { tr } from "../i18n";
 
 // Big enough pool for the hero and the per-category
 // rows below to have something to work with, small enough to stay one request.
@@ -54,7 +55,7 @@ export function HomePage() {
       <SaleTabs />
 
       {!isLoading && allEvents.length === 0 && (
-        <p className="py-16 text-center text-ink-500">Chưa có sự kiện nào được công khai — hãy quay lại sau.</p>
+        <p className="py-16 text-center text-ink-500">{tr("Chưa có sự kiện nào được công khai — hãy quay lại sau.")}</p>
       )}
 
       {!isLoading && (
