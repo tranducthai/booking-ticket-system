@@ -92,15 +92,11 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
 | POST | `/cart/hold` | customer | `{ eventId, items: [{ ticketTypeId? \| seatId?, quantity }] }` → gọi Event Service giữ ghế/số lượng 10 phút (`expiresAt`, đồng hồ đếm ngược ở trang thanh toán), tạo `Order` (`PENDING_PAYMENT`). `400 { code: "NATIONAL_ID_REQUIRED" }` nếu người mua chưa có CCCD |
-| GET | `/resale/listings` | none | Chợ vé bán lại: các tin ACTIVE (`?eventId=`, phân trang), không bao giờ lộ danh tính người bán |
-| GET | `/resale/listings/:id` | none | Một tin cho trang chi tiết (mọi trạng thái trừ `CANCELED`; còn lại `404`) |
-| POST | `/resale/listings` | customer | `{ ticketId, price }` — rao bán vé của mình; giá là số nguyên **> 0 và ≤ giá gốc** (không có mức tối thiểu nào khác) |
-| POST | `/resale/listings/:id/buy` | customer | Giữ vé và tạo order `RESALE` để thanh toán tại `/checkout/:orderId` |
 | POST | `/orders/:id/apply-discount` | customer (owner) | `{ code }` → validate với Event Service, tính lại tổng tiền |
 | GET | `/orders/:id` | customer (owner) | Chi tiết đơn hàng |
 | GET | `/orders` | customer | Đơn hàng của tôi, có phân trang |
 | POST | `/orders/:id/cancel` | customer (owner) | Khách hàng tự hủy trước khi thanh toán (giải phóng hold) |
-| POST | `/orders/tickets/:ticketId/cancel` | customer (chủ vé) | UC-04: hủy một vé đã phát hành — **không hoàn tiền**. Vé bị vô hiệu (ticket-service `POST /internal/tickets/:id/owner-cancel`), order item được đặt `canceledAt`, `OrderCanceled` (partial) nhả ghế / trả lại suất vé phổ thông. Giao dịch giữ nguyên trạng thái và số tiền; vé không còn tính vào `maxTicketsPerAccount`. Từ chối nếu vé đã dùng hoặc đang rao bán lại. Idempotent |
+| POST | `/orders/tickets/:ticketId/cancel` | customer (chủ vé) | UC-04: hủy một vé đã phát hành — **không hoàn tiền**. Vé bị vô hiệu (ticket-service `POST /internal/tickets/:id/owner-cancel`), order item được đặt `canceledAt`, `OrderCanceled` (partial) nhả ghế / trả lại suất vé phổ thông. Giao dịch giữ nguyên trạng thái và số tiền; vé không còn tính vào `maxTicketsPerAccount`. Từ chối nếu vé đã dùng. Idempotent |
 | GET | `/orders` (admin/organizer view) | admin/organizer | Lọc theo sự kiện/trạng thái cho dashboard |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` cho một sự kiện của chính mình (hoặc bất kỳ sự kiện nào nếu là admin), bỏ trống để xem thống kê toàn hệ thống (admin-only). `?days=` khoảng thời gian (mặc định 30) — doanh thu, số đơn/vé, xu hướng theo ngày, top sự kiện (chỉ khi xem toàn hệ thống) |
 

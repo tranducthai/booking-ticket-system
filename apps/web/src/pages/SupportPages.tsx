@@ -42,7 +42,7 @@ const FAQS: { q: string; a: ReactNode }[] = [
       <>
         Không — vé đã mua không được hoàn tiền. Nếu không đi được, bạn có thể hủy vé tại mục{" "}
         <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">Vé của tôi</Link> (không hoàn tiền; suất vé được trả lại
-        để người khác mua) hoặc rao bán lại vé.
+        để người khác mua).
       </>
     ),
   },
@@ -50,7 +50,8 @@ const FAQS: { q: string; a: ReactNode }[] = [
     q: "Tôi không đi được, có bán lại vé được không?",
     a: (
       <>
-        Có thể, nếu sự kiện cho phép. Mở <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">Vé của tôi</Link>, chọn vé và đăng bán lại; vé của bạn sẽ hiển thị ở mục <Link to="/resale" className="font-semibold text-brand-600 hover:underline">Vé bán lại</Link>.
+        Không. EventPass không hỗ trợ bán lại hay chuyển nhượng vé. Nếu không đi được, bạn có thể hủy vé tại mục{" "}
+        <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">Vé của tôi</Link> (không hoàn tiền) để suất vé được trả lại cho người khác mua.
       </>
     ),
   },

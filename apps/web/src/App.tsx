@@ -37,11 +37,6 @@ import { OrganizerArtistsPage } from "./pages/organizer/OrganizerArtistsPage";
 import { OrganizerArtistDetailPage } from "./pages/organizer/OrganizerArtistDetailPage";
 import { CheckerHistoryPage } from "./pages/checker/CheckerHistoryPage";
 import { CheckerLayout } from "./pages/checker/CheckerLayout";
-import { ResaleDetailPage } from "./pages/ResaleDetailPage";
-import { ResaleEventPage } from "./pages/ResaleEventPage";
-import { ResaleSellPage } from "./pages/ResaleSellPage";
-import { ResalePage } from "./pages/ResalePage";
-import { MyResalePage } from "./pages/MyResalePage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { CompleteRegisterPage } from "./pages/CompleteRegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -64,9 +59,6 @@ export default function App() {
         <Route path="events/:id" element={<EventDetailPage />} />
         <Route path="artists" element={<ArtistsPage />} />
         <Route path="artists/:id" element={<ArtistDetailPage />} />
-        <Route path="resale" element={<ResalePage />} />
-        <Route path="resale/events/:eventId" element={<ResaleEventPage />} />
-        <Route path="resale/:id" element={<ResaleDetailPage />} />
         <Route path="change-email" element={<ChangeEmailPage />} />
         <Route path="faq" element={<FaqPage />} />
         <Route path="contact" element={<ContactPage />} />
@@ -88,8 +80,6 @@ export default function App() {
         <Route path="favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />
         <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="memberships" element={<RequireAuth><MembershipsPage /></RequireAuth>} />
-        <Route path="resale/sell/:ticketId" element={<RequireAuth><ResaleSellPage /></RequireAuth>} />
-        <Route path="resale/mine" element={<RequireAuth><MyResalePage /></RequireAuth>} />
 
         <Route path="*" element={<NotFoundPage />} />
       </Route>

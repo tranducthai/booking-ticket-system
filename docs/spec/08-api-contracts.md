@@ -92,15 +92,11 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/cart/hold` | customer | `{ eventId, items: [{ ticketTypeId? \| seatId?, quantity }] }` → calls Event Service to hold seats/quantity for 10 min (`expiresAt`, the checkout countdown), creates `Order` (`PENDING_PAYMENT`). `400 { code: "NATIONAL_ID_REQUIRED" }` if the buyer has no CCCD on file |
-| GET | `/resale/listings` | none | Marketplace: ACTIVE resale listings (`?eventId=`, paginated), never the seller's identity |
-| GET | `/resale/listings/:id` | none | One listing for its detail page (any status except `CANCELED`; `404` otherwise) |
-| POST | `/resale/listings` | customer | `{ ticketId, price }` — list your ticket; price is an integer **> 0 and ≤ the face price** (no other minimum) |
-| POST | `/resale/listings/:id/buy` | customer | Reserve the ticket and open a `RESALE` order to pay at `/checkout/:orderId` |
 | POST | `/orders/:id/apply-discount` | customer (owner) | `{ code }` → validates against Event Service, recalculates total |
 | GET | `/orders/:id` | customer (owner) | Order detail |
 | GET | `/orders` | customer | My orders, paginated |
 | POST | `/orders/:id/cancel` | customer (owner) | Customer-initiated cancel before payment (releases the hold) |
-| POST | `/orders/tickets/:ticketId/cancel` | customer (ticket holder) | UC-04: cancel one issued ticket — **no refund**. The ticket is voided (ticket-service `POST /internal/tickets/:id/owner-cancel`), the order item gets `canceledAt`, `OrderCanceled` (partial) releases the seat / restocks GA. The order keeps its status and money; the ticket stops counting against `maxTicketsPerAccount`. Refused for a used or resale-listed ticket. Idempotent |
+| POST | `/orders/tickets/:ticketId/cancel` | customer (ticket holder) | UC-04: cancel one issued ticket — **no refund**. The ticket is voided (ticket-service `POST /internal/tickets/:id/owner-cancel`), the order item gets `canceledAt`, `OrderCanceled` (partial) releases the seat / restocks GA. The order keeps its status and money; the ticket stops counting against `maxTicketsPerAccount`. Refused for a used ticket. Idempotent |
 | GET | `/orders` (admin/organizer view) | admin/organizer | Filter by event/status for dashboards |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` for one of the caller's own events (or any event as admin), omitted for admin-only system-wide stats. `?days=` window (default 30) — revenue, order/ticket counts, daily trend, top events (system-wide only) |
 

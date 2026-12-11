@@ -7,7 +7,6 @@ import { Order, OrderItem, OrderKind, OrderStatus } from "../generated/prisma";
 import { MetricsService } from "../metrics/metrics.service";
 import { HoldsReleaseService } from "./holds-release.service";
 import { PrismaService } from "../prisma/prisma.service";
-import { ResaleService } from "../resale/resale.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 
 /**
@@ -28,21 +27,21 @@ export class OrderFulfillmentService {
     private readonly holdsRelease: HoldsReleaseService,
     private readonly rabbit: RabbitMqService,
     private readonly metrics: MetricsService,
-    private readonly resale: ResaleService,
   ) {}
 
   /** `order` must be PENDING_PAYMENT (callers check). */
   async markPaid(order: Order & { items: OrderItem[] }, meta: { paymentId?: string; method?: string; free?: boolean }): Promise<void> {
     if (order.kind === OrderKind.MEMBERSHIP) return this.activateMembership(order, meta);
+    // Ticket resale was removed; its open listings and pending RESALE orders were closed by the
+    // 20261211090000_close_resale migration. A RESALE order must never be fulfilled from its items.
+    if (order.kind === OrderKind.RESALE) throw new ConflictException("Bán lại vé đã ngừng hoạt động");
     if (!order.eventId) throw new Error(`Ticket order ${order.id} has no eventId`);
     const eventId = order.eventId;
 
     // Only seats need an explicit confirm — GA quantity was already
     // permanently decremented at reserve time (event-service holds.service.ts).
-    // A resale has no hold: completing the listing voids the seller's ticket.
     let anyHoldLost = false;
-    if (order.kind === OrderKind.RESALE) anyHoldLost = !(await this.resale.complete(order));
-    for (const item of order.kind === OrderKind.RESALE ? [] : order.items) {
+    for (const item of order.items) {
       if (item.seatId) {
         const { holdLost } = await this.eventClient.confirmSeat(item.seatId, order.id, order.userId);
         if (holdLost) anyHoldLost = true;

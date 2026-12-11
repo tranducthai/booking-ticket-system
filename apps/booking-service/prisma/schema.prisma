@@ -25,6 +25,7 @@ enum OrderStatus {
 enum OrderKind {
   TICKETS
   MEMBERSHIP
+  // Legacy: Ticket resale was removed (20261211090000_close_resale); kept for past records only — nothing creates it any more.
   // Buying a ticket another customer listed for resale (ResaleListing). One
   // item; once paid the seller's ticket is voided and the buyer's is issued
   // through the normal OrderPaid flow.
@@ -145,7 +146,9 @@ enum ResaleStatus {
 }
 
 /**
- * "Bán lại vé": a customer resells one of their issued tickets. Price is
+ * Legacy: Ticket resale was removed (20261211090000_close_resale); kept for past records only — nothing creates it any more.
+ *
+ * "Bán lại vé": a customer resold one of their issued tickets. Price is
  * capped at what they paid (no scalping); the platform keeps feeAmount and
  * the seller is owed price - feeAmount once SOLD. The ticket is locked in
  * ticket-service (RESALE_LISTED) for as long as the listing is open.

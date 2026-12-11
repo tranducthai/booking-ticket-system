@@ -145,7 +145,7 @@ Hiện tại không có gì ngăn một account (hoặc một farm bot) giữ h�
 
 - **Giới hạn theo user, theo sự kiện** (ví dụ 4–8 vé) áp dụng **tại thời điểm hold**: một bộ đếm Redis `hold:count:<eventId>:<userId>` được tăng trong cùng Lua script với việc giành ghế, kiểm tra so với giới hạn, giảm khi release/hết hạn.
 - Mỗi account chỉ **một token waiting room**; CAPTCHA khi vào queue cho các sự kiện `high_demand`.
-- **CAPTCHA ghép hình trượt ở mọi lần hold** đã được xây rồi **gỡ bỏ**: `POST /cart/hold` và `POST /resale/listings/:id/buy` không còn đòi captcha token.
+- **CAPTCHA ghép hình trượt ở mọi lần hold** đã được xây rồi **gỡ bỏ**: `POST /cart/hold` không còn đòi captcha token.
 - Tùy chọn: gắn cờ các order dùng cùng phương thức thanh toán/device fingerprint trên nhiều account.
 
 ### 3.4 Concurrency của mã giảm giá

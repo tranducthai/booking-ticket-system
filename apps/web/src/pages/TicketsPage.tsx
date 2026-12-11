@@ -20,7 +20,7 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "canceled", label: "Đã hủy" },
 ];
 
-/** A ticket the holder canceled, or that the event's cancellation voided — not one handed over through resale. */
+/** A ticket the holder canceled, or that the event's cancellation voided — not one handed over through the (removed) resale feature. */
 const isCanceled = (t: Ticket) => t.status === "CANCELED" && t.cancelReason !== "RESOLD";
 
 const BOUGHT: OrderStatus[] = ["PAID", "TICKET_ISSUED"];
@@ -66,9 +66,7 @@ export function TicketsPage() {
 
   const now = Date.now();
   const visible = ticketOrders.filter((order) => {
-    // Tickets put up for resale live on "Vé đang bán lại", not here: an order whose tickets are all listed is hidden.
     const orderTickets = order.items.map((i) => ticketsByItem.get(i.id)).filter((t): t is Ticket => !!t);
-    if (orderTickets.length > 0 && orderTickets.every((t) => t.status === "RESALE_LISTED")) return false;
     // "Đã hủy": any order with a canceled ticket; the other tabs hide an order once every ticket in it is canceled.
     if (tab === "canceled") return orderTickets.some(isCanceled);
     if (orderTickets.length > 0 && orderTickets.every(isCanceled)) return false;
