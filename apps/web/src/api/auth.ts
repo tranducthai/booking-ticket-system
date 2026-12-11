@@ -4,26 +4,26 @@ import type { AuthResponse, User } from "./types";
 
 export type AccountType = "CUSTOMER" | "ORGANIZER";
 
-export interface CompleteSignupData {
-  token: string;
+/** The "Đăng ký" form. CCCD + ngày sinh are required for a buyer account. */
+export interface SignupData {
+  email: string;
   password: string;
   fullName: string;
   phone?: string;
   nationalId?: string;
   dateOfBirth?: string;
+  accountType: AccountType;
 }
 
 export const authApi = {
-  /** Sign-up step 1: emails a verification link to this address (409 if it already has an account). */
-  startSignup: (data: { email: string; accountType: AccountType }) =>
-    api.post<{ ok: true; email: string }>("/user/auth/register/start", data).then((r) => r.data),
+  /** Sign-up step 1: the whole form; emails a confirmation link (409 if the email or phone already has an account). */
+  startSignup: (data: SignupData) => api.post<{ ok: true; email: string }>("/user/auth/register/start", data).then((r) => r.data),
 
-  /** What the emailed link is for — 400 if it's used up or expired. */
-  previewSignup: (token: string) =>
-    api.get<{ email: string; accountType: AccountType }>("/user/auth/register/preview", { params: { token } }).then((r) => r.data),
-
-  /** Sign-up step 2, from the emailed link: creates the account and signs it in. */
-  completeSignup: (data: CompleteSignupData) => api.post<AuthResponse>("/user/auth/register/complete", data).then((r) => r.data),
+  /** Sign-up step 2, from the emailed link: creates the account. Does not sign in — 400 if the link is used up or expired. */
+  verifySignup: (token: string) =>
+    api
+      .post<{ email: string; accountType: AccountType; alreadyConfirmed: boolean }>("/user/auth/register/verify", { token })
+      .then((r) => r.data),
 
   login: (data: { email: string; password: string; area?: string }) =>
     api.post<AuthResponse>("/user/auth/login", data).then((r) => r.data),

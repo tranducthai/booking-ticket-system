@@ -84,17 +84,25 @@ model PasswordResetToken {
   @@index([userId, createdAt])
 }
 
-/// "Đăng ký" step 1: an emailed, single-use link proving the address is the
-/// signer-up's. No User row exists until the link is opened and the profile
-/// completed (SignupService.complete); only the token's hash is stored.
+/// "Đăng ký": the filled-in sign-up form, waiting for its emailed, single-use
+/// confirmation link. No User row exists until the link is opened
+/// (SignupService.confirm). Only the token's hash and the password's bcrypt
+/// hash are stored; the profile fields are wiped once the request is used or
+/// replaced. Rows from before 20261211110000 have no profile (the old
+/// email-first flow) and their links are refused.
 model SignupRequest {
-  id          String    @id @default(uuid())
-  email       String
-  accountType String    @default("CUSTOMER") // "CUSTOMER" | "ORGANIZER"
-  tokenHash   String    @unique
-  expiresAt   DateTime
-  usedAt      DateTime?
-  createdAt   DateTime  @default(now())
+  id           String    @id @default(uuid())
+  email        String
+  accountType  String    @default("CUSTOMER") // "CUSTOMER" | "ORGANIZER"
+  tokenHash    String    @unique
+  fullName     String?
+  passwordHash String?
+  phone        String?
+  nationalId   String?
+  dateOfBirth  DateTime? @db.Date
+  expiresAt    DateTime
+  usedAt       DateTime?
+  createdAt    DateTime  @default(now())
 
   @@index([email, createdAt])
 }

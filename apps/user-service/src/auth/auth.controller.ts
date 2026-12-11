@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, HttpCode, HttpStatus, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, HttpCode, HttpStatus, Post, UseGuards } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { AuthService } from "./auth.service";
 import { PasswordResetService } from "./password-reset.service";
@@ -12,7 +12,7 @@ import { OAuthExchangeDto } from "./dto/oauth-exchange.dto";
 import { ForgotPasswordDto, ResetPasswordDto } from "./dto/password-reset.dto";
 import { RefreshDto } from "./dto/refresh.dto";
 import { RegisterDto } from "./dto/register.dto";
-import { CompleteSignupDto, StartSignupDto } from "./dto/signup.dto";
+import { VerifySignupDto } from "./dto/signup.dto";
 import { SignupService } from "./signup.service";
 
 @Controller("auth")
@@ -26,34 +26,30 @@ export class AuthController {
   ) {}
 
   /**
-   * One-step sign-up without email verification — off unless
-   * ALLOW_DIRECT_REGISTER=true (local seed/load-test scripts). Real sign-ups
-   * go through register/start → emailed link → register/complete.
+   * One-step sign-up that signs straight in, without email confirmation — off
+   * unless ALLOW_DIRECT_REGISTER=true (local seed/load-test scripts). Real
+   * sign-ups go through register/start → emailed link → register/verify.
    */
   @Post("register")
   register(@Body() dto: RegisterDto) {
     if (this.config.get<string>("ALLOW_DIRECT_REGISTER") !== "true") {
-      throw new ForbiddenException("Đăng ký cần xác minh email — vui lòng đăng ký lại từ trang Đăng ký");
+      throw new ForbiddenException("Đăng ký cần xác nhận email — vui lòng đăng ký lại từ trang Đăng ký");
     }
     return this.authService.register(dto);
   }
 
-  /** Step 1: email the verification link. 409 if the email already has an account. */
+  /** Step 1: the whole sign-up form; emails the confirmation link. 409 if the email or phone already has an account. */
   @Post("register/start")
   @HttpCode(HttpStatus.OK)
-  startSignup(@Body() dto: StartSignupDto) {
+  startSignup(@Body() dto: RegisterDto) {
     return this.signup.start(dto);
   }
 
-  @Get("register/preview")
-  previewSignup(@Query("token") token: string) {
-    return this.signup.preview(String(token ?? ""));
-  }
-
-  /** Step 2, from the emailed link: profile + password → account created and signed in. */
-  @Post("register/complete")
-  completeSignup(@Body() dto: CompleteSignupDto) {
-    return this.signup.complete(dto);
+  /** Step 2, from the emailed link: creates the account (email verified). No sign-in — the user logs in next. */
+  @Post("register/verify")
+  @HttpCode(HttpStatus.OK)
+  verifySignup(@Body() dto: VerifySignupDto) {
+    return this.signup.confirm(dto.token);
   }
 
   @Post("login")

@@ -145,14 +145,16 @@ export interface EmailChangeRequestedPayload {
 }
 
 /**
- * "Đăng ký": user-service → notification-service, email the verification link
- * to the address someone wants to sign up with (SignupService). The account is
- * only created once the link is opened and the profile filled in; the link is
- * single-use and expires at expiresAt.
+ * "Đăng ký": user-service → notification-service, email the confirmation link
+ * to the address someone just signed up with (SignupService). The account is
+ * only created once the link is opened; the link is single-use and expires at
+ * expiresAt.
  */
 export interface SignupRequestedPayload {
   email: string;
   accountType: "CUSTOMER" | "ORGANIZER";
+  /** Name from the sign-up form, for the greeting. Optional: absent on messages from before it was added. */
+  fullName?: string;
   verifyUrl: string;
   expiresAt: string;
 }

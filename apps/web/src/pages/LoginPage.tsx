@@ -7,6 +7,7 @@ import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { roleHomePath } from "../lib/roleHome";
+import type { LoginNotice } from "./VerifyEmailPage";
 import { rules } from "../lib/validation";
 
 /** `?loi=` codes from user-service's OAuthController (src/auth/oauth/oauth-errors.ts). */
@@ -23,9 +24,11 @@ const OAUTH_ERRORS: Record<string, string> = {
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation() as { state?: { from?: { pathname: string } } };
+  const location = useLocation() as { state?: { from?: { pathname: string } } & Partial<LoginNotice> };
   const [searchParams] = useSearchParams();
-  const [email, setEmail] = useState("");
+  // Arriving from a confirmed sign-up (VerifyEmailPage): their email is filled in and a success note shown.
+  const notice = location.state?.notice ?? null;
+  const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(() => {
     const code = searchParams.get("loi");
@@ -54,6 +57,11 @@ export function LoginPage() {
 
   return (
     <AuthCard title="Đăng nhập" subtitle="Chào mừng trở lại! Nhập thông tin để tiếp tục.">
+      {notice && (
+        <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          {notice}
+        </p>
+      )}
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
           <label className="label">Email</label>
