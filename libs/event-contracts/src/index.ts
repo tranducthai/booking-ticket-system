@@ -145,6 +145,19 @@ export interface EmailChangeRequestedPayload {
 }
 
 /**
+ * "Đăng ký": user-service → notification-service, email the verification link
+ * to the address someone wants to sign up with (SignupService). The account is
+ * only created once the link is opened and the profile filled in; the link is
+ * single-use and expires at expiresAt.
+ */
+export interface SignupRequestedPayload {
+  email: string;
+  accountType: "CUSTOMER" | "ORGANIZER";
+  verifyUrl: string;
+  expiresAt: string;
+}
+
+/**
  * Routing keys / exchange names — 1 topic exchange per publishing service,
  * routing key = event name. Queue naming convention for consumers:
  * `<consumer-service>.<event-name>` (kebab-case).
@@ -170,4 +183,5 @@ export const ROUTING_KEYS = {
   PASSWORD_RESET_REQUESTED: "password-reset-requested",
   EMAIL_CHANGE_REQUESTED: "email-change-requested",
   PARTNER_INVITED: "partner-invited",
+  SIGNUP_REQUESTED: "signup-requested",
 } as const;

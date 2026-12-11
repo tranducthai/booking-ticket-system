@@ -30,10 +30,16 @@ export class AuthService {
     private readonly activity: ActivityLogService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  /**
+   * Creates the account and signs it in. Reached through SignupService.complete
+   * (email proven by the emailed link → emailVerified) — or, only where
+   * ALLOW_DIRECT_REGISTER=true (local seed/load scripts), straight from
+   * POST /auth/register.
+   */
+  async register(dto: RegisterDto, opts: { emailVerified?: boolean } = {}) {
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) {
-      throw new ConflictException("Email is already registered");
+      throw new ConflictException("Email này đã có tài khoản — hãy đăng nhập hoặc dùng Quên mật khẩu");
     }
 
     const organizer = dto.accountType === "ORGANIZER";
@@ -55,6 +61,7 @@ export class AuthService {
           phone: dto.phone,
           nationalId: dto.nationalId,
           dateOfBirth: dto.dateOfBirth,
+          emailVerifiedAt: opts.emailVerified ? new Date() : null,
           ...(organizer ? { role: "ORGANIZER" as const, isOrganizerVerified: false } : {}),
         },
       })

@@ -2,9 +2,28 @@ import axios from "axios";
 import { api, baseURL } from "./client";
 import type { AuthResponse, User } from "./types";
 
+export type AccountType = "CUSTOMER" | "ORGANIZER";
+
+export interface CompleteSignupData {
+  token: string;
+  password: string;
+  fullName: string;
+  phone?: string;
+  nationalId?: string;
+  dateOfBirth?: string;
+}
+
 export const authApi = {
-  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) =>
-    api.post<AuthResponse>("/user/auth/register", data).then((r) => r.data),
+  /** Sign-up step 1: emails a verification link to this address (409 if it already has an account). */
+  startSignup: (data: { email: string; accountType: AccountType }) =>
+    api.post<{ ok: true; email: string }>("/user/auth/register/start", data).then((r) => r.data),
+
+  /** What the emailed link is for — 400 if it's used up or expired. */
+  previewSignup: (token: string) =>
+    api.get<{ email: string; accountType: AccountType }>("/user/auth/register/preview", { params: { token } }).then((r) => r.data),
+
+  /** Sign-up step 2, from the emailed link: creates the account and signs it in. */
+  completeSignup: (data: CompleteSignupData) => api.post<AuthResponse>("/user/auth/register/complete", data).then((r) => r.data),
 
   login: (data: { email: string; password: string; area?: string }) =>
     api.post<AuthResponse>("/user/auth/login", data).then((r) => r.data),
