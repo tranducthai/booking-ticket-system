@@ -5,7 +5,7 @@ import { MailerService } from "../mailer/mailer.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 
 /**
- * "Xác minh email đăng ký" — user-service's SignupService publishes the
+ * "Xác nhận email đăng ký" — user-service's SignupService publishes the
  * already-built link; email only (there is no account yet). A redelivery
  * resends the same link, harmless: it's single-use and expires on its own.
  */
@@ -26,10 +26,10 @@ export class SignupRequestedConsumer implements OnModuleInit {
   }
 
   private async onRequested(envelope: EventEnvelope<SignupRequestedPayload>): Promise<void> {
-    const { email, accountType, verifyUrl, expiresAt } = envelope.payload;
+    const { email, accountType, fullName, verifyUrl, expiresAt } = envelope.payload;
     if (new Date(expiresAt) <= new Date()) return; // stale redelivery — the link is already dead
     const hours = Math.max(1, Math.round((new Date(expiresAt).getTime() - Date.now()) / 3_600_000));
-    const { subject, html } = signupVerificationEmail({ verifyUrl, organizer: accountType === "ORGANIZER", validFor: `${hours} giờ` });
+    const { subject, html } = signupVerificationEmail({ verifyUrl, fullName, organizer: accountType === "ORGANIZER", validFor: `${hours} giờ` });
     await this.mailer.send(email, subject, html);
   }
 }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi, type CompleteSignupData } from "../api/auth";
+import { authApi } from "../api/auth";
 import { loadAuth, saveAuth, type StoredAuth } from "../api/client";
 import type { Role } from "../api/types";
 import { AREA, AREA_ROLE } from "../lib/area";
@@ -9,8 +9,6 @@ interface AuthContextValue {
   role: Role | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<Role>;
-  /** Finishes a sign-up from the emailed verification link (CompleteRegisterPage) and signs in. */
-  register: (data: CompleteSignupData) => Promise<Role>;
   logout: () => void;
 }
 
@@ -45,13 +43,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user.role;
   };
 
-  const register = async (data: CompleteSignupData) => {
-    const res = await authApi.completeSignup(data);
-    saveAuth(res);
-    setAuth(res);
-    return res.user.role;
-  };
-
   // Signs out locally right away (no waiting on a possibly cold backend);
   // the server-side revocation goes out in the background.
   const logout = () => {
@@ -63,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user: auth?.user ?? null, role: auth?.user.role ?? null, isAuthenticated: !!auth, login, register, logout }}
+      value={{ user: auth?.user ?? null, role: auth?.user.role ?? null, isAuthenticated: !!auth, login, logout }}
     >
       {children}
     </AuthContext.Provider>

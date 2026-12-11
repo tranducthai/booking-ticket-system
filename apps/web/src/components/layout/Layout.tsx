@@ -8,7 +8,7 @@ export function Layout() {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
   // Sign-in style pages are a focused two-column layout — no category bar above it.
-  const isAuth = ["/login", "/register", "/forgot-password", "/reset-password", "/accept-invite"].includes(pathname);
+  const isAuth = ["/login", "/register", "/register/verify", "/register/complete", "/forgot-password", "/reset-password", "/accept-invite"].includes(pathname);
   // Account screens (orders, tickets, favorites, profile, memberships) have their own side menu — no category bar there.
   const isAccount = ["/orders", "/my-tickets", "/favorites", "/profile", "/memberships"].some(
     (base) => pathname === base || pathname.startsWith(`${base}/`),

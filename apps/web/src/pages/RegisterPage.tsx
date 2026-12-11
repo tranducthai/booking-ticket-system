@@ -1,27 +1,29 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { authApi, type AccountType } from "../api/auth";
+import { authApi, type AccountType, type SignupData } from "../api/auth";
 import { apiErrorMessage } from "../api/client";
 import { AuthCard } from "../components/auth/AuthCard";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
+import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA } from "../lib/area";
-import { check, rules } from "../lib/validation";
+import { check, digitsOnly, normalizePhone, rules } from "../lib/validation";
 
 /** user-service SignupService only sends one email per address per minute. */
 const RESEND_COOLDOWN_S = 60;
 
 /**
- * "Đăng ký", step 1: just the email (and account type). user-service emails a
- * verification link; the profile + password are filled in on the page that
- * link opens (CompleteRegisterPage), and only then does the account exist.
+ * "Đăng ký": the whole form (họ tên, email, SĐT, CCCD, ngày sinh, mật khẩu).
+ * Sending it emails a confirmation link; the account only exists once that
+ * link is opened (VerifyEmailPage), which then sends the user to log in.
  */
 export function RegisterPage() {
   const [search] = useSearchParams();
   // /register?type=organizer opens straight on the organizer option (e.g. from a "Tạo sự kiện" link).
   const [accountType, setAccountType] = useState<AccountType>(AREA === "organization" || search.get("type") === "organizer" ? "ORGANIZER" : "CUSTOMER");
   const organizer = accountType === "ORGANIZER";
-  const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [form, setForm] = useState({ fullName: "", email: "", phone: "", nationalId: "", dateOfBirth: "", password: "", confirm: "" });
+  /** What was sent last — "Gửi lại email" sends the same thing again. */
+  const [sent, setSent] = useState<SignupData | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -32,16 +34,15 @@ export function RegisterPage() {
     return () => clearTimeout(t);
   }, [cooldown]);
 
-  async function send(address: string) {
+  async function send(data: SignupData) {
     setError(null);
     setLoading(true);
     try {
-      check(rules.email(address));
-      const res = await authApi.startSignup({ email: address.trim(), accountType });
-      setSentTo(res.email);
+      await authApi.startSignup(data);
+      setSent(data);
       setCooldown(RESEND_COOLDOWN_S);
     } catch (err) {
-      setError(apiErrorMessage(err, "Không gửi được email xác minh — vui lòng thử lại."));
+      setError(apiErrorMessage(err, "Không thể đăng ký — vui lòng kiểm tra lại thông tin."));
     } finally {
       setLoading(false);
     }
@@ -49,31 +50,55 @@ export function RegisterPage() {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    void send(email);
+    setError(null);
+    try {
+      check(
+        rules.personName(form.fullName),
+        rules.email(form.email),
+        rules.phone(form.phone, organizer),
+        !organizer && !/^\d{12}$/.test(form.nationalId) ? "Số CCCD gồm đúng 12 chữ số" : null,
+        !organizer && !form.dateOfBirth ? "Vui lòng nhập ngày sinh" : null,
+        !organizer && (form.dateOfBirth > new Date().toISOString().slice(0, 10) || form.dateOfBirth < "1900-01-01") ? "Ngày sinh không hợp lệ" : null,
+        rules.password(form.password),
+        rules.confirm(form.confirm, form.password),
+      );
+    } catch (err) {
+      setError(apiErrorMessage(err, "Vui lòng kiểm tra lại thông tin."));
+      return;
+    }
+    void send({
+      fullName: form.fullName.trim().replace(/\s+/g, " "),
+      email: form.email.trim(),
+      password: form.password,
+      phone: normalizePhone(form.phone) || undefined,
+      ...(organizer ? {} : { nationalId: form.nationalId, dateOfBirth: form.dateOfBirth }),
+      accountType,
+    });
   }
 
-  if (sentTo) {
+  if (sent) {
     return (
-      <AuthCard title="Kiểm tra hộp thư của bạn" subtitle="Chúng tôi đã gửi liên kết xác minh để bạn thiết lập tài khoản.">
+      <AuthCard title="Kiểm tra hộp thư của bạn" subtitle="Còn một bước nữa: xác nhận email để kích hoạt tài khoản.">
         <div className="space-y-4 text-sm text-ink-600">
           <p>
-            Email đã được gửi tới <strong className="text-ink-900">{sentTo}</strong>. Bấm vào nút <strong>“Xác minh &amp; thiết lập tài khoản”</strong> trong email để
-            điền thông tin và đặt mật khẩu. Liên kết có hiệu lực trong 24 giờ.
+            Chúng tôi đã gửi email tới <strong className="text-ink-900">{sent.email}</strong>. Bấm <strong>“Xác nhận email”</strong> trong email để kích hoạt tài
+            khoản, sau đó đăng nhập bằng email và mật khẩu bạn vừa đặt. Liên kết có hiệu lực trong 24 giờ.
           </p>
+          {organizer && AREA !== "organization" && <p>Tài khoản ban tổ chức đăng nhập trên trang dành cho ban tổ chức; liên kết trong email sẽ mở trang đó.</p>}
           <p className="text-ink-500">Không thấy email? Hãy kiểm tra thư mục Spam / Quảng cáo.</p>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-red-600">{error}</p>}
-          <button type="button" disabled={loading || cooldown > 0} onClick={() => void send(sentTo)} className="btn-secondary w-full rounded-xl py-3">
+          <button type="button" disabled={loading || cooldown > 0} onClick={() => void send(sent)} className="btn-secondary w-full rounded-xl py-3">
             {cooldown > 0 ? `Gửi lại sau ${cooldown}s` : loading ? "Đang gửi..." : "Gửi lại email"}
           </button>
           <button
             type="button"
             onClick={() => {
-              setSentTo(null);
+              setSent(null);
               setError(null);
             }}
             className="w-full text-center font-semibold text-brand-600 hover:underline"
           >
-            Dùng email khác
+            Sửa thông tin đăng ký
           </button>
         </div>
       </AuthCard>
@@ -85,7 +110,7 @@ export function RegisterPage() {
       title="Tạo tài khoản"
       subtitle={organizer ? "Đăng ký để tạo và bán vé sự kiện của bạn trên EventPass." : "Đăng ký để mua vé, thanh toán, và lưu vé điện tử của bạn."}
     >
-      {/* Buyers' site offers both; an organizer's link opens on the organizers' site. */}
+      {/* Buyers' site offers both; an organizer's confirmation link opens on the organizers' site. */}
       <div className={`mb-5 grid-cols-2 gap-2 ${AREA === "customer" ? "grid" : "hidden"}`} role="radiogroup" aria-label="Loại tài khoản">
         {(
           [
@@ -110,9 +135,82 @@ export function RegisterPage() {
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className="label">Email</label>
-          <input type="email" required autoFocus autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="input" />
-          <p className="mt-1 text-xs text-ink-400">Chúng tôi sẽ gửi liên kết xác minh tới email này để bạn thiết lập tài khoản.</p>
+          <label className="label" htmlFor="reg-name">
+            {organizer ? "Tên nhà tổ chức" : "Họ và tên"}
+          </label>
+          <input id="reg-name" required maxLength={100} autoComplete="name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input" />
+        </div>
+        <div>
+          <label className="label" htmlFor="reg-email">
+            Email
+          </label>
+          <input id="reg-email" type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input" />
+          <p className="mt-1 text-xs text-ink-400">Chúng tôi sẽ gửi email xác nhận tới địa chỉ này.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="reg-phone">
+            {organizer ? "Số điện thoại liên hệ" : "Số điện thoại"}
+            {!organizer && <span className="font-normal text-ink-400"> (không bắt buộc)</span>}
+          </label>
+          <input
+            id="reg-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            maxLength={12}
+            required={organizer}
+            value={form.phone}
+            onChange={(e) => setForm({ ...form, phone: digitsOnly(e.target.value, true) })}
+            className="input"
+          />
+        </div>
+        {!organizer && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="reg-cccd">
+                Số CCCD
+              </label>
+              <input
+                id="reg-cccd"
+                required
+                inputMode="numeric"
+                maxLength={12}
+                value={form.nationalId}
+                onChange={(e) => setForm({ ...form, nationalId: e.target.value.replace(/\D/g, "") })}
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="reg-dob">
+                Ngày sinh
+              </label>
+              <input
+                id="reg-dob"
+                type="date"
+                required
+                min="1900-01-01"
+                max={new Date().toISOString().slice(0, 10)}
+                value={form.dateOfBirth}
+                onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                className="input"
+              />
+            </div>
+            <p className="-mt-2 text-xs text-ink-400 sm:col-span-2">Số CCCD được in vào mã QR trên vé để soát vé tại cổng.</p>
+          </div>
+        )}
+        <div>
+          <label className="label" htmlFor="reg-password">
+            Mật khẩu
+          </label>
+          <PasswordInput id="reg-password" required minLength={12} autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <p className="mt-1 text-xs text-ink-400">Ít nhất 12 ký tự, có chữ hoa và số.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="reg-confirm">
+            Nhập lại mật khẩu
+          </label>
+          <PasswordInput id="reg-confirm" required autoComplete="new-password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} />
+          {form.confirm && form.confirm !== form.password && <p className="mt-1 text-xs text-red-600">Mật khẩu nhập lại không khớp</p>}
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={loading} className="btn-primary w-full rounded-xl py-3 text-base">

@@ -31,36 +31,64 @@ export class AuthService {
   ) {}
 
   /**
-   * Creates the account and signs it in. Reached through SignupService.complete
-   * (email proven by the emailed link → emailVerified) — or, only where
-   * ALLOW_DIRECT_REGISTER=true (local seed/load scripts), straight from
-   * POST /auth/register.
+   * One-step sign-up that signs straight in, without email verification —
+   * only where ALLOW_DIRECT_REGISTER=true (local seed/load scripts). Real
+   * sign-ups go through SignupService: form → emailed link → createAccount.
    */
-  async register(dto: RegisterDto, opts: { emailVerified?: boolean } = {}) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) {
+  async register(dto: RegisterDto) {
+    const organizer = dto.accountType === "ORGANIZER";
+    await this.assertCanRegister(dto.email, dto.phone, organizer);
+    const user = await this.createAccount(
+      {
+        email: dto.email,
+        passwordHash: await this.hashPassword(dto.password),
+        fullName: dto.fullName,
+        phone: dto.phone,
+        nationalId: dto.nationalId,
+        dateOfBirth: dto.dateOfBirth,
+        organizer,
+      },
+      { emailVerified: false },
+    );
+    return this.buildAuthResponse(user, "register");
+  }
+
+  hashPassword(password: string): Promise<string> {
+    return bcrypt.hash(password, SALT_ROUNDS);
+  }
+
+  /** The checks a sign-up must pass — run when the form is sent and again when the account is created. */
+  async assertCanRegister(email: string, phone: string | null | undefined, organizer: boolean): Promise<void> {
+    if (await this.prisma.user.findUnique({ where: { email }, select: { id: true } })) {
       throw new ConflictException("Email này đã có tài khoản — hãy đăng nhập hoặc dùng Quên mật khẩu");
     }
-
-    const organizer = dto.accountType === "ORGANIZER";
-    if (organizer && !dto.phone) {
+    if (organizer && !phone) {
       throw new BadRequestException("Ban tổ chức cần số điện thoại liên hệ");
     }
     // phone is @unique too — without this a reused number surfaced as a bare 500.
-    if (dto.phone && (await this.prisma.user.findUnique({ where: { phone: dto.phone } }))) {
+    if (phone && (await this.prisma.user.findUnique({ where: { phone }, select: { id: true } }))) {
       throw new ConflictException("Số điện thoại này đã được dùng cho một tài khoản khác");
     }
+  }
 
-    const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
+  /** Inserts the user (callers ran assertCanRegister) and logs it. Does not sign in. */
+  async createAccount(
+    data: {
+      email: string;
+      passwordHash: string;
+      fullName: string;
+      phone?: string | null;
+      nationalId?: string | null;
+      dateOfBirth?: Date | null;
+      organizer: boolean;
+    },
+    opts: { emailVerified: boolean },
+  ) {
+    const { organizer, ...fields } = data;
     const user = await this.prisma.user
       .create({
         data: {
-          email: dto.email,
-          passwordHash,
-          fullName: dto.fullName,
-          phone: dto.phone,
-          nationalId: dto.nationalId,
-          dateOfBirth: dto.dateOfBirth,
+          ...fields,
           emailVerifiedAt: opts.emailVerified ? new Date() : null,
           ...(organizer ? { role: "ORGANIZER" as const, isOrganizerVerified: false } : {}),
         },
@@ -81,8 +109,7 @@ export class AuthService {
       subjectUserId: user.id,
       summary: organizer ? `Đăng ký tài khoản ban tổ chức ${user.email} (chờ xác minh)` : `Đăng ký tài khoản ${user.email}`,
     });
-
-    return this.buildAuthResponse(user, "register");
+    return user;
   }
 
   async login(dto: LoginDto) {
