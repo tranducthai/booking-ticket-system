@@ -16,3 +16,4 @@ export * from "./partner-invite";
 export * from "./email-change";
 export * from "./password-reset";
 export * from "./event-review";
+export * from "./signup-verification";

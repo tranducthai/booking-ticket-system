@@ -18,7 +18,10 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
-| POST | `/auth/register` | none | Tạo tài khoản (email/phone + password) |
+| POST | `/auth/register/start` | none | Đăng ký bước 1: `{ email, accountType? }` → gửi email chứa liên kết xác minh dùng một lần (24 giờ, mỗi địa chỉ tối đa một email mỗi phút); 409 nếu email đã có tài khoản |
+| GET | `/auth/register/preview?token=` | none | `{ email, accountType }` của liên kết còn dùng được, cho trang "Thiết lập tài khoản"; 400 nếu đã dùng/hết hạn |
+| POST | `/auth/register/complete` | none | Đăng ký bước 2, từ liên kết: `{ token, fullName, password, phone?, nationalId?, dateOfBirth? }` (người mua vé bắt buộc CCCD + ngày sinh) → tạo tài khoản với email đã xác minh và đăng nhập luôn (access + refresh token) |
+| POST | `/auth/register` | none | Đăng ký một bước không xác minh email — **bị tắt** (403) trừ khi `ALLOW_DIRECT_REGISTER=true`; giữ lại cho các script seed/load-test chạy local |
 | GET | `/auth/google?return_to=<origin web>` | none | Redirect sang màn hình cấp quyền của provider (điều hướng trình duyệt, không phải XHR). Khi có `SUPABASE_URL`/`SUPABASE_ANON_KEY` thì đi qua Supabase Auth và quay về `<return_to>/oauth/callback?s=<state>#access_token=…` (`return_to` chỉ nhận FRONTEND_URL/ORGANIZATION_URL) |
 | GET | `/auth/google/callback` | none | Provider redirect về — kiểm tra cookie `state`, find-or-create User (chỉ liên kết vào tài khoản có sẵn khi provider đã xác minh email), rồi redirect vào `/oauth/callback?code=<mã dùng một lần>` của apps/web; lỗi thì về `/login?loi=<mã lỗi>` |
 | POST | `/auth/oauth/exchange` | none | `{ code }` (dùng một lần, 60 giây) → access + refresh token, như đăng nhập |

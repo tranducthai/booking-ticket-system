@@ -84,6 +84,21 @@ model PasswordResetToken {
   @@index([userId, createdAt])
 }
 
+/// "Đăng ký" step 1: an emailed, single-use link proving the address is the
+/// signer-up's. No User row exists until the link is opened and the profile
+/// completed (SignupService.complete); only the token's hash is stored.
+model SignupRequest {
+  id          String    @id @default(uuid())
+  email       String
+  accountType String    @default("CUSTOMER") // "CUSTOMER" | "ORGANIZER"
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email, createdAt])
+}
+
 /// Admin-sent invitation to become a partner organizer. The account is only created when the invitee sets a password through the emailed link (PartnerInviteService.accept).
 /**
  * Single-use "đổi email" token, emailed to the NEW address: following the link proves the owner can read that

@@ -43,6 +43,7 @@ import { ResaleSellPage } from "./pages/ResaleSellPage";
 import { ResalePage } from "./pages/ResalePage";
 import { MyResalePage } from "./pages/MyResalePage";
 import { RegisterPage } from "./pages/RegisterPage";
+import { CompleteRegisterPage } from "./pages/CompleteRegisterPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { TicketsPage } from "./pages/TicketsPage";
@@ -74,6 +75,7 @@ export default function App() {
         <Route path="cancel-policy" element={<CancelPolicyPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="register/complete" element={<CompleteRegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="accept-invite" element={<AcceptInvitePage />} />
@@ -101,6 +103,7 @@ export default function App() {
             <Route path="forgot-password" element={<ForgotPasswordPage />} />
             <Route path="reset-password" element={<ResetPasswordPage />} />
             {AREA === "organization" && <Route path="register" element={<RegisterPage />} />}
+            {AREA === "organization" && <Route path="register/complete" element={<CompleteRegisterPage />} />}
             {AREA === "organization" && <Route path="accept-invite" element={<AcceptInvitePage />} />}
           </Route>
           <Route index element={<Navigate to={AREA_HOME[AREA]} replace />} />

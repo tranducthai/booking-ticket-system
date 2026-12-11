@@ -30,29 +30,48 @@ export class AuthService {
     private readonly activity: ActivityLogService,
   ) {}
 
-  async register(dto: RegisterDto) {
+  /**
+   * Creates the account and signs it in. Reached through SignupService.complete
+   * (email proven by the emailed link → emailVerified) — or, only where
+   * ALLOW_DIRECT_REGISTER=true (local seed/load scripts), straight from
+   * POST /auth/register.
+   */
+  async register(dto: RegisterDto, opts: { emailVerified?: boolean } = {}) {
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
     if (existing) {
-      throw new ConflictException("Email is already registered");
+      throw new ConflictException("Email này đã có tài khoản — hãy đăng nhập hoặc dùng Quên mật khẩu");
     }
 
     const organizer = dto.accountType === "ORGANIZER";
     if (organizer && !dto.phone) {
       throw new BadRequestException("Ban tổ chức cần số điện thoại liên hệ");
     }
+    // phone is @unique too — without this a reused number surfaced as a bare 500.
+    if (dto.phone && (await this.prisma.user.findUnique({ where: { phone: dto.phone } }))) {
+      throw new ConflictException("Số điện thoại này đã được dùng cho một tài khoản khác");
+    }
 
     const passwordHash = await bcrypt.hash(dto.password, SALT_ROUNDS);
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        fullName: dto.fullName,
-        phone: dto.phone,
-        nationalId: dto.nationalId,
-        dateOfBirth: dto.dateOfBirth,
-        ...(organizer ? { role: "ORGANIZER" as const, isOrganizerVerified: false } : {}),
-      },
-    });
+    const user = await this.prisma.user
+      .create({
+        data: {
+          email: dto.email,
+          passwordHash,
+          fullName: dto.fullName,
+          phone: dto.phone,
+          nationalId: dto.nationalId,
+          dateOfBirth: dto.dateOfBirth,
+          emailVerifiedAt: opts.emailVerified ? new Date() : null,
+          ...(organizer ? { role: "ORGANIZER" as const, isOrganizerVerified: false } : {}),
+        },
+      })
+      .catch((err: unknown) => {
+        // Two sign-ups racing past the checks above with the same email/phone.
+        if ((err as { code?: string }).code === "P2002") {
+          throw new ConflictException("Email hoặc số điện thoại này đã được dùng cho một tài khoản khác");
+        }
+        throw err;
+      });
     await this.activity.record({
       actorId: user.id,
       actorRole: user.role,

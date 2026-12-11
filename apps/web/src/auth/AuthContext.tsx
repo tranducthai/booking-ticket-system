@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { authApi } from "../api/auth";
+import { authApi, type CompleteSignupData } from "../api/auth";
 import { loadAuth, saveAuth, type StoredAuth } from "../api/client";
 import type { Role } from "../api/types";
 import { AREA, AREA_ROLE } from "../lib/area";
@@ -9,7 +9,8 @@ interface AuthContextValue {
   role: Role | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<Role>;
-  register: (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) => Promise<Role>;
+  /** Finishes a sign-up from the emailed verification link (CompleteRegisterPage) and signs in. */
+  register: (data: CompleteSignupData) => Promise<Role>;
   logout: () => void;
 }
 
@@ -44,8 +45,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return res.user.role;
   };
 
-  const register = async (data: { email: string; password: string; fullName: string; phone?: string; accountType?: "CUSTOMER" | "ORGANIZER"; nationalId?: string; dateOfBirth?: string }) => {
-    const res = await authApi.register(data);
+  const register = async (data: CompleteSignupData) => {
+    const res = await authApi.completeSignup(data);
     saveAuth(res);
     setAuth(res);
     return res.user.role;
