@@ -101,9 +101,9 @@ flowchart LR
 | **Actor chính** | Khách hàng |
 | **Actor phụ** | — (không cần duyệt) |
 | **Mô tả** | Chủ vé tự hủy một vé của mình. Không hoàn tiền — hệ thống không có luồng hoàn tiền |
-| **Tiền điều kiện** | Vé đã phát hành và còn dùng được (chưa check-in, không đang rao bán lại) |
+| **Tiền điều kiện** | Vé đã phát hành và còn dùng được (chưa check-in) |
 | **Luồng chính** | 1. Khách mở giao dịch → chọn vé → "Hủy vé", xác nhận là không được hoàn tiền<br>2. Hệ thống vô hiệu vé (mã QR hết hiệu lực)<br>3. Hệ thống nhả ghế / trả lại suất vé phổ thông<br>4. Vé đã hủy không còn tính vào giới hạn số vé mỗi tài khoản của sự kiện, nên khách có thể mua vé khác |
-| **Luồng ngoại lệ** | - Vé đã được sử dụng (đã check-in) → không thể hủy<br>- Vé đang rao bán lại → phải gỡ tin bán trước |
+| **Luồng ngoại lệ** | - Vé đã được sử dụng (đã check-in) → không thể hủy |
 | **Hậu điều kiện** | Vé ở trạng thái "Đã hủy"; giao dịch giữ nguyên trạng thái và số tiền |
 
 ---
@@ -236,7 +236,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[Khách hủy vé, xác nhận không hoàn tiền] --> B{Vé còn dùng được?}
-    B -->|"Không (đã dùng / đang rao bán lại)"| X[Từ chối]
+    B -->|"Không (đã dùng)"| X[Từ chối]
     B -->|Có| C[Vé bị vô hiệu, mã QR hết hiệu lực]
     C --> D["Nhả ghế / trả lại suất vé phổ thông"]
     D --> E[Vé không còn tính vào giới hạn mỗi tài khoản]

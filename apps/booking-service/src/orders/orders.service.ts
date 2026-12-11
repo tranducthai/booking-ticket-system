@@ -32,7 +32,7 @@ export class OrdersService {
   ) {}
 
   /**
-   * An event's buyer list (organizer of the event, or admin): every paid ticket order — first sales and resale
+   * An event's buyer list (organizer of the event, or admin): every paid ticket order — first sales and past resale
    * purchases — with the buyer's contact and what they bought. The caller hides money from an organizer.
    */
   async eventBuyers(eventId: string, actor: { userId: string; role: Role }) {
@@ -164,7 +164,7 @@ export class OrdersService {
 
   /**
    * The holder cancels one issued ticket — no refund. ticket-service voids
-   * the ticket first (ISSUED only, so a used / resale-listed
+   * the ticket first (ISSUED only, so a used
    * ticket is refused there); then the order item is marked canceledAt and
    * OrderCanceled (partial) goes out: event-service
    * puts the seat / GA slot back on sale. The order keeps its status and its
@@ -275,7 +275,7 @@ export class OrdersService {
   }
 
   private async computeStats(where: Prisma.OrderWhereInput, eventId: string | undefined, days: number) {
-    // A resale is money between two customers (the ticket was already counted when first sold).
+    // Past resale orders (feature removed) were money between two customers — the ticket was already counted when first sold.
     where = { ...where, kind: { not: OrderKind.RESALE } };
     const paidWhere: Prisma.OrderWhereInput = { AND: [where, PAID_ORDER_WHERE] };
     const [revenueAgg, statusGroups, ticketsAgg, dailyRevenue, paidOrders] = await Promise.all([

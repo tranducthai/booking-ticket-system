@@ -73,7 +73,6 @@ export function CheckoutPage() {
   }
   if (isLoading || !order) return <PageSpinner />;
   const isMembership = order.kind === "MEMBERSHIP";
-  const isResale = order.kind === "RESALE";
 
   if (returning) {
     if (order.status === "PENDING_PAYMENT") {
@@ -196,12 +195,6 @@ export function CheckoutPage() {
                 <span className="font-semibold text-ink-900">{user?.email}</span>
               </p>
             </section>
-
-            {isResale && (
-              <p className="rounded-lg bg-amber-50 px-4 py-3 text-xs text-amber-800">
-                {order.itemLabel} — vé mua lại từ khách khác. Sau khi thanh toán, vé cũ bị vô hiệu và bạn nhận vé điện tử mới với mã QR riêng.
-              </p>
-            )}
 
             <section className="card p-5">
               <div className="flex items-center justify-between">

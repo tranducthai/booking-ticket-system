@@ -32,14 +32,12 @@ export const ticketsApi = {
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {
   ISSUED: "Có thể sử dụng",
-  RESALE_LISTED: "Đang rao bán lại",
   USED: "Đã sử dụng",
   CANCELED: "Đã hủy",
 };
 
 export const TICKET_STATUS_TONE: Record<TicketStatus, "success" | "warning" | "neutral" | "danger"> = {
   ISSUED: "success",
-  RESALE_LISTED: "warning",
   USED: "neutral",
   CANCELED: "danger",
 };

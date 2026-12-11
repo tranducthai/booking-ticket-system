@@ -2,9 +2,9 @@ import { BadGatewayException, ConflictException, Injectable, NotFoundException }
 import { ConfigService } from "@nestjs/config";
 
 /**
- * ticket-service's resale lock (resale listings) and owner cancel.
- * Synchronous on purpose: a listing must not exist unless its ticket is
- * already unscannable, and a 409 (ticket used/canceled) is the answer.
+ * ticket-service's owner cancel. Synchronous on purpose: the order item is
+ * only marked canceled once the ticket (and its QR) is dead, and a 409
+ * (ticket used/canceled) is the answer.
  */
 @Injectable()
 export class TicketServiceClient {
@@ -14,20 +14,6 @@ export class TicketServiceClient {
   constructor(config: ConfigService) {
     this.baseUrl = config.get<string>("TICKET_SERVICE_URL") ?? "http://localhost:3005";
     this.internalToken = config.get<string>("INTERNAL_TOKEN") || undefined;
-  }
-
-  /** Locks the caller's ISSUED ticket; returns the order item / event it belongs to. */
-  resaleLock(ticketId: string, userId: string): Promise<{ ticketId: string; orderItemId: string; eventId: string }> {
-    return this.post(`/internal/tickets/${ticketId}/resale-lock`, { userId });
-  }
-
-  resaleUnlock(ticketId: string): Promise<{ unlocked: number }> {
-    return this.post(`/internal/tickets/${ticketId}/resale-unlock`, {});
-  }
-
-  /** Voids the seller's ticket once sold — idempotent. */
-  resaleTransfer(ticketId: string): Promise<{ transferred: boolean }> {
-    return this.post(`/internal/tickets/${ticketId}/resale-transfer`, {});
   }
 
   /** The holder cancels their own ISSUED ticket (no refund) — idempotent; returns the order item / event it belongs to. */

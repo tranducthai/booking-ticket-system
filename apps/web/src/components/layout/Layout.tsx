@@ -9,8 +9,8 @@ export function Layout() {
   const isHome = pathname === "/";
   // Sign-in style pages are a focused two-column layout — no category bar above it.
   const isAuth = ["/login", "/register", "/register/verify", "/register/complete", "/forgot-password", "/reset-password", "/accept-invite"].includes(pathname);
-  // Account screens (orders, tickets, favorites, profile, memberships, my resale listings) have their own side menu — no category bar there.
-  const isAccount = ["/orders", "/my-tickets", "/favorites", "/profile", "/memberships", "/resale/mine", "/resale/sell"].some(
+  // Account screens (orders, tickets, favorites, profile, memberships) have their own side menu — no category bar there.
+  const isAccount = ["/orders", "/my-tickets", "/favorites", "/profile", "/memberships"].some(
     (base) => pathname === base || pathname.startsWith(`${base}/`),
   );
   // The events list has its own category chips (with "Tất cả"), so the global bar would just repeat them.

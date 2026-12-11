@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { bookingApi } from "../../api/booking";
 import { apiErrorMessage } from "../../api/client";
 import { TICKET_STATUS_LABEL, TICKET_STATUS_TONE, ticketsApi } from "../../api/tickets";
@@ -8,7 +7,6 @@ import type { EventItem, Order, OrderItem } from "../../api/types";
 import { useOrderSeatLayout } from "../../hooks/useOrderSeatLayout";
 import { formatDateTime, formatDateTimeRange, formatVnd } from "../../lib/format";
 import { orderItemLabel } from "../../lib/orderTickets";
-import { resaleClosed } from "../../lib/resale";
 import { Badge } from "../ui/Badge";
 import { CancelConfirmDialog } from "../ui/CancelConfirmDialog";
 import { QrViewer } from "./QrViewer";
@@ -72,9 +70,7 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
                 ? "Vé đã được dùng để check-in."
                 : ticket.status === "CANCELED"
                   ? "Vé đã bị hủy."
-                  : ticket.status === "RESALE_LISTED"
-                    ? "Vé đang rao bán lại nên tạm khóa."
-                    : "Mã QR tạm khóa."}
+                  : "Mã QR tạm khóa."}
             </p>
           )}
         </div>
@@ -103,13 +99,6 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
           )}
         </div>
       </div>
-      {(ticket.status === "RESALE_LISTED" || (ticket.status === "ISSUED" && !!event && !resaleClosed(event))) && (
-        <div className="border-t border-ink-100 p-4">
-          <Link to={`/resale/sell/${ticket.id}`} className="btn-secondary block w-full py-3 text-center">
-            {ticket.status === "RESALE_LISTED" ? "Quản lý tin bán lại" : "Bán lại vé"}
-          </Link>
-        </div>
-      )}
       {canCancel && (
         <div className="border-t border-ink-100 p-4">
           <button

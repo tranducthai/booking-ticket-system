@@ -17,6 +17,8 @@ enum TicketStatus {
   // refund request is open: check-in refuses it, so nobody can both enter
   // the venue and get their money back.
   REFUND_PENDING
+  // Legacy: ticket resale was removed and 20261211090000_unlist_resale_tickets
+  // moved every such ticket back to ISSUED; nothing sets this any more.
   // Up for resale (booking-service ResaleListing): check-in and refunds
   // refuse it, so the seller can't use or refund a ticket someone may buy.
   // Back to ISSUED if the listing is withdrawn; CANCELED (reason RESOLD)
