@@ -7,7 +7,7 @@ export function CategoryRow({ name, slug, events }: { name: string; slug: string
   if (events.length === 0) return null;
 
   return (
-    <section className="container-page py-8">
+    <section data-category={slug} className="container-page py-8">
       <div className="mb-4 flex items-end justify-between">
         <h2 className="flex items-center gap-3 text-2xl">
           <CategoryIcon slug={slug} />

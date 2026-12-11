@@ -4,6 +4,7 @@ import type { EventItem } from "../api/types";
 import { eventsApi } from "../api/events";
 import { artistsApi } from "../api/artists";
 import { CategoryNavBar } from "../components/layout/CategoryNavBar";
+import { CategoryBackdrop } from "../components/home/CategoryBackdrop";
 import { CategoryRow } from "../components/home/CategoryRow";
 import { HOME_EVENTS_ANCHOR, HomeHero } from "../components/home/HomeHero";
 import { FeaturedArtists } from "../components/home/FeaturedArtists";
@@ -15,8 +16,9 @@ import { notEndedFrom } from "../lib/notEnded";
 // rows below to have something to work with, small enough to stay one request.
 const HOME_POOL_LIMIT = 60;
 
-// Order of the per-category rows on the homepage; a category not listed here goes after these.
-const CATEGORY_ORDER = ["am-nhac", "the-thao", "hoi-thao-workshop", "gia-dinh-thieu-nhi"];
+// Order of the per-category rows on the homepage — same top-to-bottom order as the
+// bands of CategoryBackdrop's image; a category not listed here goes after these.
+const CATEGORY_ORDER = ["am-nhac", "the-thao", "san-khau-nghe-thuat", "hoi-thao-workshop", "gia-dinh-thieu-nhi"];
 const categoryRank = (slug: string) => {
   const i = CATEGORY_ORDER.indexOf(slug);
   return i === -1 ? CATEGORY_ORDER.length : i;
@@ -60,9 +62,11 @@ export function HomePage() {
       {!isLoading && (
         <>
           <FeaturedArtists artists={artists?.data ?? []} />
-          {categoryRows.map((row) => (
-            <CategoryRow key={row.slug} name={row.name} slug={row.slug} events={row.events} />
-          ))}
+          <CategoryBackdrop slugs={categoryRows.filter((row) => row.events.length > 0).map((row) => row.slug)}>
+            {categoryRows.map((row) => (
+              <CategoryRow key={row.slug} name={row.name} slug={row.slug} events={row.events} />
+            ))}
+          </CategoryBackdrop>
         </>
       )}
     </div>
