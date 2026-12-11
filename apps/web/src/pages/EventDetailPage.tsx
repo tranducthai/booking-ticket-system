@@ -178,8 +178,9 @@ export function EventDetailPage() {
         )}
       </div>
 
-      <div className="container-page -mt-10 grid gap-8 pb-24 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+      <div className="container-page -mt-10 grid grid-cols-1 gap-8 pb-24 lg:grid-cols-3">
+        {/* min-w-0: a grid column otherwise grows to its widest child and pushed the page sideways on phones. */}
+        <div className="min-w-0 lg:col-span-2">
           <div className="card relative p-6 sm:p-8">
             <div className="flex items-start justify-between gap-3">
               {event.category && <Badge tone="brand">{event.category.name}</Badge>}
@@ -384,7 +385,7 @@ export function EventDetailPage() {
           )}
         </div>
 
-        <aside className="lg:col-span-1">
+        <aside className="min-w-0 lg:col-span-1">
           {!isFreeEntry && (
           <div className="card sticky top-24 p-6">
             <p className="text-sm font-semibold text-ink-500">Tóm tắt</p>

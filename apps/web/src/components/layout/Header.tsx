@@ -11,26 +11,26 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-gradient-to-r from-[#0b2559] via-[#133b8c] to-[#1e56c8] shadow-[0_2px_16px_rgba(11,37,89,0.35)]">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-night-900">
       <div className="container-page flex h-[68px] items-center gap-3">
         <Link to="/" className="flex shrink-0 items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-brand-600 shadow-pop">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold-400 text-night-900">
             <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5">
               <path
                 d="M4 9a2.5 2.5 0 000 5v3a1.5 1.5 0 001.5 1.5h13A1.5 1.5 0 0020 16v-3a2.5 2.5 0 000-5V5.5A1.5 1.5 0 0018.5 4h-13A1.5 1.5 0 004 5.5V9Z"
                 fill="currentColor"
               />
-              <path d="M11.5 6v1.5M11.5 16.5V18M11.5 10.75v2.5" stroke="#2563EB" strokeWidth="1.4" strokeLinecap="round" />
+              <path d="M11.5 6v1.5M11.5 16.5V18M11.5 10.75v2.5" stroke="#FFC94A" strokeWidth="1.4" strokeLinecap="round" />
             </svg>
           </span>
-          <span className="text-lg font-extrabold text-white">
-            Event<span className="text-sky-300">Pass</span>
+          <span className="text-lg font-extrabold tracking-tight text-white">
+            Event<span className="text-gold-400">Pass</span>
           </span>
         </Link>
 
         <HeaderSearch />
 
-        <Link to="/resale" className="hidden shrink-0 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition-all hover:-translate-y-0.5 hover:bg-white/15 hover:ring-sky-300 md:block">
+        <Link to="/resale" className="hidden shrink-0 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition-all hover:bg-white/15 md:block">
           Vé bán lại
         </Link>
 
@@ -53,7 +53,7 @@ export function Header() {
               <button
                 onClick={() => setMenuOpen((v) => !v)}
                 onBlur={() => setTimeout(() => setMenuOpen(false), 150)}
-                className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-4 ring-1 ring-white/15 transition-all hover:bg-white/15 hover:ring-sky-300"
+                className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-4 ring-1 ring-white/15 transition-all hover:bg-white/15"
               >
                 {profile.avatarUrl ? (
                   <img src={profile.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
@@ -98,10 +98,13 @@ export function Header() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <Link to="/login" className="btn text-white/80 hover:bg-white/10 hover:text-white">
+              <Link to="/login" className="btn hidden whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white sm:inline-flex">
                 Đăng nhập
               </Link>
-              <Link to="/register" className="btn bg-white text-brand-700 shadow-pop hover:bg-brand-50">
+              <Link to="/login" className="btn whitespace-nowrap bg-white px-4 text-night-900 hover:bg-ink-100 sm:hidden">
+                Đăng nhập
+              </Link>
+              <Link to="/register" className="btn hidden whitespace-nowrap bg-gold-400 text-night-900 hover:bg-gold-500 sm:inline-flex">
                 Đăng ký
               </Link>
             </div>

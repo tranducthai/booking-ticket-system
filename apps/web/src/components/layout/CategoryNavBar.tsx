@@ -16,17 +16,17 @@ export function CategoryNavBar() {
 
   return (
     <div className="container-page pt-4">
-      <nav className="flex items-center gap-3 overflow-x-auto px-1 py-1.5 text-sm font-semibold">
+      <nav className="flex items-center gap-2 overflow-x-auto py-1.5 text-sm font-semibold [scrollbar-width:none]">
         {[...categories].reverse().map((c) => {
           const isActive = active === c.slug;
           return (
             <Link
               key={c.id}
               to={`/events?category=${c.slug}`}
-              className={`shrink-0 whitespace-nowrap rounded-2xl px-5 py-2.5 shadow-card ring-1 transition-all hover:-translate-y-0.5 ${
+              className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 ring-1 ring-inset transition-colors ${
                 isActive
-                  ? "bg-brand-500 text-white ring-brand-500"
-                  : "bg-white/90 text-ink-700 ring-ink-100 backdrop-blur-md hover:text-brand-600 hover:ring-brand-200"
+                  ? "bg-night-900 text-white ring-night-900"
+                  : "bg-white text-ink-700 ring-ink-200 hover:text-night-900 hover:ring-ink-400"
               }`}
             >
               {c.name}
