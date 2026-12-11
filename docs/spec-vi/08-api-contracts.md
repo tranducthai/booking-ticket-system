@@ -19,9 +19,10 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
 | POST | `/auth/register` | none | Tạo tài khoản (email/phone + password) |
-| GET | `/auth/google` | none | Redirect sang màn hình cấp quyền của provider (điều hướng trình duyệt, không phải XHR) |
+| GET | `/auth/google?return_to=<origin web>` | none | Redirect sang màn hình cấp quyền của provider (điều hướng trình duyệt, không phải XHR). Khi có `SUPABASE_URL`/`SUPABASE_ANON_KEY` thì đi qua Supabase Auth và quay về `<return_to>/oauth/callback?s=<state>#access_token=…` (`return_to` chỉ nhận FRONTEND_URL/ORGANIZATION_URL) |
 | GET | `/auth/google/callback` | none | Provider redirect về — kiểm tra cookie `state`, find-or-create User (chỉ liên kết vào tài khoản có sẵn khi provider đã xác minh email), rồi redirect vào `/oauth/callback?code=<mã dùng một lần>` của apps/web; lỗi thì về `/login?loi=<mã lỗi>` |
 | POST | `/auth/oauth/exchange` | none | `{ code }` (dùng một lần, 60 giây) → access + refresh token, như đăng nhập |
+| POST | `/auth/oauth/supabase` | none | `{ accessToken, state }` — nhánh Supabase: kiểm tra cookie `state`, xác thực token qua `/auth/v1/user` của Supabase, find-or-create User theo `sub` của Google → access + refresh token; lỗi trả 401 với mã `oauth_*` làm message |
 | POST | `/auth/login` | none | Đăng nhập, trả về access + refresh token; thu hồi phiên khác của user |
 | POST | `/auth/refresh` | refresh token | Xoay vòng: trả cặp access + refresh token mới; refresh token cũ hết dùng được. Dùng lại token đã bị thay sẽ thu hồi cả phiên |
 | POST | `/auth/logout` | refresh token | `{ refreshToken }` → `200 { ok: true }`; thu hồi phiên, access token của phiên đó bị từ chối ngay |

@@ -28,6 +28,9 @@ export const authApi = {
 
   /** OAuth callback: trade the one-time code for tokens. Plain axios — no stale Authorization header from a previous session. */
   oauthExchange: (code: string) => axios.post<AuthResponse>(`${baseURL}/user/auth/oauth/exchange`, { code }).then((r) => r.data),
+  /** Supabase-brokered Google sign-in: trade the Supabase access token (URL fragment) for this system's own session. */
+  supabaseLogin: (accessToken: string, state: string) =>
+    axios.post<AuthResponse>(`${baseURL}/user/auth/oauth/supabase`, { accessToken, state }, { withCredentials: true }).then((r) => r.data),
 
   /** Always resolves the same way whether or not the email has an account. */
   forgotPassword: (email: string) => api.post<{ ok: true }>("/user/auth/forgot-password", { email }).then((r) => r.data),

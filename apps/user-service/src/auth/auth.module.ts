@@ -6,6 +6,7 @@ import { SessionsModule } from "../sessions/sessions.module";
 import { PasswordResetService } from "./password-reset.service";
 import { EmailChangeService } from "./email-change.service";
 import { GoogleOAuthService } from "./oauth/google-oauth.service";
+import { SupabaseAuthService } from "./oauth/supabase-auth.service";
 import { OAuthController } from "./oauth/oauth.controller";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 
@@ -13,7 +14,7 @@ import { JwtStrategy } from "./strategies/jwt.strategy";
   // Tokens are signed by SessionService (src/sessions) — AuthService no longer touches JWTs itself.
   imports: [PassportModule, SessionsModule],
   controllers: [AuthController, OAuthController],
-  providers: [AuthService, PasswordResetService, EmailChangeService, JwtStrategy, GoogleOAuthService],
+  providers: [AuthService, PasswordResetService, EmailChangeService, JwtStrategy, GoogleOAuthService, SupabaseAuthService],
   exports: [AuthService],
 })
 export class AuthModule {}

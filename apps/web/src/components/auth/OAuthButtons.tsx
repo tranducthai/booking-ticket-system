@@ -9,7 +9,7 @@ export function OAuthButtons() {
         <span className="px-3 text-xs font-semibold uppercase text-ink-400">Hoặc</span>
         <div className="flex-1 border-t border-ink-100" />
       </div>
-      <a href={`${baseURL}/user/auth/google`} className="btn-secondary flex w-full items-center justify-center gap-2 rounded-xl py-2.5">
+      <a href={`${baseURL}/user/auth/google?return_to=${encodeURIComponent(window.location.origin)}`} className="btn-secondary flex w-full items-center justify-center gap-2 rounded-xl py-2.5">
         <svg viewBox="0 0 24 24" className="h-4 w-4">
           <path
             fill="#4285F4"
