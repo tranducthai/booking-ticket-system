@@ -9,6 +9,7 @@ import { MembershipOffer } from "../components/artists/MembershipOffer";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTime } from "../lib/format";
+import { tr } from "../i18n";
 
 type Tab = "home" | "schedule" | "memberships";
 type When = "upcoming" | "past";
@@ -47,7 +48,7 @@ export function ArtistDetailPage() {
                 tab === t.value ? "border-brand-500 text-brand-600" : "border-transparent text-ink-500 hover:text-ink-800"
               }`}
             >
-              {t.label}
+              {tr(t.label)}
             </button>
           ))}
         </div>
@@ -56,7 +57,7 @@ export function ArtistDetailPage() {
           {tab === "home" && <HomeTab artist={artist} goTo={setTab} openSchedule={openSchedule} />}
           {tab === "schedule" && <ScheduleTab artist={artist} when={when} setWhen={setWhen} />}
           {tab === "memberships" &&
-            (artist.membershipPlan ? <MembershipOffer artist={artist} /> : <EmptyState title="Nghệ sĩ chưa mở thẻ thành viên" />)}
+            (artist.membershipPlan ? <MembershipOffer artist={artist} /> : <EmptyState title={tr("Nghệ sĩ chưa mở thẻ thành viên")} />)}
         </div>
       </div>
     </div>
@@ -95,13 +96,13 @@ function ArtistHeader({ artist }: { artist: ArtistDetail }) {
               <h1 className="text-3xl">{artist.name}</h1>
             </div>
             <p className="mt-1 text-sm text-ink-500">
-              <strong className="text-ink-800">{artist.upcomingEvents.length}</strong> sự kiện sắp diễn ra
+              <strong className="text-ink-800">{artist.upcomingEvents.length}</strong>{" "}{tr("sự kiện sắp diễn ra")}
             </p>
           </div>
           <div className="flex items-center gap-2 sm:pb-2">
             {artist.membershipPlan?.isActive && !viewer?.isMember && (
               <Link to="?tab=memberships" className="btn-ghost text-brand-600">
-                Thẻ thành viên
+                {tr("Thẻ thành viên")}
               </Link>
             )}
           </div>
@@ -114,8 +115,8 @@ function ArtistHeader({ artist }: { artist: ArtistDetail }) {
 function AboutCard({ artist }: { artist: ArtistDetail }) {
   return (
     <section className="card p-5">
-      <h2 className="text-lg">Giới thiệu</h2>
-      <p className="mt-2 whitespace-pre-line text-sm text-ink-600">{artist.bio || "Nghệ sĩ chưa cập nhật giới thiệu."}</p>
+      <h2 className="text-lg">{tr("Giới thiệu")}</h2>
+      <p className="mt-2 whitespace-pre-line text-sm text-ink-600">{artist.bio || tr("Nghệ sĩ chưa cập nhật giới thiệu.")}</p>
       <SocialLinks links={artist.socialLinks} className="mt-3" />
     </section>
   );
@@ -127,16 +128,16 @@ function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (
       <div className="space-y-6">
         <section className="card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg">Sự kiện sắp diễn ra</h2>
+            <h2 className="text-lg">{tr("Sự kiện sắp diễn ra")}</h2>
             {artist.upcomingEvents.length > 3 && (
               <button onClick={() => openSchedule("upcoming")} className="text-sm font-semibold text-brand-600 hover:underline">
-                Xem tất cả
+                {tr("Xem tất cả")}
               </button>
             )}
           </div>
           <div className="mt-3">
             {artist.upcomingEvents.length === 0 ? (
-              <p className="py-4 text-sm text-ink-500">Chưa có lịch diễn mới.</p>
+              <p className="py-4 text-sm text-ink-500">{tr("Chưa có lịch diễn mới.")}</p>
             ) : (
               <div className="divide-y divide-ink-100">
                 {artist.upcomingEvents.slice(0, 3).map((e) => (
@@ -149,16 +150,16 @@ function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (
 
         <section className="card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg">Sự kiện đã diễn ra</h2>
+            <h2 className="text-lg">{tr("Sự kiện đã diễn ra")}</h2>
             {artist.pastEvents.length > 3 && (
               <button onClick={() => openSchedule("past")} className="text-sm font-semibold text-brand-600 hover:underline">
-                Xem tất cả
+                {tr("Xem tất cả")}
               </button>
             )}
           </div>
           <div className="mt-3">
             {artist.pastEvents.length === 0 ? (
-              <p className="py-4 text-sm text-ink-500">Chưa có sự kiện đã diễn ra.</p>
+              <p className="py-4 text-sm text-ink-500">{tr("Chưa có sự kiện đã diễn ra.")}</p>
             ) : (
               <div className="divide-y divide-ink-100">
                 {artist.pastEvents.slice(0, 3).map((e) => (
@@ -174,14 +175,14 @@ function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (
         <AboutCard artist={artist} />
         {artist.membershipPlan?.isActive && (
           <section className="card p-5">
-            <h2 className="text-lg">Thẻ thành viên</h2>
+            <h2 className="text-lg">{tr("Thẻ thành viên")}</h2>
             <p className="mt-2 text-sm text-ink-600">{artist.membershipPlan.name}</p>
             <ul className="mt-2 space-y-1 text-sm text-ink-600">
-              {artist.membershipPlan.discountPercent > 0 && <li>✓ Giảm {artist.membershipPlan.discountPercent}% giá vé</li>}
-              {artist.membershipPlan.presaleHours > 0 && <li>✓ Mua vé sớm {artist.membershipPlan.presaleHours} giờ</li>}
+              {artist.membershipPlan.discountPercent > 0 && <li>{tr("✓ Giảm")}{" "}{artist.membershipPlan.discountPercent}{tr("% giá vé")}</li>}
+              {artist.membershipPlan.presaleHours > 0 && <li>{tr("✓ Mua vé sớm")}{" "}{artist.membershipPlan.presaleHours}{" "}{tr("giờ")}</li>}
             </ul>
             <button onClick={() => goTo("memberships")} className="btn-primary mt-4 w-full">
-              Xem thẻ thành viên
+              {tr("Xem thẻ thành viên")}
             </button>
           </section>
         )}
@@ -201,13 +202,13 @@ function ScheduleTab({ artist, when, setWhen }: { artist: ArtistDetail; when: Wh
             onClick={() => setWhen(w)}
             className={`border-b-2 pb-1.5 text-sm font-bold ${when === w ? "border-brand-500 text-ink-900" : "border-transparent text-ink-400 hover:text-ink-700"}`}
           >
-            {w === "upcoming" ? `Sắp diễn ra (${artist.upcomingEvents.length})` : `Đã diễn ra (${artist.pastEvents.length})`}
+            {w === "upcoming" ? tr("Sắp diễn ra ({{length}})", { length: artist.upcomingEvents.length }) : tr("Đã diễn ra ({{length}})", { length: artist.pastEvents.length })}
           </button>
         ))}
       </div>
       <div className="card mt-5 divide-y divide-ink-100 px-5">
         {list.length === 0 ? (
-          <p className="py-8 text-center text-sm text-ink-500">{when === "upcoming" ? "Chưa có lịch diễn sắp tới." : "Chưa có sự kiện đã diễn ra."}</p>
+          <p className="py-8 text-center text-sm text-ink-500">{when === "upcoming" ? tr("Chưa có lịch diễn sắp tới.") : tr("Chưa có sự kiện đã diễn ra.")}</p>
         ) : (
           list.map((e) => <ScheduleRow key={e.id} event={e} past={when === "past"} />)
         )}
@@ -235,10 +236,10 @@ function ScheduleRow({ event: e, past }: { event: EventItem; past?: boolean }) {
         </p>
       </div>
       {past ? (
-        <span className="shrink-0 text-xs font-semibold text-ink-400">Đã diễn ra</span>
+        <span className="shrink-0 text-xs font-semibold text-ink-400">{tr("Đã diễn ra")}</span>
       ) : (
         <Link to={`/events/${e.id}`} className="btn-primary shrink-0 px-4 py-2 text-sm">
-          Mua vé
+          {tr("Mua vé")}
         </Link>
       )}
     </div>

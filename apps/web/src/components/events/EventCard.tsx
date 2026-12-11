@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { EventItem } from "../../api/types";
 import { formatDayMonth, formatVnd } from "../../lib/format";
+import { tr, currentLocale } from "../../i18n";
 
 export function EventCard({
   event,
@@ -15,7 +16,7 @@ export function EventCard({
   onToggleFavorite?: () => void;
 }) {
   const { day, month } = formatDayMonth(event.startTime);
-  const weekday = new Date(event.startTime).toLocaleDateString("vi-VN", { weekday: "short" });
+  const weekday = new Date(event.startTime).toLocaleDateString(currentLocale(), { weekday: "short" });
   return (
     <Link
       to={`/events/${event.id}`}
@@ -37,7 +38,7 @@ export function EventCard({
         {onToggleFavorite && (
           <button
             type="button"
-            aria-label={favorited ? "Bỏ lưu sự kiện" : "Lưu sự kiện"}
+            aria-label={favorited ? tr("Bỏ lưu sự kiện") : tr("Lưu sự kiện")}
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
@@ -74,7 +75,7 @@ export function EventCard({
           <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-ink-900">{event.title}</h3>
           <p className="mt-1 truncate text-xs text-ink-500">{event.venueName}</p>
           {event.ticketMode !== "FREE_ENTRY" && priceFrom && (
-            <p className="mt-2 text-sm font-bold text-night-900">{Number(priceFrom) === 0 ? "Miễn phí" : `Từ ${formatVnd(priceFrom)}`}</p>
+            <p className="mt-2 text-sm font-bold text-night-900">{Number(priceFrom) === 0 ? tr("Miễn phí") : tr("Từ {{v0}}", { v0: formatVnd(priceFrom) })}</p>
           )}
         </div>
       </div>

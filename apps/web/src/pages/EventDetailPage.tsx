@@ -23,6 +23,7 @@ import { useWaitingRoom } from "../hooks/useWaitingRoom";
 import { ImageGallery } from "../components/ui/ImageGallery";
 import { formatDateTime, formatDateTimeRange, formatVnd } from "../lib/format";
 import { getQueueSessionId } from "../lib/session";
+import { tr } from "../i18n";
 
 export function EventDetailPage() {
   const { id = "" } = useParams();
@@ -94,7 +95,7 @@ export function EventDetailPage() {
       return Number(order.totalAmount) === 0 ? bookingApi.confirmFree(order.id) : order;
     },
     onSuccess: (order) => navigate(Number(order.totalAmount) === 0 ? `/orders/${order.id}` : `/checkout/${order.id}`),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể đặt vé — vui lòng thử lại.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể đặt vé — vui lòng thử lại."))),
   });
 
   function toggleSeat(seat: Seat) {
@@ -118,7 +119,7 @@ export function EventDetailPage() {
       .map(([ticketTypeId, quantity]) => ({ ticketTypeId, quantity }));
     const items: HoldCartItem[] = isSeatMap ? [...[...selectedSeats.keys()].map((seatId) => ({ seatId })), ...byQuantity] : byQuantity;
     if (items.length === 0) {
-      setError(isSeatMap ? "Chọn ít nhất một ghế hoặc vé khu đứng." : "Chọn số lượng vé.");
+      setError(isSeatMap ? tr("Chọn ít nhất một ghế hoặc vé khu đứng.") : tr("Chọn số lượng vé."));
       return;
     }
     holdMutation.mutate(items);
@@ -128,7 +129,7 @@ export function EventDetailPage() {
     return <WaitingRoomScreen position={waitingRoom.position} queueLength={waitingRoom.queueLength} />;
   }
   if (isLoading) return <PageSpinner />;
-  if (!event) return <div className="container-page py-20 text-center text-ink-500">Không tìm thấy sự kiện.</div>;
+  if (!event) return <div className="container-page py-20 text-center text-ink-500">{tr("Không tìm thấy sự kiện.")}</div>;
 
   const quantityTotal = Object.entries(quantities).reduce((sum, [ttId, q]) => {
     const tt = event.ticketTypes?.find((t: TicketType) => t.id === ttId);
@@ -159,11 +160,11 @@ export function EventDetailPage() {
   const hasOrganizer = Boolean(event.organizerName || event.organizerDescription || event.organizerLogoUrl);
   const hasShowtimes = !isSeatMap && (event.showtimes?.length ?? 0) > 0;
   const sections = [
-    { id: "gioi-thieu", label: "Giới thiệu" },
+    { id: "gioi-thieu", label: tr("Giới thiệu") },
     // A free-entry event has nothing to buy, so it gets no ticket section at all.
-    ...(isFreeEntry ? [] : [{ id: "thong-tin-ve", label: isSeatMap ? "Chọn ghế" : "Thông tin vé" }]),
-    ...(hasOrganizer ? [{ id: "organizer", label: "Ban tổ chức" }] : []),
-    ...(event.terms ? [{ id: "dieu-khoan", label: "Điều khoản" }] : []),
+    ...(isFreeEntry ? [] : [{ id: "thong-tin-ve", label: isSeatMap ? tr("Chọn ghế") : tr("Thông tin vé") }]),
+    ...(hasOrganizer ? [{ id: "organizer", label: tr("Ban tổ chức") }] : []),
+    ...(event.terms ? [{ id: "dieu-khoan", label: tr("Điều khoản") }] : []),
   ];
 
   return (
@@ -183,7 +184,7 @@ export function EventDetailPage() {
         <div className="min-w-0 lg:col-span-2">
           <div className="card relative p-6 sm:p-8">
             <div className="flex items-start justify-between gap-3">
-              {event.category && <Badge tone="brand">{event.category.name}</Badge>}
+              {event.category && <Badge tone="brand">{tr(event.category.name)}</Badge>}
               {favorites.enabled && (
                 <button
                   type="button"
@@ -197,7 +198,7 @@ export function EventDetailPage() {
                       strokeWidth="1.8"
                     />
                   </svg>
-                  {favorites.isFavorited(event.id) ? "Đã lưu" : "Lưu sự kiện"}
+                  {favorites.isFavorited(event.id) ? tr("Đã lưu") : tr("Lưu sự kiện")}
                 </button>
               )}
             </div>
@@ -208,14 +209,14 @@ export function EventDetailPage() {
                 icon="calendar"
                 text={
                   hasShowtimes && event.showtimes!.length > 1
-                    ? `${event.showtimes!.length} buổi · từ ${formatDateTime(event.startTime)} đến ${formatDateTime(event.endTime)}`
+                    ? tr("{{length}} buổi · từ {{v1}} đến {{v2}}", { length: event.showtimes!.length, v1: formatDateTime(event.startTime), v2: formatDateTime(event.endTime) })
                     : formatDateTimeRange(event.startTime, event.endTime)
                 }
               />
               <InfoRow icon="pin" text={`${event.venueName} · ${event.venueAddress}`} />
               {event.minAge != null && event.minAge > 0 && (
                 <p>
-                  <Badge tone="warning">Dành cho khán giả từ {event.minAge} tuổi trở lên</Badge>
+                  <Badge tone="warning">{tr("Dành cho khán giả từ")}{" "}{event.minAge}{" "}{tr("tuổi trở lên")}</Badge>
                 </p>
               )}
             </div>
@@ -230,23 +231,23 @@ export function EventDetailPage() {
           </nav>
 
           <section id="gioi-thieu" className="card mt-6 scroll-mt-32 p-6 sm:p-8">
-            <h2 className="text-xl">Giới thiệu</h2>
+            <h2 className="text-xl">{tr("Giới thiệu")}</h2>
             {event.description ? (
               <RichContent value={event.description} className="mt-4" />
             ) : (
-              <p className="mt-4 text-sm text-ink-400">Ban tổ chức chưa cập nhật mô tả cho sự kiện này.</p>
+              <p className="mt-4 text-sm text-ink-400">{tr("Ban tổ chức chưa cập nhật mô tả cho sự kiện này.")}</p>
             )}
 
             {event.galleryUrls.length > 0 && (
               <div className="mt-6 border-t border-ink-100 pt-6">
-                <p className="label mb-3">Ảnh minh họa</p>
+                <p className="label mb-3">{tr("Ảnh minh họa")}</p>
                 <ImageGallery urls={event.galleryUrls} alt={event.title} />
               </div>
             )}
 
             {event.lineup && event.lineup.length > 0 && (
               <div className="mt-6 border-t border-ink-100 pt-6">
-                <p className="label mb-3">Nghệ sĩ tham gia</p>
+                <p className="label mb-3">{tr("Nghệ sĩ tham gia")}</p>
                 <div className="flex flex-wrap gap-4">
                   {event.lineup.map((l) => (
                     <Link
@@ -270,29 +271,29 @@ export function EventDetailPage() {
 
             {event.isOnline ? (
               <div className="mt-6 border-t border-ink-100 pt-6">
-                <p className="label">Địa điểm</p>
+                <p className="label">{tr("Địa điểm")}</p>
                 <p className="text-sm text-ink-600">
-                  <span className="font-semibold text-ink-800">Sự kiện trực tuyến</span> · {event.venueName}. Link tham gia hiển thị trong vé của bạn sau khi mua.
+                  <span className="font-semibold text-ink-800">{tr("Sự kiện trực tuyến")}</span> · {event.venueName}{tr(". Link tham gia hiển thị trong vé của bạn sau khi mua.")}
                 </p>
               </div>
             ) : (
               <div className="mt-6 border-t border-ink-100 pt-6">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <p className="label mb-0">Địa điểm</p>
+                  <p className="label mb-0">{tr("Địa điểm")}</p>
                   <a
                     href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${event.venueName}, ${event.venueAddress}`)}`}
                     target="_blank"
                     rel="noreferrer"
                     className="text-sm font-semibold text-brand-600 hover:underline"
                   >
-                    Mở Google Maps ↗
+                    {tr("Mở Google Maps ↗")}
                   </a>
                 </div>
                 <p className="mb-3 text-sm text-ink-600">
                   <span className="font-semibold text-ink-800">{event.venueName}</span> · {event.venueAddress}
                 </p>
                 <iframe
-                  title="Bản đồ địa điểm"
+                  title={tr("Bản đồ địa điểm")}
                   src={`https://maps.google.com/maps?q=${encodeURIComponent(`${event.venueName}, ${event.venueAddress}`)}&output=embed`}
                   className="h-64 w-full rounded-xl border border-ink-100"
                   loading="lazy"
@@ -304,15 +305,15 @@ export function EventDetailPage() {
 
           {!isFreeEntry && (
           <section id="thong-tin-ve" className="card mt-6 scroll-mt-32 p-6 sm:p-8">
-            <h2 className="text-xl">{isSeatMap ? "Chọn ghế" : "Thông tin vé"}</h2>
+            <h2 className="text-xl">{isSeatMap ? tr("Chọn ghế") : tr("Thông tin vé")}</h2>
             {event.maxTicketsPerAccount != null && (
-              <p className="mt-1 text-sm text-ink-500">Mỗi tài khoản tối đa {event.maxTicketsPerAccount} vé cho sự kiện này.</p>
+              <p className="mt-1 text-sm text-ink-500">{tr("Mỗi tài khoản tối đa")}{" "}{event.maxTicketsPerAccount}{" "}{tr("vé cho sự kiện này.")}</p>
             )}
             {memberBenefits && <MemberBenefitsBox benefits={memberBenefits} salesStart={salesStart} />}
             {event.zoneMapUrl && (
               <div className="mt-5">
-                <p className="label mb-2">Sơ đồ hạng mục vé</p>
-                <ZoneMap url={event.zoneMapUrl} alt={`Sơ đồ khu vực — ${event.title}`} />
+                <p className="label mb-2">{tr("Sơ đồ hạng mục vé")}</p>
+                <ZoneMap url={event.zoneMapUrl} alt={tr("Sơ đồ khu vực — {{title}}", { title: event.title })} />
               </div>
             )}
             <div className="mt-5">
@@ -360,7 +361,7 @@ export function EventDetailPage() {
 
           {hasOrganizer && (
             <section id="organizer" className="card mt-6 scroll-mt-32 p-6 sm:p-8">
-              <h2 className="text-xl">Ban tổ chức</h2>
+              <h2 className="text-xl">{tr("Ban tổ chức")}</h2>
               <div className="mt-4 flex items-start gap-4">
                 {event.organizerLogoUrl ? (
                   <img src={event.organizerLogoUrl} alt={event.organizerName ?? ""} className="h-16 w-16 shrink-0 rounded-xl border border-ink-100 object-cover" />
@@ -379,7 +380,7 @@ export function EventDetailPage() {
 
           {event.terms && (
             <section id="dieu-khoan" className="card mt-6 scroll-mt-32 p-6 sm:p-8">
-              <h2 className="text-xl">Điều khoản & lưu ý</h2>
+              <h2 className="text-xl">{tr("Điều khoản & lưu ý")}</h2>
               <RichText text={event.terms} className="mt-4" />
             </section>
           )}
@@ -388,31 +389,31 @@ export function EventDetailPage() {
         <aside className="min-w-0 lg:col-span-1">
           {!isFreeEntry && (
           <div className="card sticky top-24 p-6">
-            <p className="text-sm font-semibold text-ink-500">Tóm tắt</p>
+            <p className="text-sm font-semibold text-ink-500">{tr("Tóm tắt")}</p>
             <div className="mt-3 flex items-center justify-between text-sm">
-              <span className="text-ink-500">Đã chọn</span>
-              <span className="font-semibold">{selectedCount} {isSeatMap ? "ghế" : "vé"}</span>
+              <span className="text-ink-500">{tr("Đã chọn")}</span>
+              <span className="font-semibold">{selectedCount} {isSeatMap ? tr("ghế") : tr("vé")}</span>
             </div>
             {memberDiscount > 0 && (
               <div className="mt-2 flex items-center justify-between text-sm text-emerald-600">
-                <span>Ưu đãi thành viên −{memberBenefits!.member!.discountPercent}%</span>
+                <span>{tr("Ưu đãi thành viên −")}{memberBenefits!.member!.discountPercent}%</span>
                 <span className="font-semibold">−{formatVnd(memberDiscount)}</span>
               </div>
             )}
             <div className="mt-2 flex items-center justify-between text-base">
-              <span className="font-bold text-ink-800">Tạm tính</span>
-              <span className="font-extrabold text-brand-600">{selectedCount > 0 && selectedTotal === 0 ? "Miễn phí" : formatVnd(selectedTotal - memberDiscount)}</span>
+              <span className="font-bold text-ink-800">{tr("Tạm tính")}</span>
+              <span className="font-extrabold text-brand-600">{selectedCount > 0 && selectedTotal === 0 ? tr("Miễn phí") : formatVnd(selectedTotal - memberDiscount)}</span>
             </div>
             {salesClosed ? (
               <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-600">
-                Đã hết thời gian bán vé.
+                {tr("Đã hết thời gian bán vé.")}
               </p>
             ) : inPresale ? (
               <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">
-                Bạn đang mua sớm dành cho thành viên{salesStart ? ` — mở bán chung lúc ${formatDateTime(salesStart.toISOString())}` : ""}.
+                {tr("Bạn đang mua sớm dành cho thành viên")}{salesStart ? tr(" — mở bán chung lúc {{v0}}", { v0: formatDateTime(salesStart.toISOString()) }) : ""}.
               </p>
             ) : notOpenYet ? (
-              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Vé mở bán sớm nhất lúc {formatDateTime(nextOpening!.toISOString())}.</p>
+              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{tr("Vé mở bán sớm nhất lúc")}{" "}{formatDateTime(nextOpening!.toISOString())}.</p>
             ) : null}
             {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
             <button
@@ -421,13 +422,13 @@ export function EventDetailPage() {
               className="btn-primary mt-5 w-full py-3 text-base"
             >
               {holdMutation.isPending
-                ? "Đang xử lý..."
+                ? tr("Đang xử lý...")
                 : selectedCount > 0 && selectedTotal === 0
-                  ? "Đăng ký miễn phí"
-                  : "Mua vé"}
+                  ? tr("Đăng ký miễn phí")
+                  : tr("Mua vé")}
             </button>
             <p className="mt-3 text-center text-xs text-ink-400">
-              {selectedCount > 0 && selectedTotal === 0 ? "Vé miễn phí — đăng ký xong là có vé ngay." : "Vé được giữ cho bạn trong 10 phút để hoàn tất thanh toán."}
+              {selectedCount > 0 && selectedTotal === 0 ? tr("Vé miễn phí — đăng ký xong là có vé ngay.") : tr("Vé được giữ cho bạn trong 10 phút để hoàn tất thanh toán.")}
             </p>
           </div>
           )}

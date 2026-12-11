@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { eventsApi } from "../../api/events";
 import { EventCard } from "../events/EventCard";
+import { tr } from "../../i18n";
 
 type Tab = "upcoming" | "newest";
 
@@ -31,13 +32,13 @@ export function SaleTabs() {
               tab === t.value ? "bg-night-900 text-white" : "text-ink-500 hover:bg-white hover:text-ink-900"
             }`}
           >
-            {t.label}
+            {tr(t.label)}
           </button>
         ))}
       </div>
 
       {events.length === 0 ? (
-        <p className="py-10 text-center text-sm text-ink-400">{TABS.find((t) => t.value === tab)!.empty}</p>
+        <p className="py-10 text-center text-sm text-ink-400">{tr(TABS.find((t) => t.value === tab)!.empty)}</p>
       ) : (
         <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none]">
           {/* Same cards, same widths as the category rows below. */}

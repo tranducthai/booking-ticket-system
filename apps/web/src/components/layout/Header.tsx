@@ -4,6 +4,8 @@ import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
+import { tr } from "../../i18n";
+import { LanguageSwitch } from "./LanguageSwitch";
 
 export function Header() {
   const { isAuthenticated, role, logout } = useAuth();
@@ -31,14 +33,15 @@ export function Header() {
         <HeaderSearch />
 
         <nav className="ml-auto flex items-center gap-2">
+          <LanguageSwitch />
           {role === "ORGANIZER" && (
             <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
-              Kênh tổ chức
+              {tr("Kênh tổ chức")}
             </Link>
           )}
           {role === "ADMIN" && (
             <Link to="/admin" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
-              Quản trị
+              {tr("Quản trị")}
             </Link>
           )}
 
@@ -68,26 +71,26 @@ export function Header() {
                   onClick={() => setMenuOpen(false)}
                 >
                   <Link to="/my-tickets" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
-                    Vé của tôi
+                    {tr("Vé của tôi")}
                   </Link>
                   <Link to="/favorites" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
-                    Sự kiện yêu thích
+                    {tr("Sự kiện yêu thích")}
                   </Link>
                   <Link to="/profile" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
-                    Hồ sơ
+                    {tr("Hồ sơ")}
                   </Link>
                   {role === "ORGANIZER" && (
                     <Link to="/organization" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
-                      Kênh tổ chức
+                      {tr("Kênh tổ chức")}
                     </Link>
                   )}
                   {role === "ADMIN" && (
                     <Link to="/admin" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
-                      Quản trị
+                      {tr("Quản trị")}
                     </Link>
                   )}
                   <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
-                    Đăng xuất
+                    {tr("Đăng xuất")}
                   </button>
                 </div>
               )}
@@ -95,13 +98,13 @@ export function Header() {
           ) : (
             <div className="flex items-center gap-2">
               <Link to="/login" className="btn hidden whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white sm:inline-flex">
-                Đăng nhập
+                {tr("Đăng nhập")}
               </Link>
               <Link to="/login" className="btn whitespace-nowrap bg-white px-4 text-night-900 hover:bg-ink-100 sm:hidden">
-                Đăng nhập
+                {tr("Đăng nhập")}
               </Link>
               <Link to="/register" className="btn hidden whitespace-nowrap bg-gold-400 text-night-900 hover:bg-gold-500 sm:inline-flex">
-                Đăng ký
+                {tr("Đăng ký")}
               </Link>
             </div>
           )}

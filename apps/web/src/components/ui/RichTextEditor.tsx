@@ -8,6 +8,7 @@ import { apiErrorMessage } from "../../api/client";
 import { mediaApi } from "../../api/media";
 import { legacyTextToHtml } from "../../lib/richText";
 import { useMediaConfig } from "./ImageField";
+import { tr } from "../../i18n";
 
 const FONT_SIZES = ["12px", "14px", "16px", "18px", "20px", "24px", "28px", "32px"];
 const COLORS = ["#111827", "#6b7280", "#dc2626", "#ea580c", "#ca8a04", "#16a34a", "#0891b2", "#2563eb", "#7c3aed", "#db2777"];
@@ -98,20 +99,20 @@ function Toolbar({ editor }: { editor: Editor }) {
           else chain().setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 }).run();
         }}
         className="rounded-md border border-ink-200 bg-white px-2 py-1 text-xs"
-        title="Kiểu đoạn"
+        title={tr("Kiểu đoạn")}
       >
-        <option value="p">Đoạn văn</option>
-        <option value="h1">Tiêu đề lớn</option>
-        <option value="h2">Tiêu đề</option>
-        <option value="h3">Tiêu đề nhỏ</option>
+        <option value="p">{tr("Đoạn văn")}</option>
+        <option value="h1">{tr("Tiêu đề lớn")}</option>
+        <option value="h2">{tr("Tiêu đề")}</option>
+        <option value="h3">{tr("Tiêu đề nhỏ")}</option>
       </select>
       <select
         value={s.fontSize}
         onChange={(e) => (e.target.value ? chain().setFontSize(e.target.value).run() : chain().unsetFontSize().run())}
         className="rounded-md border border-ink-200 bg-white px-2 py-1 text-xs"
-        title="Cỡ chữ"
+        title={tr("Cỡ chữ")}
       >
-        <option value="">Cỡ chữ</option>
+        <option value="">{tr("Cỡ chữ")}</option>
         {FONT_SIZES.map((size) => (
           <option key={size} value={size}>
             {size.replace("px", "")}
@@ -121,54 +122,54 @@ function Toolbar({ editor }: { editor: Editor }) {
 
       <ColorPicker value={s.color} onPick={(c) => (c ? chain().setColor(c).run() : chain().unsetColor().run())} />
       <Sep />
-      <Btn on={s.bold} title="Đậm (Ctrl+B)" onClick={() => chain().toggleBold().run()}>
+      <Btn on={s.bold} title={tr("Đậm (Ctrl+B)")} onClick={() => chain().toggleBold().run()}>
         <b>B</b>
       </Btn>
-      <Btn on={s.italic} title="Nghiêng (Ctrl+I)" onClick={() => chain().toggleItalic().run()}>
+      <Btn on={s.italic} title={tr("Nghiêng (Ctrl+I)")} onClick={() => chain().toggleItalic().run()}>
         <i className="font-serif">I</i>
       </Btn>
-      <Btn on={s.underline} title="Gạch chân (Ctrl+U)" onClick={() => chain().toggleUnderline().run()}>
+      <Btn on={s.underline} title={tr("Gạch chân (Ctrl+U)")} onClick={() => chain().toggleUnderline().run()}>
         <u>U</u>
       </Btn>
-      <Btn on={s.strike} title="Gạch ngang" onClick={() => chain().toggleStrike().run()}>
+      <Btn on={s.strike} title={tr("Gạch ngang")} onClick={() => chain().toggleStrike().run()}>
         <s>S</s>
       </Btn>
       <Sep />
-      <Btn on={s.left} title="Căn trái" onClick={() => chain().setTextAlign("left").run()}>
+      <Btn on={s.left} title={tr("Căn trái")} onClick={() => chain().setTextAlign("left").run()}>
         <AlignIcon lines={[16, 10, 14]} />
       </Btn>
-      <Btn on={s.center} title="Căn giữa" onClick={() => chain().setTextAlign("center").run()}>
+      <Btn on={s.center} title={tr("Căn giữa")} onClick={() => chain().setTextAlign("center").run()}>
         <AlignIcon lines={[16, 10, 14]} center />
       </Btn>
-      <Btn on={s.right} title="Căn phải" onClick={() => chain().setTextAlign("right").run()}>
+      <Btn on={s.right} title={tr("Căn phải")} onClick={() => chain().setTextAlign("right").run()}>
         <AlignIcon lines={[16, 10, 14]} right />
       </Btn>
-      <Btn on={s.justify} title="Căn đều" onClick={() => chain().setTextAlign("justify").run()}>
+      <Btn on={s.justify} title={tr("Căn đều")} onClick={() => chain().setTextAlign("justify").run()}>
         <AlignIcon lines={[16, 16, 16]} />
       </Btn>
       <Sep />
-      <Btn on={s.bullet} title="Danh sách chấm" onClick={() => chain().toggleBulletList().run()}>
+      <Btn on={s.bullet} title={tr("Danh sách chấm")} onClick={() => chain().toggleBulletList().run()}>
         •≡
       </Btn>
-      <Btn on={s.ordered} title="Danh sách số" onClick={() => chain().toggleOrderedList().run()}>
+      <Btn on={s.ordered} title={tr("Danh sách số")} onClick={() => chain().toggleOrderedList().run()}>
         1≡
       </Btn>
-      <Btn on={s.quote} title="Trích dẫn" onClick={() => chain().toggleBlockquote().run()}>
+      <Btn on={s.quote} title={tr("Trích dẫn")} onClick={() => chain().toggleBlockquote().run()}>
         ❝
       </Btn>
-      <Btn title="Đường kẻ ngang" onClick={() => chain().setHorizontalRule().run()}>
+      <Btn title={tr("Đường kẻ ngang")} onClick={() => chain().setHorizontalRule().run()}>
         ―
       </Btn>
       <Sep />
       <Btn
         on={s.link}
-        title="Chèn liên kết"
+        title={tr("Chèn liên kết")}
         onClick={() => {
           if (s.link) {
             chain().extendMarkRange("link").unsetLink().run();
             return;
           }
-          const url = window.prompt("Địa chỉ liên kết (https://...)");
+          const url = window.prompt(tr("Địa chỉ liên kết (https://...)"));
           if (url && /^https?:\/\//i.test(url.trim())) chain().extendMarkRange("link").setLink({ href: url.trim() }).run();
         }}
       >
@@ -176,10 +177,10 @@ function Toolbar({ editor }: { editor: Editor }) {
       </Btn>
       <ImageButton editor={editor} />
       <Sep />
-      <Btn title="Hoàn tác (Ctrl+Z)" disabled={!s.canUndo} onClick={() => chain().undo().run()}>
+      <Btn title={tr("Hoàn tác (Ctrl+Z)")} disabled={!s.canUndo} onClick={() => chain().undo().run()}>
         ↶
       </Btn>
-      <Btn title="Làm lại (Ctrl+Y)" disabled={!s.canRedo} onClick={() => chain().redo().run()}>
+      <Btn title={tr("Làm lại (Ctrl+Y)")} disabled={!s.canRedo} onClick={() => chain().redo().run()}>
         ↷
       </Btn>
     </div>
@@ -231,7 +232,7 @@ function ColorPicker({ value, onPick }: { value: string; onPick: (color: string)
 
   return (
     <div ref={box} className="relative">
-      <Btn title="Màu chữ" onClick={() => setOpen((o) => !o)}>
+      <Btn title={tr("Màu chữ")} onClick={() => setOpen((o) => !o)}>
         <span className="flex flex-col items-center leading-none">
           <span className="text-sm font-bold">A</span>
           <span className="mt-0.5 h-1 w-4 rounded-sm" style={{ background: value || "#111827" }} />
@@ -257,7 +258,7 @@ function ColorPicker({ value, onPick }: { value: string; onPick: (color: string)
           </div>
           <div className="mt-2 flex items-center justify-between gap-2">
             <label className="flex items-center gap-1 text-xs text-ink-600">
-              Khác
+              {tr("Khác")}
               <input type="color" value={value || "#111827"} onChange={(e) => onPick(e.target.value)} className="h-6 w-8 cursor-pointer border-0 p-0" />
             </label>
             <button
@@ -268,7 +269,7 @@ function ColorPicker({ value, onPick }: { value: string; onPick: (color: string)
               }}
               className="text-xs font-semibold text-ink-500 hover:text-ink-800"
             >
-              Mặc định
+              {tr("Mặc định")}
             </button>
           </div>
         </div>
@@ -286,7 +287,7 @@ function ImageButton({ editor }: { editor: Editor }) {
   return (
     <>
       <Btn
-        title={enabled ? "Chèn ảnh" : "Chưa thể tải ảnh lên — máy chủ chưa cấu hình nơi lưu ảnh"}
+        title={enabled ? tr("Chèn ảnh") : tr("Chưa thể tải ảnh lên — máy chủ chưa cấu hình nơi lưu ảnh")}
         disabled={!enabled || busy}
         onClick={() => input.current?.click()}
       >
@@ -302,7 +303,7 @@ function ImageButton({ editor }: { editor: Editor }) {
           e.target.value = "";
           if (!file) return;
           if (cfg && file.size > cfg.maxBytes) {
-            window.alert(`Ảnh tối đa ${Math.round(cfg.maxBytes / 1024 / 1024)}MB`);
+            window.alert(tr("Ảnh tối đa {{v0}}MB", { v0: Math.round(cfg.maxBytes / 1024 / 1024) }));
             return;
           }
           setBusy(true);
@@ -310,7 +311,7 @@ function ImageButton({ editor }: { editor: Editor }) {
             const src = await mediaApi.uploadImage(file, "content");
             editor.chain().focus().setImage({ src, alt: file.name.replace(/\.[^.]+$/, "") }).run();
           } catch (err) {
-            window.alert(apiErrorMessage(err, "Tải ảnh lên thất bại"));
+            window.alert(apiErrorMessage(err, tr("Tải ảnh lên thất bại")));
           } finally {
             setBusy(false);
           }

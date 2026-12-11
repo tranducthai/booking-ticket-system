@@ -1,4 +1,5 @@
 import type { EventItem, OrderItem, SeatMapLayout } from "../api/types";
+import { tr } from "../i18n";
 
 /**
  * What one order item (= one ticket) is: "Hạng A · Ghế C12" for a seat (its real zone and number, from the seat-map
@@ -8,9 +9,9 @@ export function orderItemLabel(item: Pick<OrderItem, "seatId" | "ticketTypeId">,
   if (item.seatId) {
     for (const zone of layout?.zones ?? []) {
       const seat = zone.seats.find((s) => s.id === item.seatId);
-      if (seat) return `${zone.name} · Ghế ${seat.row}${seat.number}`;
+      if (seat) return tr("{{name}} · Ghế {{row}}{{number}}", { name: zone.name, row: seat.row, number: seat.number });
     }
-    return "Ghế ngồi";
+    return tr("Ghế ngồi");
   }
-  return event?.ticketTypes?.find((t) => t.id === item.ticketTypeId)?.name ?? "Vé";
+  return event?.ticketTypes?.find((t) => t.id === item.ticketTypeId)?.name ?? tr("Vé");
 }

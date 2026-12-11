@@ -4,6 +4,7 @@ import { AccountLayout } from "../components/account/AccountLayout";
 import { EventCard, EventCardSkeleton } from "../components/events/EventCard";
 import { EmptyState } from "../components/ui/EmptyState";
 import { useFavorites } from "../hooks/useFavorites";
+import { tr } from "../i18n";
 
 export function FavoritesPage() {
   const { data, isLoading } = useQuery({
@@ -13,7 +14,7 @@ export function FavoritesPage() {
   const favorites = useFavorites(data?.data.map((e) => e.id) ?? []);
 
   return (
-    <AccountLayout title="Sự kiện yêu thích" crumbs={[{ label: "Sự kiện yêu thích" }]}>
+    <AccountLayout title={tr("Sự kiện yêu thích")} crumbs={[{ label: tr("Sự kiện yêu thích") }]}>
 
       {isLoading ? (
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -23,7 +24,7 @@ export function FavoritesPage() {
         </div>
       ) : data?.data.length === 0 ? (
         <div className="mt-8">
-          <EmptyState title="Chưa lưu sự kiện nào" />
+          <EmptyState title={tr("Chưa lưu sự kiện nào")} />
         </div>
       ) : (
         <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { MediaKind } from "../../api/media";
 import { useImageUpload } from "./ImageField";
+import { tr } from "../../i18n";
 
 /**
  * A profile-picture upload as a round (or square) block instead of a wide
@@ -46,7 +47,7 @@ export function AvatarUpload({
             const file = e.dataTransfer.files[0];
             if (enabled && file) void upload(file);
           }}
-          title={enabled ? "Bấm hoặc kéo thả ảnh vào đây" : "Máy chủ chưa cấu hình nơi lưu ảnh"}
+          title={enabled ? tr("Bấm hoặc kéo thả ảnh vào đây") : tr("Máy chủ chưa cấu hình nơi lưu ảnh")}
           className={`relative flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden border-2 border-dashed transition-colors ${rounded} ${
             dragging ? "border-brand-500 bg-brand-50" : "border-ink-200 bg-ink-50 hover:border-ink-300"
           } disabled:cursor-not-allowed`}
@@ -58,7 +59,7 @@ export function AvatarUpload({
               <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden>
                 <path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <span className="text-xs font-semibold">Tải ảnh lên</span>
+              <span className="text-xs font-semibold">{tr("Tải ảnh lên")}</span>
             </span>
           )}
           {busy && (
@@ -71,10 +72,10 @@ export function AvatarUpload({
           {value && (
             <div className="flex gap-3 font-semibold">
               <button type="button" onClick={() => input.current?.click()} disabled={!enabled || busy} className="text-brand-600 hover:underline">
-                Đổi ảnh
+                {tr("Đổi ảnh")}
               </button>
               <button type="button" onClick={() => onChange("")} className="text-red-600 hover:underline">
-                Xoá
+                {tr("Xoá")}
               </button>
             </div>
           )}

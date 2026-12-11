@@ -1,4 +1,5 @@
 import { useState, type InputHTMLAttributes } from "react";
+import { tr } from "../../i18n";
 
 /** Password field with a show/hide toggle. Takes the usual <input> props. */
 export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className">) {
@@ -9,7 +10,7 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        aria-label={visible ? tr("Ẩn mật khẩu") : tr("Hiện mật khẩu")}
         className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-700"
         tabIndex={-1}
       >

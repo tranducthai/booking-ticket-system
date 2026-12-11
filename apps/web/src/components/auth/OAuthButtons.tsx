@@ -1,4 +1,5 @@
 import { baseURL } from "../../api/client";
+import { tr } from "../../i18n";
 
 /** Plain <a> tags, not onClick handlers — this has to be a full-page navigation so the browser actually leaves the SPA for the provider's consent screen. */
 export function OAuthButtons() {
@@ -6,7 +7,7 @@ export function OAuthButtons() {
     <div className="space-y-2">
       <div className="relative flex items-center py-1">
         <div className="flex-1 border-t border-ink-100" />
-        <span className="px-3 text-xs font-semibold uppercase text-ink-400">Hoặc</span>
+        <span className="px-3 text-xs font-semibold uppercase text-ink-400">{tr("Hoặc")}</span>
         <div className="flex-1 border-t border-ink-100" />
       </div>
       <a href={`${baseURL}/user/auth/google?return_to=${encodeURIComponent(window.location.origin)}`} className="btn-secondary flex w-full items-center justify-center gap-2 rounded-xl py-2.5">
@@ -25,7 +26,7 @@ export function OAuthButtons() {
             d="M12 4.75c1.76 0 3.34.6 4.59 1.79l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.63l4 3.11C6.22 6.87 8.87 4.75 12 4.75Z"
           />
         </svg>
-        Tiếp tục với Google
+        {tr("Tiếp tục với Google")}
       </a>
     </div>
   );

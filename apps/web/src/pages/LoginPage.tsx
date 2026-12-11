@@ -9,6 +9,7 @@ import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { roleHomePath } from "../lib/roleHome";
 import type { LoginNotice } from "./VerifyEmailPage";
 import { rules } from "../lib/validation";
+import { tr } from "../i18n";
 
 /** `?loi=` codes from user-service's OAuthController (src/auth/oauth/oauth-errors.ts). */
 const OAUTH_ERRORS: Record<string, string> = {
@@ -32,7 +33,7 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(() => {
     const code = searchParams.get("loi");
-    return code ? (OAUTH_ERRORS[code] ?? OAUTH_ERRORS.oauth) : peekAuthFlash();
+    return code ? tr(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.oauth) : peekAuthFlash();
   });
   const [loading, setLoading] = useState(false);
 
@@ -49,14 +50,14 @@ export function LoginPage() {
       const role = await login(email.trim(), password);
       navigate(location.state?.from?.pathname ?? roleHomePath(role), { replace: true });
     } catch (err) {
-      setError(apiErrorMessage(err, "Email hoặc mật khẩu không đúng."));
+      setError(apiErrorMessage(err, tr("Email hoặc mật khẩu không đúng.")));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <AuthCard title="Đăng nhập" subtitle="Chào mừng trở lại! Nhập thông tin để tiếp tục.">
+    <AuthCard title={tr("Đăng nhập")} subtitle={tr("Chào mừng trở lại! Nhập thông tin để tiếp tục.")}>
       {notice && (
         <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           {notice}
@@ -69,16 +70,16 @@ export function LoginPage() {
         </div>
         <div>
           <div className="flex items-center justify-between">
-            <label className="label">Mật khẩu</label>
+            <label className="label">{tr("Mật khẩu")}</label>
             <Link to="/forgot-password" className="mb-1.5 text-xs font-semibold text-brand-600 hover:underline">
-              Quên mật khẩu?
+              {tr("Quên mật khẩu?")}
             </Link>
           </div>
           <PasswordInput required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
         <button type="submit" disabled={loading} className="btn-primary w-full rounded-xl py-3 text-base">
-          {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+          {loading ? tr("Đang đăng nhập...") : tr("Đăng nhập")}
         </button>
       </form>
       {AREA === "customer" && (
@@ -88,17 +89,17 @@ export function LoginPage() {
       )}
       {(AREA === "customer" || AREA === "organization") && (
         <p className="mt-6 text-center text-sm text-ink-500">
-          Chưa có tài khoản?{" "}
+          {tr("Chưa có tài khoản?")}{" "}
           <Link to="/register" className="font-semibold text-brand-600 hover:underline">
-            Đăng ký ngay
+            {tr("Đăng ký ngay")}
           </Link>
         </p>
       )}
       {AREA === "customer" && (
         <p className="mt-2 text-center text-sm text-ink-500">
-          Bạn là ban tổ chức?{" "}
+          {tr("Bạn là ban tổ chức?")}{" "}
           <a href={`${ORGANIZATION_URL}/login`} className="font-semibold text-brand-600 hover:underline">
-            Đăng nhập ở đây
+            {tr("Đăng nhập ở đây")}
           </a>
         </p>
       )}

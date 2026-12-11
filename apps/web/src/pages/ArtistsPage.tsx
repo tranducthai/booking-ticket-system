@@ -5,6 +5,7 @@ import { artistsApi } from "../api/artists";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { Pagination } from "../components/ui/Pagination";
+import { tr } from "../i18n";
 
 const PAGE_SIZE = 24;
 
@@ -19,14 +20,14 @@ export function ArtistsPage() {
 
   return (
     <div className="container-page py-10">
-      <h1 className="text-3xl">Nghệ sĩ nổi bật</h1>
-      <p className="mt-1 text-sm text-ink-500">Các nghệ sĩ đã được xác minh trên EventPass.</p>
+      <h1 className="text-3xl">{tr("Nghệ sĩ nổi bật")}</h1>
+      <p className="mt-1 text-sm text-ink-500">{tr("Các nghệ sĩ đã được xác minh trên EventPass.")}</p>
 
       {isLoading ? (
         <PageSpinner />
       ) : data?.data.length === 0 ? (
         <div className="mt-8">
-          <EmptyState title="Chưa có nghệ sĩ nào được xác minh" description="Quay lại sau nhé." />
+          <EmptyState title={tr("Chưa có nghệ sĩ nào được xác minh")} description={tr("Quay lại sau nhé.")} />
         </div>
       ) : (
         <>

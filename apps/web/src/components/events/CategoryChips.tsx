@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import type { Category } from "../../api/types";
+import { tr } from "../../i18n";
 
 export function CategoryChips({
   categories,
@@ -19,7 +20,7 @@ export function CategoryChips({
           !active ? "bg-ink-900 text-white" : "bg-white text-ink-600 ring-1 ring-inset ring-ink-200 hover:bg-ink-50",
         )}
       >
-        Tất cả
+        {tr("Tất cả")}
       </button>
       {categories.map((c) => (
         <button
@@ -30,7 +31,7 @@ export function CategoryChips({
             active === c.slug ? "bg-ink-900 text-white" : "bg-white text-ink-600 ring-1 ring-inset ring-ink-200 hover:bg-ink-50",
           )}
         >
-          {c.name}
+          {tr(c.name)}
         </button>
       ))}
     </div>

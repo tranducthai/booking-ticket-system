@@ -9,6 +9,7 @@ import { CancelConfirmDialog } from "../components/ui/CancelConfirmDialog";
 import { EMPTY_FILTER, inDateRange, ListFilters } from "../components/ui/ListFilters";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDate } from "../lib/format";
+import { tr } from "../i18n";
 
 type Tab = "active" | "expired" | "canceled";
 
@@ -32,7 +33,7 @@ export function MembershipsPage() {
   const filtered = (data ?? []).filter((m) => (!filter.subject || m.artist.id === filter.subject) && inDateRange(filter, m.startsAt, m.expiresAt));
 
   return (
-    <AccountLayout title="Thẻ thành viên" crumbs={[{ label: "Giao dịch của tôi", to: "/my-tickets" }, { label: "Thẻ thành viên" }]}>
+    <AccountLayout title={tr("Thẻ thành viên")} crumbs={[{ label: tr("Giao dịch của tôi"), to: "/my-tickets" }, { label: tr("Thẻ thành viên") }]}>
       <div className="flex justify-center gap-8">
         {TABS.map((t) => (
           <button
@@ -43,7 +44,7 @@ export function MembershipsPage() {
               tab === t.value ? "border-brand-500 text-ink-900" : "border-transparent text-ink-400 hover:text-ink-700"
             }`}
           >
-            {t.label}
+            {tr(t.label)}
           </button>
         ))}
       </div>
@@ -52,11 +53,11 @@ export function MembershipsPage() {
         <ListFilters
           value={filter}
           onChange={setFilter}
-          subjectLabel="Nghệ sĩ"
-          subjectAll="Tất cả nghệ sĩ"
+          subjectLabel={tr("Nghệ sĩ")}
+          subjectAll={tr("Tất cả nghệ sĩ")}
           subjects={artistOptions}
-          dateLabel="Ngày bắt đầu"
-          toLabel="Ngày hết hạn"
+          dateLabel={tr("Ngày bắt đầu")}
+          toLabel={tr("Ngày hết hạn")}
         />
       </div>
 
@@ -64,13 +65,13 @@ export function MembershipsPage() {
         {isLoading ? (
           <PageSpinner />
         ) : filtered.length === 0 && filterActive ? (
-          <p className="py-6 text-center text-sm text-ink-500">Không có thẻ nào khớp bộ lọc</p>
+          <p className="py-6 text-center text-sm text-ink-500">{tr("Không có thẻ nào khớp bộ lọc")}</p>
         ) : filtered.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-sm text-ink-500">{current.empty}</p>
+            <p className="text-sm text-ink-500">{tr(current.empty)}</p>
             {tab === "active" && (
               <Link to="/artists" className="btn-primary mt-5 inline-flex">
-                Khám phá nghệ sĩ
+                {tr("Khám phá nghệ sĩ")}
               </Link>
             )}
           </div>
@@ -97,7 +98,7 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
       setConfirming(false);
       void qc.invalidateQueries({ queryKey: ["memberships"] });
     },
-    onError: (err) => setError(apiErrorMessage(err, "Không thể hủy thẻ.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể hủy thẻ."))),
   });
   const upcoming = new Date(m.startsAt).getTime() > Date.now();
   const dim = tab !== "active";
@@ -106,7 +107,7 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
     .split("\n")
     .map((line) => line.replace(/^\s*[-•*]\s*/, "").trim())
     .filter(Boolean);
-  const perks = [m.discountPercent > 0 && `Giảm ${m.discountPercent}% giá vé`, m.presaleHours > 0 && `Mua vé sớm ${m.presaleHours} giờ`].filter(
+  const perks = [m.discountPercent > 0 && tr("Giảm {{discountPercent}}% giá vé", { discountPercent: m.discountPercent }), m.presaleHours > 0 && tr("Mua vé sớm {{presaleHours}} giờ", { presaleHours: m.presaleHours })].filter(
     (p): p is string => !!p,
   );
 
@@ -133,7 +134,7 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl font-bold">{m.artist.name.charAt(0)}</span>
           )}
           <div className="min-w-0">
-            <p className="text-[11px] uppercase tracking-wider text-white/70">Thẻ thành viên</p>
+            <p className="text-[11px] uppercase tracking-wider text-white/70">{tr("Thẻ thành viên")}</p>
             <Link to={`/artists/${m.artist.id}`} className="block truncate text-lg font-extrabold hover:underline">
               {m.artist.name}
             </Link>
@@ -142,15 +143,15 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
         </div>
         <p className="relative mt-6 text-xs font-semibold">
           {m.canceledAt
-            ? `Đã hủy ngày ${formatDate(m.canceledAt)}`
+            ? tr("Đã hủy ngày {{v0}}", { v0: formatDate(m.canceledAt) })
             : upcoming
-              ? `Hiệu lực từ ${formatDate(m.startsAt)}`
-              : `${tab === "expired" ? "Đã hết hạn" : "Hết hạn"} ${formatDate(m.expiresAt)}`}
+              ? tr("Hiệu lực từ {{v0}}", { v0: formatDate(m.startsAt) })
+              : `${tab === "expired" ? tr("Đã hết hạn") : tr("Hết hạn")} ${formatDate(m.expiresAt)}`}
         </p>
       </div>
 
       <div className="flex-1 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">Quyền lợi</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-400">{tr("Quyền lợi")}</p>
         {perks.length + benefits.length > 0 ? (
           <ul className="mt-2 space-y-1.5 text-sm text-ink-700">
             {[...perks, ...benefits].map((b, i) => (
@@ -163,7 +164,7 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-sm text-ink-500">Không có quyền lợi kèm theo.</p>
+          <p className="mt-2 text-sm text-ink-500">{tr("Không có quyền lợi kèm theo.")}</p>
         )}
       </div>
 
@@ -178,11 +179,11 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
               }}
               className="rounded-lg border border-ink-200 px-4 py-1.5 text-sm font-semibold text-ink-600 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
-              Hủy thẻ
+              {tr("Hủy thẻ")}
             </button>
           ) : (
             <Link to={`/artists/${m.artist.id}?tab=memberships`} className="btn-primary px-4 py-1.5 text-sm">
-              Gia hạn
+              {tr("Gia hạn")}
             </Link>
           )}
         </div>
@@ -190,17 +191,17 @@ function MembershipCard({ membership: m, tab }: { membership: Membership; tab: T
 
       {confirming && (
         <CancelConfirmDialog
-          title={`Hủy thẻ ${m.artist.name}?`}
+          title={tr("Hủy thẻ {{name}}?", { name: m.artist.name })}
           subtitle={m.plan.name}
           notes={[
             <>
-              Thẻ bị hủy ngay và <strong className="text-red-600">không được hoàn tiền</strong>, kể cả thời hạn còn lại.
+              {tr("Thẻ bị hủy ngay và")}{" "}<strong className="text-red-600">{tr("không được hoàn tiền")}</strong>{tr(", kể cả thời hạn còn lại.")}
             </>,
-            "Quyền lợi giảm giá và mua sớm chấm dứt ngay.",
-            "Không thể hoàn tác sau khi hủy.",
+            tr("Quyền lợi giảm giá và mua sớm chấm dứt ngay."),
+            tr("Không thể hoàn tác sau khi hủy."),
           ]}
-          confirmLabel="Xác nhận hủy thẻ"
-          pendingLabel="Đang hủy thẻ…"
+          confirmLabel={tr("Xác nhận hủy thẻ")}
+          pendingLabel={tr("Đang hủy thẻ…")}
           pending={cancel.isPending}
           error={error}
           onConfirm={() => cancel.mutate()}

@@ -2,6 +2,7 @@ import type { Artist } from "../../api/types";
 import { rules } from "../../lib/validation";
 import { AvatarUpload } from "../ui/AvatarUpload";
 import { ImageField } from "../ui/ImageField";
+import { tr } from "../../i18n";
 
 export const SOCIAL_NETWORKS = [
   { key: "facebook", label: "Facebook" },
@@ -29,9 +30,9 @@ export function artistToForm(a: Artist): ArtistFormValue {
 /** First problem with the form, or null — mirrors event-service's CreateArtistDto / IsSocialLinks. */
 export function artistFormError(f: ArtistFormValue): string | null {
   return (
-    rules.length(f.name, "Tên nghệ sĩ", 1, 100) ??
-    (f.bio.length > 2000 ? "Giới thiệu tối đa 2000 ký tự" : null) ??
-    SOCIAL_NETWORKS.map(({ key, label }) => (f.socials[key]?.trim() && !URL_RE.test(f.socials[key].trim()) ? `Link ${label} phải bắt đầu bằng http:// hoặc https://` : null)).find(Boolean) ??
+    rules.length(f.name, tr("Tên nghệ sĩ"), 1, 100) ??
+    (f.bio.length > 2000 ? tr("Giới thiệu tối đa 2000 ký tự") : null) ??
+    SOCIAL_NETWORKS.map(({ key, label }) => (f.socials[key]?.trim() && !URL_RE.test(f.socials[key].trim()) ? tr("Link {{label}} phải bắt đầu bằng http:// hoặc https://", { label: label }) : null)).find(Boolean) ??
     null
   );
 }
@@ -58,23 +59,23 @@ export function ArtistFields({ value, onChange }: { value: ArtistFormValue; onCh
     <div className="space-y-4">
       <div>
         <label className="label">
-          <span className="mr-0.5 text-red-500">*</span>Tên nghệ sĩ
+          <span className="mr-0.5 text-red-500">*</span>{tr("Tên nghệ sĩ")}
         </label>
         <input value={value.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} className="input" />
       </div>
       <div className="grid gap-6 sm:grid-cols-[auto_1fr]">
-        <AvatarUpload label="Ảnh đại diện" kind="artist" value={value.avatarUrl} onChange={(avatarUrl) => set({ avatarUrl })} />
+        <AvatarUpload label={tr("Ảnh đại diện")} kind="artist" value={value.avatarUrl} onChange={(avatarUrl) => set({ avatarUrl })} />
         <ImageField
-          label="Ảnh bìa"
+          label={tr("Ảnh bìa")}
           kind="banner"
           value={value.coverUrl}
           onChange={(coverUrl) => set({ coverUrl })}
-          hint="Khuyến nghị tỉ lệ 5:1"
+          hint={tr("Khuyến nghị tỉ lệ 5:1")}
           previewClassName="aspect-[5/1] w-full object-cover"
         />
       </div>
       <div>
-        <label className="label">Giới thiệu</label>
+        <label className="label">{tr("Giới thiệu")}</label>
         <textarea
           value={value.bio}
           onChange={(e) => set({ bio: e.target.value })}
@@ -84,7 +85,7 @@ export function ArtistFields({ value, onChange }: { value: ArtistFormValue; onCh
         <p className="mt-1 text-right text-xs text-ink-400">{value.bio.length} / 2000</p>
       </div>
       <div>
-        <p className="label">Mạng xã hội</p>
+        <p className="label">{tr("Mạng xã hội")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {SOCIAL_NETWORKS.map(({ key, label }) => (
             <div key={key}>

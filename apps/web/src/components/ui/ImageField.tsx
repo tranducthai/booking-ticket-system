@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { apiErrorMessage } from "../../api/client";
 import { MediaKind, mediaApi } from "../../api/media";
+import { tr } from "../../i18n";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 
@@ -21,18 +22,18 @@ export function useImageUpload(kind: MediaKind, onUploaded: (url: string) => voi
   async function upload(file: File) {
     setError(null);
     if (!file.type.startsWith("image/")) {
-      setError("Chỉ nhận file ảnh (JPG, PNG, WEBP, GIF)");
+      setError(tr("Chỉ nhận file ảnh (JPG, PNG, WEBP, GIF)"));
       return;
     }
     if (cfg && file.size > cfg.maxBytes) {
-      setError(`Ảnh tối đa ${Math.round(cfg.maxBytes / 1024 / 1024)}MB`);
+      setError(tr("Ảnh tối đa {{v0}}MB", { v0: Math.round(cfg.maxBytes / 1024 / 1024) }));
       return;
     }
     setBusy(true);
     try {
       onUploaded(await mediaApi.uploadImage(file, kind));
     } catch (err) {
-      setError(apiErrorMessage(err, "Tải ảnh lên thất bại"));
+      setError(apiErrorMessage(err, tr("Tải ảnh lên thất bại")));
     } finally {
       setBusy(false);
     }
@@ -44,7 +45,7 @@ export function useImageUpload(kind: MediaKind, onUploaded: (url: string) => voi
 function UploadUnavailable() {
   return (
     <div className="px-4 py-6 text-center text-sm text-ink-500">
-      Chưa thể tải ảnh lên — máy chủ chưa cấu hình nơi lưu ảnh. Vui lòng liên hệ quản trị viên.
+      {tr("Chưa thể tải ảnh lên — máy chủ chưa cấu hình nơi lưu ảnh. Vui lòng liên hệ quản trị viên.")}
     </div>
   );
 }
@@ -104,11 +105,11 @@ export function ImageField({
             <div className="absolute right-2 top-2 flex gap-1.5">
               {enabled && (
                 <button type="button" onClick={() => input.current?.click()} className="rounded-md bg-white/90 px-2 py-1 text-xs font-semibold text-ink-700 shadow hover:bg-white">
-                  Đổi ảnh
+                  {tr("Đổi ảnh")}
                 </button>
               )}
               <button type="button" onClick={() => onChange("")} className="rounded-md bg-white/90 px-2 py-1 text-xs font-semibold text-red-600 shadow hover:bg-white">
-                Xoá
+                {tr("Xoá")}
               </button>
             </div>
           </div>
@@ -120,15 +121,15 @@ export function ImageField({
             className="flex w-full flex-col items-center justify-center gap-1 px-4 py-6 text-sm text-ink-500 hover:bg-ink-50"
           >
             <UploadIcon />
-            <span className="font-semibold text-ink-700">Tải ảnh lên</span>
+            <span className="font-semibold text-ink-700">{tr("Tải ảnh lên")}</span>
             <span className="text-xs">JPG, PNG, WEBP, GIF</span>
           </button>
         ) : loading ? (
-          <div className="px-4 py-6 text-center text-sm text-ink-400">Đang tải…</div>
+          <div className="px-4 py-6 text-center text-sm text-ink-400">{tr("Đang tải…")}</div>
         ) : (
           <UploadUnavailable />
         )}
-        {busy && <div className="bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">Đang tải ảnh lên…</div>}
+        {busy && <div className="bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700">{tr("Đang tải ảnh lên…")}</div>}
       </div>
       <input
         ref={input}
@@ -214,15 +215,15 @@ export function GalleryField({
             <img src={url} alt="" className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.opacity = "0.2")} />
             <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 px-1 py-0.5 opacity-0 transition-opacity group-hover:opacity-100">
               <span className="flex gap-1">
-                <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} className="px-1 text-xs text-white disabled:opacity-30" title="Lên trước">
+                <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} className="px-1 text-xs text-white disabled:opacity-30" title={tr("Lên trước")}>
                   ←
                 </button>
-                <button type="button" onClick={() => move(i, i + 1)} disabled={i === value.length - 1} className="px-1 text-xs text-white disabled:opacity-30" title="Ra sau">
+                <button type="button" onClick={() => move(i, i + 1)} disabled={i === value.length - 1} className="px-1 text-xs text-white disabled:opacity-30" title={tr("Ra sau")}>
                   →
                 </button>
               </span>
               <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className="px-1 text-xs font-semibold text-red-300 hover:text-red-200">
-                Xoá
+                {tr("Xoá")}
               </button>
             </div>
           </div>
@@ -237,11 +238,11 @@ export function GalleryField({
               className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg text-center text-xs text-ink-500 hover:bg-ink-50 disabled:opacity-60"
             >
               <UploadIcon />
-              <span className="font-semibold text-ink-700">{busy ? "Đang tải…" : "Thêm ảnh"}</span>
-              <span>Bấm hoặc kéo thả</span>
+              <span className="font-semibold text-ink-700">{busy ? tr("Đang tải…") : tr("Thêm ảnh")}</span>
+              <span>{tr("Bấm hoặc kéo thả")}</span>
             </button>
           ) : value.length === 0 ? (
-            <div className="col-span-full">{loading ? <div className="px-4 py-6 text-center text-sm text-ink-400">Đang tải…</div> : <UploadUnavailable />}</div>
+            <div className="col-span-full">{loading ? <div className="px-4 py-6 text-center text-sm text-ink-400">{tr("Đang tải…")}</div> : <UploadUnavailable />}</div>
           ) : null)}
       </div>
       <input

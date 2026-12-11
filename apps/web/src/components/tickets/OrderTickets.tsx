@@ -10,6 +10,7 @@ import { orderItemLabel } from "../../lib/orderTickets";
 import { Badge } from "../ui/Badge";
 import { CancelConfirmDialog } from "../ui/CancelConfirmDialog";
 import { QrViewer } from "./QrViewer";
+import { tr } from "../../i18n";
 
 /** The e-tickets of one order: details and the QR (the QR comes only from the owner-checked single-ticket read). */
 export function OrderTickets({ order, event }: { order: Order; event?: EventItem }) {
@@ -27,7 +28,7 @@ export function OrderTickets({ order, event }: { order: Order; event?: EventItem
 
   return (
     <section className="mt-4">
-      <h2 className="text-base font-bold text-ink-800">Vé của giao dịch</h2>
+      <h2 className="text-base font-bold text-ink-800">{tr("Vé của giao dịch")}</h2>
       <div className="mt-3 space-y-4">
         {rows.map(({ item, ticketId }) => (
           <TicketCard key={ticketId} ticketId={ticketId} label={orderItemLabel(item, event, layout)} item={item} event={event} />
@@ -67,34 +68,34 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
           ) : (
             <p className="px-2 text-center text-xs text-ink-500">
               {ticket.status === "USED"
-                ? "Vé đã được dùng để check-in."
+                ? tr("Vé đã được dùng để check-in.")
                 : ticket.status === "CANCELED"
-                  ? "Vé đã bị hủy."
-                  : "Mã QR tạm khóa."}
+                  ? tr("Vé đã bị hủy.")
+                  : tr("Mã QR tạm khóa.")}
             </p>
           )}
         </div>
         <div className="min-w-0 flex-1 space-y-2 text-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-bold text-ink-900">{label}</p>
-            {ticket.status !== "ISSUED" && <Badge tone={TICKET_STATUS_TONE[ticket.status]}>{TICKET_STATUS_LABEL[ticket.status]}</Badge>}
+            {ticket.status !== "ISSUED" && <Badge tone={TICKET_STATUS_TONE[ticket.status]}>{tr(TICKET_STATUS_LABEL[ticket.status])}</Badge>}
           </div>
           {event && (
             <>
-              <Row label="Sự kiện">{event.title}</Row>
-              <Row label="Thời gian">{formatDateTimeRange(event.startTime, event.endTime)}</Row>
-              <Row label="Địa điểm">{event.isOnline ? `Trực tuyến · ${event.venueName}` : `${event.venueName} · ${event.venueAddress}`}</Row>
+              <Row label={tr("Sự kiện")}>{event.title}</Row>
+              <Row label={tr("Thời gian")}>{formatDateTimeRange(event.startTime, event.endTime)}</Row>
+              <Row label={tr("Địa điểm")}>{event.isOnline ? tr("Trực tuyến · {{venueName}}", { venueName: event.venueName }) : `${event.venueName} · ${event.venueAddress}`}</Row>
             </>
           )}
-          <Row label="Giá vé">{formatVnd(item.price)}</Row>
-          <Row label="Thời điểm mua">{formatDateTime(ticket.createdAt)}</Row>
-          {ticket.checkedInAt && <Row label="Check-in lúc">{formatDateTime(ticket.checkedInAt)}</Row>}
+          <Row label={tr("Giá vé")}>{formatVnd(item.price)}</Row>
+          <Row label={tr("Thời điểm mua")}>{formatDateTime(ticket.createdAt)}</Row>
+          {ticket.checkedInAt && <Row label={tr("Check-in lúc")}>{formatDateTime(ticket.checkedInAt)}</Row>}
           {ticket.onlineUrl && (
             <div className="pt-1">
               <a href={ticket.onlineUrl} target="_blank" rel="noreferrer" className="btn-primary inline-flex">
-                Tham gia sự kiện ↗
+                {tr("Tham gia sự kiện ↗")}
               </a>
-              <p className="mt-1 text-xs text-ink-500">Link chỉ dành cho người có vé — vui lòng không chia sẻ.</p>
+              <p className="mt-1 text-xs text-ink-500">{tr("Link chỉ dành cho người có vé — vui lòng không chia sẻ.")}</p>
             </div>
           )}
         </div>
@@ -110,22 +111,22 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
               setConfirmOpen(true);
             }}
           >
-            Hủy vé
+            {tr("Hủy vé")}
           </button>
         </div>
       )}
       {confirmOpen && (
         <CancelConfirmDialog
-          title={`Hủy vé ${label}?`}
+          title={tr("Hủy vé {{label}}?", { label: label })}
           subtitle={event?.title}
           notes={[
             <>
-              Vé bị vô hiệu ngay và <strong className="text-red-600">không được hoàn tiền</strong>.
+              {tr("Vé bị vô hiệu ngay và")}{" "}<strong className="text-red-600">{tr("không được hoàn tiền")}</strong>.
             </>,
-            "Không thể hoàn tác sau khi hủy.",
+            tr("Không thể hoàn tác sau khi hủy."),
           ]}
-          confirmLabel="Xác nhận hủy vé"
-          pendingLabel="Đang hủy vé…"
+          confirmLabel={tr("Xác nhận hủy vé")}
+          pendingLabel={tr("Đang hủy vé…")}
           pending={cancel.isPending}
           error={cancelError}
           onConfirm={() => cancel.mutate()}

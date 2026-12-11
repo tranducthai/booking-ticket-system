@@ -5,6 +5,7 @@ import { notificationsApi } from "../../api/notifications";
 import type { AppNotification } from "../../api/types";
 import { useNotifications } from "../../hooks/useNotifications";
 import { formatDateTime } from "../../lib/format";
+import { tr } from "../../i18n";
 
 /** Where a click on a notification navigates — varies by type, not just by which id happens to be present in `data`. */
 function targetPath(n: AppNotification): string | null {
@@ -60,7 +61,7 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean }) {
         onClick={() => setOpen((v) => !v)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         className={`relative flex h-9 w-9 items-center justify-center rounded-full ${onDark ? "hover:bg-white/10" : "hover:bg-ink-100"}`}
-        aria-label="Thông báo"
+        aria-label={tr("Thông báo")}
       >
         <svg viewBox="0 0 24 24" fill="none" className={`h-5 w-5 ${onDark ? "text-white/80" : "text-ink-600"}`}>
           <path
@@ -86,15 +87,15 @@ export function NotificationBell({ onDark = false }: { onDark?: boolean }) {
           onMouseDown={(e) => e.preventDefault()}
         >
           <div className="flex items-center justify-between border-b border-ink-100 px-4 py-2.5">
-            <span className="text-sm font-bold text-ink-800">Thông báo</span>
+            <span className="text-sm font-bold text-ink-800">{tr("Thông báo")}</span>
             {unreadCount > 0 && (
               <button onClick={() => markAllRead.mutate()} className="text-xs font-semibold text-brand-600 hover:underline">
-                Đánh dấu đã đọc tất cả
+                {tr("Đánh dấu đã đọc tất cả")}
               </button>
             )}
           </div>
           <div className="max-h-96 overflow-y-auto">
-            {data?.data.length === 0 && <p className="px-4 py-6 text-center text-sm text-ink-400">Chưa có thông báo nào.</p>}
+            {data?.data.length === 0 && <p className="px-4 py-6 text-center text-sm text-ink-400">{tr("Chưa có thông báo nào.")}</p>}
             {data?.data.map((n) => (
               <button
                 key={n.id}

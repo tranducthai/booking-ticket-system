@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 import type { EventItem } from "../../api/types";
 import { formatDateTime } from "../../lib/format";
+import { tr } from "../../i18n";
 
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
 const DRAG_THRESHOLD = 6;
@@ -65,7 +66,7 @@ export function FeaturedEvents() {
 
   return (
     <section className="container-page py-8">
-      <h2 className="mb-5 text-2xl">Sự kiện nổi bật</h2>
+      <h2 className="mb-5 text-2xl">{tr("Sự kiện nổi bật")}</h2>
       <div className="group/featured relative">
         <div
           ref={(el) => {
@@ -130,7 +131,7 @@ function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void 
     <button
       type="button"
       onClick={onClick}
-      aria-label={side === "left" ? "Sự kiện trước" : "Sự kiện sau"}
+      aria-label={side === "left" ? tr("Sự kiện trước") : tr("Sự kiện sau")}
       className={`absolute top-1/2 hidden h-10 w-10 md:flex -translate-y-1/2 items-center justify-center rounded-full bg-white text-2xl leading-none text-night-900 shadow-card transition hover:bg-ink-100 ${
         side === "left" ? "left-3" : "right-3"
       }`}

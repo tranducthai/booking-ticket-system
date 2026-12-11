@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import type { Seat, SeatMapData, TicketType } from "../../api/types";
 import { formatVnd } from "../../lib/format";
 import { cellKey, tint } from "../../lib/seatCanvas";
+import { tr, currentLocale } from "../../i18n";
 
 const STATUS_STYLE: Record<Seat["status"], string> = {
   AVAILABLE: "bg-white ring-1 ring-inset ring-ink-200 text-ink-700 hover:ring-brand-400 hover:text-brand-600 cursor-pointer",
@@ -48,11 +49,11 @@ export function SeatMapView({
       ))}
 
       <div className="flex flex-wrap gap-4 border-t border-ink-100 pt-4 text-xs text-ink-500">
-        <Legend swatch="bg-white ring-1 ring-inset ring-ink-200" label="Còn trống" />
-        <Legend swatch="bg-brand-500" label="Đang chọn" />
-        <Legend swatch="bg-gold-400/30" label="Đang được giữ" />
-        <Legend swatch="bg-ink-300" label="Đã bán" />
-        <Legend swatch="bg-ink-100" label="Không khả dụng" />
+        <Legend swatch="bg-white ring-1 ring-inset ring-ink-200" label={tr("Còn trống")} />
+        <Legend swatch="bg-brand-500" label={tr("Đang chọn")} />
+        <Legend swatch="bg-gold-400/30" label={tr("Đang được giữ")} />
+        <Legend swatch="bg-ink-300" label={tr("Đã bán")} />
+        <Legend swatch="bg-ink-100" label={tr("Không khả dụng")} />
       </div>
     </div>
   );
@@ -165,7 +166,7 @@ function HallView({
           <span key={z.id} className="flex items-center gap-2 text-sm">
             <span className="h-4 w-4 rounded border-2 border-dotted" style={{ background: tint(z.color, "55"), borderColor: z.color ?? "#9ca3af" }} />
             <span className="font-semibold text-ink-800">{z.name}</span>
-            <span className="text-ink-500">{formatVnd(z.price)} · khu đứng</span>
+            <span className="text-ink-500">{formatVnd(z.price)}{" "}{tr("· khu đứng")}</span>
           </span>
         ))}
         {seated.map((z) => (
@@ -204,7 +205,7 @@ function HallView({
                     type="button"
                     disabled={!available}
                     onClick={() => onToggleSeat(seat)}
-                    title={`Ghế ${seat.row}${seat.number} · ${zone.name} · ${formatVnd(zone.price)}`}
+                    title={tr("Ghế {{row}}{{number}} · {{name}} · {{v3}}", { row: seat.row, number: seat.number, name: zone.name, v3: formatVnd(zone.price) })}
                     className={clsx(
                       "flex shrink-0 items-center justify-center rounded-t-lg rounded-b-sm border-2 text-[10px] font-bold transition-transform",
                       selected && "scale-110 border-brand-600 bg-brand-500 text-white shadow",
@@ -231,7 +232,7 @@ function HallView({
 
       {standingZones.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-bold text-ink-800">Khu đứng — chọn số lượng</p>
+          <p className="text-sm font-bold text-ink-800">{tr("Khu đứng — chọn số lượng")}</p>
           {standingZones.map((z) => (
             <StandingZoneRow key={z.id} zone={z} standing={standing} />
           ))}
@@ -239,10 +240,10 @@ function HallView({
       )}
 
       <div className="flex flex-wrap gap-4 border-t border-ink-100 pt-4 text-xs text-ink-500">
-        <Legend swatch="bg-white ring-2 ring-inset ring-ink-300" label="Còn trống (màu theo khu)" />
-        <Legend swatch="bg-brand-500" label="Đang chọn" />
-        <Legend swatch="bg-amber-200" label="Đang được giữ" />
-        <Legend swatch="bg-ink-300" label="Đã bán / không khả dụng" />
+        <Legend swatch="bg-white ring-2 ring-inset ring-ink-300" label={tr("Còn trống (màu theo khu)")} />
+        <Legend swatch="bg-brand-500" label={tr("Đang chọn")} />
+        <Legend swatch="bg-amber-200" label={tr("Đang được giữ")} />
+        <Legend swatch="bg-ink-300" label={tr("Đã bán / không khả dụng")} />
       </div>
     </div>
   );
@@ -263,7 +264,11 @@ function StandingCell({ zone, size, standing }: { zone: SeatMapData["zones"][num
       type="button"
       disabled={soldOut}
       onClick={() => tt && qty < max && standing.onQuantityChange(tt.id, qty + 1)}
-      title={`${zone.name} · khu đứng · ${formatVnd(zone.price)}${soldOut ? " · hết vé" : ` · còn ${left.toLocaleString("vi-VN")} vé`}`}
+      title={tr("{{name}} · khu đứng · {{v1}}{{v2}}", {
+        name: zone.name,
+        v1: formatVnd(zone.price),
+        v2: soldOut ? tr(" · hết vé") : tr(" · còn {{left}} vé", { left: left.toLocaleString(currentLocale()) }),
+      })}
       className={clsx("shrink-0 border-2 border-dotted text-[10px] font-bold", soldOut ? "cursor-not-allowed" : "cursor-pointer hover:brightness-95")}
       style={{
         width: size,
@@ -293,7 +298,7 @@ function StandingZoneRow({ zone, standing }: { zone: SeatMapData["zones"][number
           {zone.name} <span className="font-normal text-ink-500">· {formatVnd(zone.price)}</span>
         </p>
         <p className="text-xs text-ink-500">
-          Khu đứng tự do, không có số ghế · {tt ? (left > 0 ? `còn ${left.toLocaleString("vi-VN")} vé` : "đã hết vé") : `sức chứa ${zone.capacity ?? "—"}`}
+          {tr("Khu đứng tự do, không có số ghế ·")}{" "}{tt ? (left > 0 ? tr("còn {{v0}} vé", { v0: left.toLocaleString(currentLocale()) }) : tr("đã hết vé")) : tr("sức chứa {{v0}}", { v0: zone.capacity ?? "—" })}
         </p>
       </div>
       {tt && (

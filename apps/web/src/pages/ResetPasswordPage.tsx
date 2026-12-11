@@ -5,6 +5,7 @@ import { authApi } from "../api/auth";
 import { apiErrorMessage } from "../api/client";
 import { AuthCard } from "../components/auth/AuthCard";
 import { PasswordInput } from "../components/auth/PasswordInput";
+import { tr } from "../i18n";
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -27,7 +28,7 @@ export function ResetPasswordPage() {
       setDone(true);
       setTimeout(() => navigate("/login", { replace: true }), 2500);
     } catch (err) {
-      setError(apiErrorMessage(err, "Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn."));
+      setError(apiErrorMessage(err, tr("Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.")));
     } finally {
       setLoading(false);
     }
@@ -35,9 +36,9 @@ export function ResetPasswordPage() {
 
   if (!/^[0-9a-f]{64}$/i.test(token)) {
     return (
-      <AuthCard title="Liên kết không hợp lệ" subtitle="Liên kết đặt lại mật khẩu bị thiếu hoặc sai.">
+      <AuthCard title={tr("Liên kết không hợp lệ")} subtitle={tr("Liên kết đặt lại mật khẩu bị thiếu hoặc sai.")}>
         <Link to="/forgot-password" className="btn-primary w-full py-3 text-base">
-          Yêu cầu liên kết mới
+          {tr("Yêu cầu liên kết mới")}
         </Link>
       </AuthCard>
     );
@@ -45,35 +46,35 @@ export function ResetPasswordPage() {
 
   if (done) {
     return (
-      <AuthCard title="Đã đổi mật khẩu ✓" subtitle="Hãy đăng nhập bằng mật khẩu mới. Các phiên đăng nhập cũ đã được đăng xuất.">
+      <AuthCard title={tr("Đã đổi mật khẩu ✓")} subtitle={tr("Hãy đăng nhập bằng mật khẩu mới. Các phiên đăng nhập cũ đã được đăng xuất.")}>
         <Link to="/login" replace className="btn-primary w-full py-3 text-base">
-          Đăng nhập ngay
+          {tr("Đăng nhập ngay")}
         </Link>
       </AuthCard>
     );
   }
 
   return (
-    <AuthCard title="Đặt lại mật khẩu" subtitle="Tạo mật khẩu mới cho tài khoản của bạn.">
+    <AuthCard title={tr("Đặt lại mật khẩu")} subtitle={tr("Tạo mật khẩu mới cho tài khoản của bạn.")}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div>
-          <label className="label">Mật khẩu mới</label>
-          <PasswordInput required minLength={12} autoFocus autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 12 ký tự, có chữ hoa và số" />
+          <label className="label">{tr("Mật khẩu mới")}</label>
+          <PasswordInput required minLength={12} autoFocus autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={tr("Ít nhất 12 ký tự, có chữ hoa và số")} />
         </div>
         <div>
-          <label className="label">Nhập lại mật khẩu mới</label>
+          <label className="label">{tr("Nhập lại mật khẩu mới")}</label>
           <PasswordInput required autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
         </div>
         {error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
             {error}{" "}
             <Link to="/forgot-password" className="font-semibold underline">
-              Gửi lại liên kết
+              {tr("Gửi lại liên kết")}
             </Link>
           </p>
         )}
         <button type="submit" disabled={loading} className="btn-primary w-full py-3 text-base">
-          {loading ? "Đang lưu..." : "Đổi mật khẩu"}
+          {loading ? tr("Đang lưu...") : tr("Đổi mật khẩu")}
         </button>
       </form>
     </AuthCard>

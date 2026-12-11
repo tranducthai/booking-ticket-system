@@ -1,5 +1,8 @@
+// First: sets the language before any component module runs.
+import "./i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
+import { useTranslation } from "react-i18next";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import { ScrollToTop } from "./components/layout/ScrollToTop";
@@ -18,6 +21,12 @@ import "@fontsource/be-vietnam-pro/latin-700.css";
 import "@fontsource/be-vietnam-pro/latin-800.css";
 import "./index.css";
 
+/** Remounts the app when the language changes, so every string and date is read again in the new language. */
+function LocalizedApp() {
+  const { i18n } = useTranslation();
+  return <App key={i18n.language} />;
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -33,7 +42,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <ScrollToTop />
         <AuthProvider>
-          <App />
+          <LocalizedApp />
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

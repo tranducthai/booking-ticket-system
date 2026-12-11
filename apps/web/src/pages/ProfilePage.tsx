@@ -9,6 +9,7 @@ import { ChangeEmailModal } from "../components/account/ChangeEmailModal";
 import { useImageUpload } from "../components/ui/ImageField";
 import { PageSpinner } from "../components/ui/Spinner";
 import { check, digitsOnly, rules } from "../lib/validation";
+import { tr } from "../i18n";
 
 const GENDERS: Array<{ value: Gender; label: string }> = [
   { value: "MALE", label: "Nam" },
@@ -26,13 +27,13 @@ function ProfileShell({ embedded, children }: { embedded: boolean; children: Rea
   if (embedded) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl">Hồ sơ</h1>
+        <h1 className="text-2xl">{tr("Hồ sơ")}</h1>
         <div className="card p-6 sm:p-8">{children}</div>
       </div>
     );
   }
   return (
-    <AccountLayout title="Thông tin tài khoản" crumbs={[{ label: "Cài đặt tài khoản" }, { label: "Thông tin tài khoản" }]}>
+    <AccountLayout title={tr("Thông tin tài khoản")} crumbs={[{ label: tr("Cài đặt tài khoản") }, { label: tr("Thông tin tài khoản") }]}>
       {children}
     </AccountLayout>
   );
@@ -58,8 +59,8 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
       check(
         rules.personName(form.fullName),
         rules.phone(phone),
-        form.dateOfBirth && (form.dateOfBirth > today() || form.dateOfBirth < "1900-01-01") ? "Ngày sinh không hợp lệ" : null,
-        form.nationalId && !/^\d{12}$/.test(form.nationalId) ? "Số CCCD gồm đúng 12 chữ số" : null,
+        form.dateOfBirth && (form.dateOfBirth > today() || form.dateOfBirth < "1900-01-01") ? tr("Ngày sinh không hợp lệ") : null,
+        form.nationalId && !/^\d{12}$/.test(form.nationalId) ? tr("Số CCCD gồm đúng 12 chữ số") : null,
       );
       return authApi.updateMe({
         fullName: form.fullName.trim().replace(/\s+/g, " "),
@@ -80,7 +81,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     },
-    onError: (err) => setError(apiErrorMessage(err, "Không thể lưu thay đổi.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể lưu thay đổi."))),
   });
 
   /** Copies the organizer's profile details onto every event they still run (events keep their own copy). */
@@ -99,7 +100,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
       return updated;
     },
     onSuccess: (updated) => qc.setQueryData(["me"], updated),
-    onError: (err) => setError(apiErrorMessage(err, "Không thể cập nhật ảnh đại diện.")),
+    onError: (err) => setError(apiErrorMessage(err, tr("Không thể cập nhật ảnh đại diện."))),
   });
 
   if (isLoading || !me) return <PageSpinner />;
@@ -110,7 +111,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
         <AvatarPicker name={me.fullName} url={me.avatarUrl} onUploaded={(url) => avatar.mutate(url)} saving={avatar.isPending} square={embedded} />
         {!embedded && (
           <p className="mt-5 text-center text-sm text-ink-600">
-            Cung cấp thông tin chính xác sẽ hỗ trợ bạn trong quá trình mua vé, hoặc khi cần xác thực vé
+            {tr("Cung cấp thông tin chính xác sẽ hỗ trợ bạn trong quá trình mua vé, hoặc khi cần xác thực vé")}
           </p>
         )}
 
@@ -122,12 +123,12 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
           className="mt-6 space-y-5"
         >
           <div>
-            <label className="label">{embedded ? "Tên nhà tổ chức" : "Họ và tên"}</label>
+            <label className="label">{embedded ? tr("Tên nhà tổ chức") : tr("Họ và tên")}</label>
             <input maxLength={100} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="input" />
           </div>
 
           <div>
-            <label className="label">Số điện thoại</label>
+            <label className="label">{tr("Số điện thoại")}</label>
             <input
               type="tel"
               inputMode="numeric"
@@ -142,13 +143,13 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
             <div className="flex items-center justify-between">
               <label className="label">Email</label>
               <button type="button" onClick={() => setChangingEmail(true)} className="mb-1.5 text-xs font-semibold text-brand-600 hover:underline">
-                Đổi email
+                {tr("Đổi email")}
               </button>
             </div>
             <div className="relative">
               <input value={me.email} disabled className="input bg-ink-50 pr-10 text-ink-500" />
               {me.emailVerifiedAt && (
-                <span title="Email đã xác thực" className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500">
+                <span title={tr("Email đã xác thực")} className="absolute right-3 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-emerald-500">
                   <svg viewBox="0 0 24 24" fill="none" className="h-3 w-3">
                     <path d="M5 13l4 4L19 7" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -159,7 +160,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
 
           {embedded && (
             <div>
-              <label className="label">Thông tin ban tổ chức</label>
+              <label className="label">{tr("Thông tin ban tổ chức")}</label>
               <textarea
                 value={form.organizerDescription}
                 maxLength={5000}
@@ -172,7 +173,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
 
           {!embedded && (
             <div>
-              <label className="label">Số CCCD</label>
+              <label className="label">{tr("Số CCCD")}</label>
               <input
                 inputMode="numeric"
                 maxLength={12}
@@ -185,14 +186,14 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
 
           {!embedded && (
             <div>
-              <label className="label">Ngày tháng năm sinh</label>
+              <label className="label">{tr("Ngày tháng năm sinh")}</label>
               <input type="date" min="1900-01-01" max={today()} value={form.dateOfBirth} onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} className="input" />
             </div>
           )}
 
           {!embedded && (
             <div>
-              <label className="label">Giới tính</label>
+              <label className="label">{tr("Giới tính")}</label>
               <div className="flex gap-6">
                 {GENDERS.map((g) => (
                   <label key={g.value} className="flex cursor-pointer items-center gap-2 text-sm text-ink-700">
@@ -203,7 +204,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
                       onChange={() => setForm({ ...form, gender: g.value })}
                       className="h-4 w-4 accent-brand-500"
                     />
-                    {g.label}
+                    {tr(g.label)}
                   </label>
                 ))}
               </div>
@@ -212,7 +213,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
 
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
           <button type="submit" disabled={save.isPending} className="btn-primary w-full py-3">
-            {save.isPending ? "Đang lưu..." : saved ? "Đã lưu ✓" : "Lưu thông tin"}
+            {save.isPending ? tr("Đang lưu...") : saved ? tr("Đã lưu ✓") : tr("Lưu thông tin")}
           </button>
         </form>
       </div>
@@ -239,7 +240,7 @@ function AvatarPicker({ name, url, onUploaded, saving, square }: { name: string;
           type="button"
           onClick={() => input.current?.click()}
           disabled={!enabled || busy || saving}
-          title={enabled ? (square ? "Đổi logo" : "Đổi ảnh đại diện") : "Máy chủ chưa cấu hình nơi lưu ảnh"}
+          title={enabled ? (square ? tr("Đổi logo") : tr("Đổi ảnh đại diện")) : tr("Máy chủ chưa cấu hình nơi lưu ảnh")}
           className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-brand-500 text-white shadow hover:bg-brand-600 disabled:opacity-50"
         >
           {busy || saving ? (

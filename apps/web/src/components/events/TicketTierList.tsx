@@ -5,6 +5,7 @@ import { formatDateTime, formatVnd } from "../../lib/format";
 import { isBuyable, tierSale, type SaleDates } from "../../lib/saleWindow";
 import { Badge } from "../ui/Badge";
 import { RichText } from "../ui/RichText";
+import { tr } from "../../i18n";
 
 /** Hard ceiling per tier per order on top of the tier's / event's own limits (keeps one hold reasonable). */
 const UI_MAX_PER_TIER = 8;
@@ -39,7 +40,7 @@ export function TicketTierList({
       return next;
     });
 
-  if (tiers.length === 0) return <p className="text-sm text-ink-500">Ban tổ chức chưa thiết lập loại vé cho sự kiện này.</p>;
+  if (tiers.length === 0) return <p className="text-sm text-ink-500">{tr("Ban tổ chức chưa thiết lập loại vé cho sự kiện này.")}</p>;
 
   return (
     <div className="space-y-2.5">
@@ -50,7 +51,7 @@ export function TicketTierList({
         const soldOut = remaining === 0 || cap < tt.minPerOrder;
         const expandable = !!tt.description;
         const isOpen = open.has(tt.id);
-        const limits = [tt.minPerOrder > 1 ? `tối thiểu ${tt.minPerOrder}` : null, tt.maxPerOrder != null ? `tối đa ${tt.maxPerOrder}` : null].filter(Boolean);
+        const limits = [tt.minPerOrder > 1 ? tr("tối thiểu {{minPerOrder}}", { minPerOrder: tt.minPerOrder }) : null, tt.maxPerOrder != null ? tr("tối đa {{maxPerOrder}}", { maxPerOrder: tt.maxPerOrder }) : null].filter(Boolean);
 
         const sale = tierSale(tt, sales, presaleHours);
         const buyable = isBuyable(sale);
@@ -75,25 +76,25 @@ export function TicketTierList({
                   <span className={clsx("block truncate font-bold uppercase tracking-wide", soldOut ? "text-ink-400" : "text-ink-900")}>{tt.name}</span>
                   {!soldOut && (
                     <span className="block text-xs text-ink-400">
-                      Còn {remaining} vé{limits.length > 0 ? ` · Mỗi giao dịch ${limits.join(", ")}` : ""}
-                      {tt.deliveryMethod === "PRINT_AT_HOME" ? " · Vé tự in" : ""}
+                      {tr("Còn")}{" "}{remaining}{" "}{tr("vé")}{limits.length > 0 ? tr(" · Mỗi giao dịch {{v0}}", { v0: limits.join(", ") }) : ""}
+                      {tt.deliveryMethod === "PRINT_AT_HOME" ? tr(" · Vé tự in") : ""}
                     </span>
                   )}
                   {/* Each category has its own sale dates. */}
                   <span className={clsx("mt-0.5 block text-xs font-semibold", sale.state === "notYet" ? "text-amber-700" : sale.state === "ended" ? "text-ink-400" : "text-brand-600")}>
-                    {sale.state === "notYet" && sale.opensAt && `Mở bán lúc ${formatDateTime(sale.opensAt.toISOString())}`}
-                    {sale.state === "presale" && sale.opensAt && `Bạn được mua sớm · mở bán chung lúc ${formatDateTime(sale.opensAt.toISOString())}`}
-                    {sale.state === "open" && (sale.opensAt ? `Đã mở bán từ ${formatDateTime(sale.opensAt.toISOString())}` : "Đang mở bán")}
-                    {sale.state === "ended" && "Đã ngừng bán"}
-                    {sale.state !== "ended" && sale.closesAt && ` · Ngừng bán ${formatDateTime(sale.closesAt.toISOString())}`}
+                    {sale.state === "notYet" && sale.opensAt && tr("Mở bán lúc {{v0}}", { v0: formatDateTime(sale.opensAt.toISOString()) })}
+                    {sale.state === "presale" && sale.opensAt && tr("Bạn được mua sớm · mở bán chung lúc {{v0}}", { v0: formatDateTime(sale.opensAt.toISOString()) })}
+                    {sale.state === "open" && (sale.opensAt ? tr("Đã mở bán từ {{v0}}", { v0: formatDateTime(sale.opensAt.toISOString()) }) : tr("Đang mở bán"))}
+                    {sale.state === "ended" && tr("Đã ngừng bán")}
+                    {sale.state !== "ended" && sale.closesAt && tr(" · Ngừng bán {{v0}}", { v0: formatDateTime(sale.closesAt.toISOString()) })}
                   </span>
                 </span>
               </button>
 
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <span className={clsx("text-base font-extrabold", soldOut ? "text-ink-400" : "text-emerald-600")}>{Number(tt.price) === 0 ? "Miễn phí" : formatVnd(tt.price)}</span>
-                {soldOut && <Badge tone="danger">Hết vé</Badge>}
-                {!soldOut && sale.state === "notYet" && <Badge tone="warning">Chưa mở bán</Badge>}
+                <span className={clsx("text-base font-extrabold", soldOut ? "text-ink-400" : "text-emerald-600")}>{Number(tt.price) === 0 ? tr("Miễn phí") : formatVnd(tt.price)}</span>
+                {soldOut && <Badge tone="danger">{tr("Hết vé")}</Badge>}
+                {!soldOut && sale.state === "notYet" && <Badge tone="warning">{tr("Chưa mở bán")}</Badge>}
               </div>
 
               {!soldOut && buyable && (

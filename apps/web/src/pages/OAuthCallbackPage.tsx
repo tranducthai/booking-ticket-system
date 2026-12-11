@@ -4,6 +4,7 @@ import { authApi } from "../api/auth";
 import { apiErrorMessage, saveAuth } from "../api/client";
 import { PageSpinner } from "../components/ui/Spinner";
 import { roleHomePath } from "../lib/roleHome";
+import { tr } from "../i18n";
 
 /**
  * Landing page for GOOGLE_REDIRECT_URI's final hop —
@@ -53,7 +54,7 @@ export function OAuthCallbackPage() {
     }
 
     if (!code) {
-      setError("Thiếu thông tin đăng nhập từ nhà cung cấp.");
+      setError(tr("Thiếu thông tin đăng nhập từ nhà cung cấp."));
       return;
     }
 
@@ -63,7 +64,7 @@ export function OAuthCallbackPage() {
         saveAuth(res);
         navigate(roleHomePath(res.user.role), { replace: true });
       })
-      .catch((err) => setError(apiErrorMessage(err, "Không thể hoàn tất đăng nhập — vui lòng thử lại.")));
+      .catch((err) => setError(apiErrorMessage(err, tr("Không thể hoàn tất đăng nhập — vui lòng thử lại."))));
   }, [params, navigate]);
 
   if (error) {
@@ -71,7 +72,7 @@ export function OAuthCallbackPage() {
       <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
         <p className="text-sm text-red-600">{error}</p>
         <a href="/login" className="btn-primary mt-4">
-          Về trang đăng nhập
+          {tr("Về trang đăng nhập")}
         </a>
       </div>
     );

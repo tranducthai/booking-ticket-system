@@ -4,6 +4,7 @@ import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
+import { tr } from "../../i18n";
 
 export interface ConsoleNavItem {
   to: string;
@@ -84,7 +85,7 @@ export function ConsoleShell({ homeTo, sections }: { homeTo: string; sections: C
                   onClick={() => setMenuOpen(false)}
                 >
                   <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
-                    Đăng xuất
+                    {tr("Đăng xuất")}
                   </button>
                 </div>
               )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { apiErrorMessage } from "../api/client";
 import { fetchActivityPage, type ActivityLog, type ActivityScope, type ActivitySource } from "../api/activity";
 import { mergeStep } from "../lib/feedMerge";
+import { tr } from "../i18n";
 
 interface SourceState {
   buffer: ActivityLog[]; // fetched, not yet shown
@@ -50,7 +51,7 @@ export function useActivityFeed(scope: ActivityScope, sources: ActivitySource[],
             st.exhausted = page.nextBefore === null;
           } catch (err) {
             st.exhausted = true;
-            st.error = apiErrorMessage(err, "lỗi không xác định");
+            st.error = apiErrorMessage(err, tr("lỗi không xác định"));
           }
         }),
       );

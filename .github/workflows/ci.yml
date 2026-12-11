@@ -54,6 +54,10 @@ jobs:
       - name: Build
         run: pnpm --filter @booking-ticket-system/${{ matrix.service }} build
 
+      - name: English translation complete
+        if: matrix.service == 'web'
+        run: pnpm --filter @booking-ticket-system/web i18n:check
+
       - name: Test
         if: matrix.service != 'web' && matrix.service != 'api-gateway' && matrix.service != 'notification-service' && matrix.service != 'payment-service' && matrix.service != 'booking-service'
         env:

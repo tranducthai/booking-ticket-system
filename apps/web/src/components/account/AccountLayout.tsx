@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
+import { tr } from "../../i18n";
 
 interface Crumb {
   label: string;
@@ -25,7 +26,7 @@ export function AccountLayout({ title, crumbs, children }: { title: string; crum
     <div className="container-page py-8">
       <nav className="mb-6 flex flex-wrap items-center gap-1.5 text-xs text-ink-400">
         <Link to="/" className="hover:text-ink-700">
-          Trang chủ
+          {tr("Trang chủ")}
         </Link>
         {crumbs.map((c) => (
           <span key={c.label} className="flex items-center gap-1.5">
@@ -46,36 +47,36 @@ export function AccountLayout({ title, crumbs, children }: { title: string; crum
           <Link to="/profile" className="mb-3 flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-ink-50">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 font-bold text-brand-700">{initial}</span>
             <span className="min-w-0">
-              <span className="block text-xs text-ink-400">Tài khoản của</span>
+              <span className="block text-xs text-ink-400">{tr("Tài khoản của")}</span>
               <span className="block truncate font-bold text-ink-900">{user?.fullName}</span>
             </span>
           </Link>
 
           <p className="flex items-center gap-2.5 px-3 pt-2 text-sm font-semibold text-ink-700">
-            <UserIcon /> Cài đặt tài khoản
+            <UserIcon />{" "}{tr("Cài đặt tài khoản")}
           </p>
           <div className="ml-7 space-y-0.5">
             <NavLink to="/profile" className={linkClass}>
-              Thông tin tài khoản
+              {tr("Thông tin tài khoản")}
             </NavLink>
           </div>
           <p className="flex items-center gap-2.5 px-3 pt-2 text-sm font-semibold text-ink-700">
-            <TicketIcon /> Giao dịch của tôi
+            <TicketIcon />{" "}{tr("Giao dịch của tôi")}
           </p>
           <div className="ml-7 space-y-0.5">
             <NavLink to="/my-tickets" className={linkClass}>
-              Vé của tôi
+              {tr("Vé của tôi")}
             </NavLink>
             <NavLink to="/memberships" className={linkClass}>
-              Thẻ thành viên của tôi
+              {tr("Thẻ thành viên của tôi")}
             </NavLink>
           </div>
           <NavLink to="/favorites" className={linkClass}>
-            <HeartIcon /> Sự kiện yêu thích
+            <HeartIcon />{" "}{tr("Sự kiện yêu thích")}
           </NavLink>
           {(role === "ORGANIZER" || role === "ADMIN") && (
             <NavLink to={role === "ADMIN" ? "/admin/events" : "/organization/events"} className={linkClass}>
-              <CalendarIcon /> Sự kiện của tôi
+              <CalendarIcon />{" "}{tr("Sự kiện của tôi")}
             </NavLink>
           )}
         </aside>
