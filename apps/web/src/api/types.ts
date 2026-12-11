@@ -286,7 +286,7 @@ export interface OrderItem {
   refundedAt: string | null;
   /** Set when the holder canceled this ticket themselves (no refund). */
   canceledAt?: string | null;
-  /** Set once the ticket was resold to someone else. */
+  /** Set once the ticket was resold to someone else (past resale; the feature was removed). */
   transferredAt?: string | null;
 }
 
@@ -294,9 +294,8 @@ export interface Order {
   id: string;
   userId: string;
   /** MEMBERSHIP: an artist's membership card — no eventId, no items; itemLabel names it. */
+  /** RESALE: a past resale purchase — the feature was removed, the orders stay on record. */
   kind?: "TICKETS" | "MEMBERSHIP" | "RESALE";
-  /** RESALE: the listing being bought. */
-  resaleListingId?: string | null;
   eventId: string | null;
   membershipPlanId?: string | null;
   itemLabel?: string | null;
@@ -368,8 +367,7 @@ export interface BankTransferInstructions {
   transferContent: string;
 }
 
-/** RESALE_LISTED: up for resale — locked (no check-in, no cancel) until sold or withdrawn. */
-export type TicketStatus = "ISSUED" | "RESALE_LISTED" | "USED" | "CANCELED";
+export type TicketStatus = "ISSUED" | "USED" | "CANCELED";
 
 /** List endpoints never include the QR (docs/spec/13 §3.4); only the owner's single-ticket read does. */
 export interface Ticket {
@@ -429,28 +427,6 @@ export interface AppNotification {
   data: NotificationData | null;
   readAt: string | null;
   createdAt: string;
-}
-
-export type ResaleStatus = "ACTIVE" | "RESERVED" | "SOLD" | "CANCELED";
-
-/** A ticket a customer resells ("Bán lại vé"). The public marketplace omits seller/ticket ids. */
-export interface ResaleListing {
-  id: string;
-  code: string;
-  eventId: string;
-  ticketTypeId: string | null;
-  seatId: string | null;
-  facePrice: string;
-  price: string;
-  status: ResaleStatus;
-  soldAt: string | null;
-  createdAt: string;
-  /** Only on the seller's own listings: when an admin confirmed the money was sent. */
-  paidOutAt?: string | null;
-  /** Only on the seller's own listings. */
-  ticketId?: string;
-  feeAmount?: string;
-  payoutAmount?: number;
 }
 
 export type StatsBucket = "hour" | "day" | "month";

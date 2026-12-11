@@ -60,13 +60,6 @@ export function CancelPolicyPage() {
         <List
           items={[
             "Vé đang có hiệu lực, chưa check-in, của sự kiện chưa kết thúc.",
-            <>
-              Vé đang đăng bán lại thì chưa hủy được — hãy gỡ tin bán lại trước (mục{" "}
-              <Link to="/my-tickets" className={link}>
-                Vé của tôi
-              </Link>
-              ).
-            </>,
             "Chỉ chủ sở hữu vé mới hủy được vé của mình. Mỗi vé trong một đơn được hủy riêng lẻ; các vé còn lại trong đơn vẫn giữ nguyên hiệu lực.",
           ]}
         />
@@ -74,11 +67,7 @@ export function CancelPolicyPage() {
 
       <Clause title="2. Không hoàn tiền">
         <p>
-          Hủy vé <strong className="text-ink-800">không được hoàn tiền</strong>, kể cả một phần. Số tiền đã thanh toán cho đơn hàng được giữ nguyên. Nếu bạn muốn nhận lại tiền cho vé không dùng tới, hãy cân nhắc{" "}
-          <Link to="/resale" className={link}>
-            bán lại vé
-          </Link>{" "}
-          thay vì hủy (khi sự kiện cho phép bán lại).
+          Hủy vé <strong className="text-ink-800">không được hoàn tiền</strong>, kể cả một phần. Số tiền đã thanh toán cho đơn hàng được giữ nguyên.
         </p>
       </Clause>
 
@@ -157,7 +146,7 @@ export function PrivacyPage() {
         <p className="font-semibold text-ink-800">b) Dữ liệu phát sinh khi bạn sử dụng dịch vụ</p>
         <List
           items={[
-            "Giao dịch, vé đã mua, vé bán lại, sự kiện yêu thích, lịch sử soát vé.",
+            "Giao dịch, vé đã mua, sự kiện yêu thích, lịch sử soát vé.",
             "Thông tin thanh toán chuyển khoản: số tiền, nội dung chuyển khoản, trạng thái và mã giao dịch ngân hàng. Chúng tôi không thu thập mật khẩu hay mã OTP ngân hàng của bạn.",
             "Dữ liệu kỹ thuật: phiên đăng nhập, nhật ký hoạt động hệ thống phục vụ bảo mật, chống gian lận và khắc phục sự cố.",
           ]}
@@ -171,7 +160,7 @@ export function PrivacyPage() {
           items={[
             "Tạo và quản lý tài khoản, xác thực đăng nhập.",
             "Xử lý đặt vé, giữ chỗ, ghi nhận thanh toán, phát hành vé điện tử và soát vé tại sự kiện.",
-            "Xử lý hủy vé, bán lại vé và giải quyết khiếu nại.",
+            "Xử lý hủy vé và giải quyết khiếu nại.",
             "Gửi thông báo trong ứng dụng và email về giao dịch, vé, thay đổi hoặc hủy sự kiện.",
             "Bảo đảm an toàn hệ thống, phát hiện và ngăn chặn gian lận, lạm dụng.",
             "Cải thiện dịch vụ, gợi ý sự kiện phù hợp và thực hiện nghĩa vụ pháp lý.",
@@ -194,9 +183,6 @@ export function PrivacyPage() {
             </>,
             <>
               <strong>Cơ quan nhà nước có thẩm quyền:</strong> khi có yêu cầu hợp pháp theo quy định pháp luật.
-            </>,
-            <>
-              <strong>Người mua lại vé:</strong> khi bạn đăng bán lại vé, các thông tin hiển thị công khai trên tin bán lại chỉ gồm thông tin cần thiết của vé và mức giá.
             </>,
           ]}
         />
@@ -370,11 +356,10 @@ export function TermsPage() {
         />
       </Clause>
 
-      <Clause title="8. Bán lại vé">
+      <Clause title="8. Chuyển nhượng vé">
         <List
           items={[
-            "Bạn chỉ được đăng bán lại vé do chính mình sở hữu, trong phạm vi sự kiện cho phép bán lại và theo mức giá hệ thống quy định (nếu có).",
-            "Khi vé được mua lại thành công, vé cũ bị vô hiệu ngay và người mua nhận vé mới với mã QR riêng.",
+            "EventPass không hỗ trợ bán lại hay chuyển nhượng vé giữa người dùng. Vé gắn với tài khoản đã mua.",
             "Việc bán, chuyển nhượng vé ngoài nền tảng không được hệ thống bảo vệ và có thể khiến vé bị vô hiệu.",
           ]}
         />

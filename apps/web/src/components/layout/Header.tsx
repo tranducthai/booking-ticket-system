@@ -30,10 +30,6 @@ export function Header() {
 
         <HeaderSearch />
 
-        <Link to="/resale" className="hidden shrink-0 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15 transition-all hover:bg-white/15 md:block">
-          Vé bán lại
-        </Link>
-
         <nav className="ml-auto flex items-center gap-2">
           {role === "ORGANIZER" && (
             <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">

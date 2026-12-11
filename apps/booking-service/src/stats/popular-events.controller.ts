@@ -31,7 +31,7 @@ export class PopularEventsController {
     const since = new Date(Date.now() - WINDOW_DAYS * 86_400_000);
     const O = this.prisma.table("Order");
     const I = this.prisma.table("OrderItem");
-    // First sales only: a resale moves a ticket that was already counted; refunded / voided tickets don't count.
+    // First sales only: a (past) resale moved a ticket that was already counted; refunded / voided tickets don't count.
     const rows = await this.prisma.$queryRaw<Array<{ eventId: string }>>(Prisma.sql`
       SELECT o."eventId"
       FROM ${I} i JOIN ${O} o ON o."id" = i."orderId"

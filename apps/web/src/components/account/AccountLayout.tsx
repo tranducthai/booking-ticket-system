@@ -69,9 +69,6 @@ export function AccountLayout({ title, crumbs, children }: { title: string; crum
             <NavLink to="/memberships" className={linkClass}>
               Thẻ thành viên của tôi
             </NavLink>
-            <NavLink to="/resale/mine" className={linkClass}>
-              Vé đang bán lại
-            </NavLink>
           </div>
           <NavLink to="/favorites" className={linkClass}>
             <HeartIcon /> Sự kiện yêu thích

@@ -101,9 +101,9 @@ flowchart LR
 | **Primary actor** | Customer |
 | **Secondary actor** | — (no approval step) |
 | **Description** | The ticket holder cancels one of their tickets. There is no refund — the platform has no refund flow at all |
-| **Preconditions** | The ticket is issued and usable (not checked in, not listed for resale) |
+| **Preconditions** | The ticket is issued and usable (not checked in) |
 | **Main flow** | 1. Customer opens an order → picks a ticket → "Hủy vé", confirms that no money comes back<br>2. System voids the ticket (its QR dies)<br>3. System releases the seat / restocks the GA slot<br>4. The canceled ticket no longer counts against the event's per-account limit, so the customer may buy another one |
-| **Exception flows** | - Ticket already used (checked in) → cannot be canceled<br>- Ticket listed for resale → withdraw the listing first |
+| **Exception flows** | - Ticket already used (checked in) → cannot be canceled |
 | **Postconditions** | Ticket is "Canceled"; the order keeps its status and its money |
 
 ---
@@ -236,7 +236,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     A[Customer cancels a ticket, confirms no refund] --> B{Ticket usable?}
-    B -->|"No (used / listed for resale)"| X[Rejected]
+    B -->|"No (already used)"| X[Rejected]
     B -->|Yes| C[Ticket voided, QR dies]
     C --> D["Seat released / GA slot restocked"]
     D --> E[Ticket stops counting against the per-account limit]
