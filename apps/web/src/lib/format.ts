@@ -30,5 +30,5 @@ export function formatDate(iso: string): string {
 
 export function formatDayMonth(iso: string): { day: string; month: string } {
   const d = new Date(iso);
-  return { day: String(d.getDate()).padStart(2, "0"), month: `Th${d.getMonth() + 1}` };
+  return { day: String(d.getDate()).padStart(2, "0"), month: `Thg ${d.getMonth() + 1}` };
 }

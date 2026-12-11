@@ -16,18 +16,7 @@ export function Layout() {
   // The events list has its own category chips (with "Tất cả"), so the global bar would just repeat them.
   const isEventsList = pathname === "/events";
   return (
-    <div
-      className="flex min-h-screen flex-col"
-      style={{
-        // The photo is near-white at its left edge, so a soft blue wash on top keeps both margins tinted.
-        backgroundColor: "#dce9f7",
-        backgroundImage:
-          "linear-gradient(90deg, rgba(150,190,235,0.45) 0%, rgba(150,190,235,0.18) 22%, rgba(150,190,235,0) 45%), url(/ticket-bg.jpg)",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
-    >
+    <div className="flex min-h-screen flex-col bg-ink-50">
       <Header />
       {!isHome && !isAuth && !isAccount && !isEventsList && <CategoryNavBar />}
       <main className="flex-1">

@@ -27,8 +27,8 @@ export function SaleTabs() {
             key={t.value}
             type="button"
             onClick={() => setPicked(t.value)}
-            className={`rounded-full border px-4 py-1.5 text-base font-bold transition-colors ${
-              tab === t.value ? "border-brand-500 bg-brand-500 text-white" : "border-ink-300 bg-white text-ink-600 hover:border-brand-400 hover:text-brand-600"
+            className={`rounded-full px-4 py-2 text-lg font-bold transition-colors ${
+              tab === t.value ? "bg-night-900 text-white" : "text-ink-500 hover:bg-white hover:text-ink-900"
             }`}
           >
             {t.label}
@@ -42,13 +42,8 @@ export function SaleTabs() {
         <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none]">
           {/* Same cards, same widths as the category rows below. */}
           {events.map((e) => (
-            <div key={e.id} className="relative w-[45vw] shrink-0 snap-start sm:w-[220px]">
+            <div key={e.id} className="w-[58vw] shrink-0 snap-start sm:w-[220px]">
               <EventCard event={e} />
-              {tab === "upcoming" && (
-                <span className="pointer-events-none absolute right-2 top-2 whitespace-nowrap rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-bold uppercase text-white shadow-lg">
-                  Sắp mở bán
-                </span>
-              )}
             </div>
           ))}
         </div>

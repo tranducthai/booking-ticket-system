@@ -39,13 +39,19 @@ export default {
           800: "#1B1E30",
           900: "#11121D",
         },
+        // The buyers' site chrome: header, hero, footer — the dark of a hall before the lights go up.
+        night: {
+          700: "#1A2A57",
+          800: "#122047",
+          900: "#0C1733",
+        },
         gold: {
           400: "#FFC94A",
           500: "#F5B21B",
         },
       },
       fontFamily: {
-        sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
+        sans: ["'Be Vietnam Pro'", "system-ui", "sans-serif"],
         mono: ["'JetBrains Mono'", "ui-monospace", "monospace"],
       },
       boxShadow: {

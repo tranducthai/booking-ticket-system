@@ -10,11 +10,11 @@ export function Footer({ flush = false }: { flush?: boolean }) {
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
 
   return (
-    <footer className={`${flush ? "" : "mt-24"} bg-gradient-to-r from-[#0b2559] via-[#133b8c] to-[#1e56c8] text-white`}>
+    <footer className={`${flush ? "" : "mt-24"} bg-night-900 text-white`}>
       <div className="container-page grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <span className="text-lg font-extrabold">
-            Event<span className="text-sky-300">Pass</span>
+            Event<span className="text-gold-400">Pass</span>
           </span>
           <p className="mt-3 max-w-xs text-sm text-white/60">
             Nền tảng bán vé sự kiện trực tuyến — âm nhạc, sân khấu, thể thao, hội thảo. Đồ án minh họa kiến trúc

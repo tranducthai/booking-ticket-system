@@ -15,27 +15,25 @@ export function EventCard({
   onToggleFavorite?: () => void;
 }) {
   const { day, month } = formatDayMonth(event.startTime);
+  const weekday = new Date(event.startTime).toLocaleDateString("vi-VN", { weekday: "short" });
   return (
     <Link
       to={`/events/${event.id}`}
-      className="card group block overflow-hidden transition-transform hover:-translate-y-1 hover:shadow-lg"
+      className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-ink-100 transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-gradient-to-br from-brand-400 to-brand-700">
+      <div className="relative aspect-[4/5] w-full overflow-hidden bg-night-800">
         {event.posterUrl || event.bannerUrl ? (
           <img
             src={event.posterUrl || event.bannerUrl!}
             alt={event.title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center p-4 text-center">
-            <span className="text-sm font-bold text-white/90 line-clamp-4">{event.title}</span>
+            <span className="line-clamp-4 text-sm font-bold text-white/90">{event.title}</span>
           </div>
         )}
-        <div className="absolute left-3 top-3 rounded-lg bg-white/95 px-2.5 py-1.5 text-center shadow">
-          <div className="text-base font-extrabold leading-none text-brand-500">{day}</div>
-          <div className="text-[10px] font-bold uppercase leading-none text-ink-500">{month}</div>
-        </div>
         {onToggleFavorite && (
           <button
             type="button"
@@ -58,18 +56,27 @@ export function EventCard({
           </button>
         )}
       </div>
-      <div className="p-4">
-        <h3 className="line-clamp-2 min-h-[2.75rem] font-bold text-ink-900">{event.title}</h3>
-        <p className="mt-1.5 flex items-center gap-1.5 text-xs text-ink-500">
-          <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 shrink-0">
-            <path d="M12 21s7-6.5 7-11.5A7 7 0 105 9.5C5 14.5 12 21 12 21Z" stroke="currentColor" strokeWidth="1.6" />
-            <circle cx="12" cy="9.5" r="2.2" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-          <span className="truncate">{event.venueName}</span>
-        </p>
-        {event.ticketMode !== "FREE_ENTRY" && priceFrom && (
-          <p className="mt-2 text-sm font-bold text-brand-600">{Number(priceFrom) === 0 ? "Miễn phí" : `Từ ${formatVnd(priceFrom)}`}</p>
-        )}
+
+      {/* Tear line between the poster and the stub: dashed rule with a notch cut out of each edge, like a paper ticket. */}
+      <div aria-hidden className="relative h-0">
+        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-ink-50 ring-1 ring-inset ring-ink-100 [clip-path:inset(0_0_0_50%)]" />
+        <span className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-ink-50 ring-1 ring-inset ring-ink-100 [clip-path:inset(0_50%_0_0)]" />
+        <span className="absolute inset-x-3 top-0 border-t border-dashed border-ink-200" />
+      </div>
+
+      <div className="flex flex-1 gap-3 p-4">
+        <div className="w-10 shrink-0 text-center">
+          <div className="text-[11px] font-semibold leading-none text-ink-400">{weekday}</div>
+          <div className="mt-1 text-2xl font-extrabold leading-none tabular-nums text-night-900">{day}</div>
+          <div className="mt-1 whitespace-nowrap text-[11px] font-semibold leading-none text-brand-600">{month}</div>
+        </div>
+        <div className="min-w-0 flex-1 border-l border-ink-100 pl-3">
+          <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-ink-900">{event.title}</h3>
+          <p className="mt-1 truncate text-xs text-ink-500">{event.venueName}</p>
+          {event.ticketMode !== "FREE_ENTRY" && priceFrom && (
+            <p className="mt-2 text-sm font-bold text-night-900">{Number(priceFrom) === 0 ? "Miễn phí" : `Từ ${formatVnd(priceFrom)}`}</p>
+          )}
+        </div>
       </div>
     </Link>
   );
@@ -77,7 +84,7 @@ export function EventCard({
 
 export function EventCardSkeleton() {
   return (
-    <div className="card overflow-hidden">
+    <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-ink-100">
       <div className="aspect-[4/5] animate-pulse bg-ink-100" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-4/5 animate-pulse rounded bg-ink-100" />

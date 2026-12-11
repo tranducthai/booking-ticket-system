@@ -3,6 +3,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { Link } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 import type { EventItem } from "../../api/types";
+import { formatDateTime } from "../../lib/format";
 
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
 const DRAG_THRESHOLD = 6;
@@ -64,7 +65,7 @@ export function FeaturedEvents() {
 
   return (
     <section className="container-page py-8">
-      <h2 className="mb-4 text-2xl">Sự kiện nổi bật</h2>
+      <h2 className="mb-5 text-2xl">Sự kiện nổi bật</h2>
       <div className="group/featured relative">
         <div
           ref={(el) => {
@@ -89,14 +90,17 @@ export function FeaturedEvents() {
                 to={`/events/${event.id}`}
                 draggable={false}
                 aria-label={event.title}
-                className="relative aspect-video w-full shrink-0 snap-start overflow-hidden rounded-2xl bg-gradient-to-br from-brand-400 to-brand-700 shadow-card md:w-[calc(50%-0.375rem)]"
+                className="group relative aspect-video w-full shrink-0 snap-start overflow-hidden rounded-2xl bg-night-800 md:w-[calc(50%-0.375rem)]"
               >
                 {image ? (
-                  <img src={image} alt={event.title} draggable={false} className="h-full w-full object-cover" />
-                ) : (
-                  <span className="flex h-full items-center justify-center p-6 text-center text-lg font-bold text-white">{event.title}</span>
-                )}
-                <span className="absolute bottom-4 left-4 rounded-md bg-white px-4 py-2 text-sm font-semibold text-ink-900 shadow">Xem chi tiết</span>
+                  <img src={image} alt="" draggable={false} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:transition-none" />
+                ) : null}
+                {/* Title over the picture, on a dark fade so it stays readable whatever the banner looks like. */}
+                <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-night-900/90 via-night-900/50 to-transparent px-5 pb-4 pt-16 text-white">
+                  <span className="block text-sm font-semibold text-gold-400">{formatDateTime(event.startTime)}</span>
+                  <span className="mt-1 line-clamp-2 block text-lg font-bold leading-snug sm:text-xl">{event.title}</span>
+                  <span className="mt-0.5 block truncate text-sm text-white/70">{event.venueName}</span>
+                </span>
               </Link>
             );
           })}
@@ -113,7 +117,7 @@ export function FeaturedEvents() {
       {events.length > 2 && (
         <div className="mt-3 flex justify-center gap-1.5">
           {Array.from({ length: count }, (_, i) => (
-            <button key={i} type="button" onClick={() => goTo(i)} aria-label={`Trang ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === page ? "w-5 bg-brand-500" : "w-3 bg-ink-300"}`} />
+            <button key={i} type="button" onClick={() => goTo(i)} aria-label={`Trang ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === page ? "w-5 bg-night-900" : "w-3 bg-ink-300"}`} />
           ))}
         </div>
       )}
@@ -127,8 +131,8 @@ function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void 
       type="button"
       onClick={onClick}
       aria-label={side === "left" ? "Sự kiện trước" : "Sự kiện sau"}
-      className={`absolute top-1/2 flex h-11 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-ink-900/50 text-2xl text-white opacity-80 transition hover:bg-ink-900/70 hover:opacity-100 ${
-        side === "left" ? "left-0" : "right-0"
+      className={`absolute top-1/2 hidden h-10 w-10 md:flex -translate-y-1/2 items-center justify-center rounded-full bg-white text-2xl leading-none text-night-900 shadow-card transition hover:bg-ink-100 ${
+        side === "left" ? "left-3" : "right-3"
       }`}
     >
       {side === "left" ? "‹" : "›"}
