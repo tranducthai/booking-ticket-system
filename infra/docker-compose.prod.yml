@@ -17,6 +17,15 @@
 #   BREVO_API_KEY=...           # Brevo → SMTP & API → API keys (Authorised IPs blocking must be off for API keys)
 #   SMTP_FROM=EventPass <sender@example.com>   # a sender verified in Brevo
 #
+# Daily database backups (db-backup service, docs/backup.md) — all optional:
+#   BACKUP_HOUR_UTC=20          # hour of the daily run, UTC (20 = 03:00 Vietnam)
+#   BACKUP_KEEP_DAYS=1          # backups kept on this server (volume db_backups): only the latest by default
+#   Off-site copy, encrypted, to a PRIVATE Supabase Storage bucket — on only when all three are set:
+#   BACKUP_SUPABASE_URL=https://<project>.supabase.co
+#   BACKUP_SUPABASE_SERVICE_ROLE_KEY=...
+#   BACKUP_ENCRYPTION_KEY=...   # random, keep a copy OUTSIDE this server: without it the off-site copies can't be opened
+#   BACKUP_SUPABASE_BUCKET=db-backups   BACKUP_OFFSITE_KEEP_DAYS=1
+#
 # Public hostnames to add on the tunnel (Cloudflare dashboard), service = http://<name>:<port>:
 #   ${DOMAIN}               → http://web:80
 #   www.${DOMAIN}           → http://web:80
@@ -128,6 +137,38 @@ services:
     build:
       args: *web-args
 
+  # One pg_dump of each of the six databases a day, see infra/backup/backup.sh and docs/backup.md.
+  db-backup:
+    image: postgres:16-alpine # same major version as the servers, so pg_dump/pg_restore match
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGUSER: user
+      PGPASSWORD: password
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-20}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-1}
+      BACKUP_SUPABASE_URL: ${BACKUP_SUPABASE_URL:-}
+      BACKUP_SUPABASE_SERVICE_ROLE_KEY: ${BACKUP_SUPABASE_SERVICE_ROLE_KEY:-}
+      BACKUP_SUPABASE_BUCKET: ${BACKUP_SUPABASE_BUCKET:-db-backups}
+      BACKUP_OFFSITE_KEEP_DAYS: ${BACKUP_OFFSITE_KEEP_DAYS:-1}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - db_backups:/backups
+    # Unhealthy once the last good backup is older than 26 h (a missed day); healthy before the first one.
+    healthcheck:
+      test: ["CMD-SHELL", "[ ! -f /backups/last-success ] || [ $$(( $$(date +%s) - $$(cat /backups/last-success) )) -lt 93600 ]"]
+      interval: 10m
+      timeout: 5s
+      start_period: 1m
+    depends_on:
+      postgres-user: { condition: service_healthy }
+      postgres-event: { condition: service_healthy }
+      postgres-booking: { condition: service_healthy }
+      postgres-payment: { condition: service_healthy }
+      postgres-ticket: { condition: service_healthy }
+      postgres-notification: { condition: service_healthy }
+
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
@@ -135,3 +176,6 @@ services:
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set in infra/.env}
     depends_on: [web, web-organization, web-admin, web-checker, api-gateway, notification-service, event-service]
+
+volumes:
+  db_backups:
