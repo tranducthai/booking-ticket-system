@@ -44,8 +44,11 @@ fi
 
 # Every deploy pulls 11 images tagged with the commit SHA (~3 GB); `prune -f`
 # alone only drops untagged layers, so old SHAs piled up until the disk was
-# full and Postgres crashed. -a drops every image no container uses (the
-# running ones are kept; an older SHA can be pulled again from GHCR).
+# full and Postgres crashed. First the stopped containers (last run's
+# `migrate`, anything left behind) so they no longer pin old images, then
+# every image no container uses: the running ones are kept, and an older SHA
+# can be pulled again from GHCR. Volumes (the databases) are never touched.
+docker container prune -f >/dev/null
 docker image prune -af >/dev/null
 docker builder prune -af >/dev/null 2>&1 || true
 df -h / | awk 'NR==2 {print "== disk: " $3 " used, " $4 " free (" $5 ")"}'
