@@ -786,5 +786,12 @@
   "Trong 30 ngày đó, bạn có thể đăng nhập lại và khôi phục tài khoản qua email xác nhận.": "30일 이내에는 다시 로그인하여 확인 이메일로 계정을 복구할 수 있습니다.",
   "Nhập email của bạn để xác nhận": "확인을 위해 이메일을 입력하세요",
   "Thông tin cá nhân sẽ bị xóa vĩnh viễn sau 30 ngày. Trong thời gian đó bạn có thể đăng nhập lại để khôi phục.": "개인정보는 30일 후 영구 삭제됩니다. 그 전까지는 다시 로그인하여 복구할 수 있습니다.",
-  "Xóa tài khoản của tôi": "내 계정 삭제"
+  "Xóa tài khoản của tôi": "내 계정 삭제",
+  "Phương thức thanh toán": "결제 수단",
+  "Quét mã VietQR bằng ứng dụng ngân hàng": "은행 앱으로 VietQR 코드 스캔",
+  "PayPal": "PayPal",
+  "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "해외 카드 또는 PayPal 지갑 (USD 결제)",
+  "Đang chuyển sang PayPal...": "PayPal로 이동 중...",
+  "Thanh toán bằng PayPal": "PayPal로 결제",
+  "Quay lại màn hình đăng nhập": "로그인 화면으로 돌아가기"
 }

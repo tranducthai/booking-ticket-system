@@ -12,8 +12,15 @@ import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange, formatVnd } from "../lib/format";
 import { tr } from "../i18n";
 
-// Bank transfer (SePay/VietQR) is the only payment method; the id matches GATEWAY_METHODS in payment-service (src/gateway/payment-gateway.interface.ts).
-const PAYMENT_METHOD = "sepay";
+// Ids match GATEWAY_METHODS in payment-service (src/gateway/payment-gateway.interface.ts).
+// "sepay": bank transfer via VietQR, confirmed by SePay's webhook. "paypal": redirect to
+// PayPal (charged in USD at payment-service's fixed PAYPAL_VND_TO_USD_RATE), confirmed when
+// PayPal sends the shopper back (GET /payments/return/paypal captures the order).
+type PaymentMethod = "sepay" | "paypal";
+const PAYMENT_METHODS: { id: PaymentMethod; label: string; hint: string }[] = [
+  { id: "sepay", label: "Chuyển khoản ngân hàng", hint: "Quét mã VietQR bằng ứng dụng ngân hàng" },
+  { id: "paypal", label: "PayPal", hint: "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)" },
+];
 
 export function CheckoutPage() {
   const { orderId = "" } = useParams();
@@ -37,6 +44,7 @@ export function CheckoutPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [agreed, setAgreed] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>("sepay");
   const { user } = useAuth();
   const [, forceTick] = useState(0);
 
@@ -46,7 +54,7 @@ export function CheckoutPage() {
   }, []);
 
   const payMutation = useMutation({
-    mutationFn: () => paymentApi.create(orderId, PAYMENT_METHOD),
+    mutationFn: () => paymentApi.create(orderId, method),
     onSuccess: (res) => {
       window.location.href = res.redirectUrl;
     },
@@ -266,6 +274,27 @@ export function CheckoutPage() {
                 </span>
               </label>
 
+              {!free && (
+                <div className="mt-4 space-y-2" role="radiogroup" aria-label={tr("Phương thức thanh toán")}>
+                  <p className="text-sm font-bold text-ink-900">{tr("Phương thức thanh toán")}</p>
+                  {PAYMENT_METHODS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={method === m.id}
+                      onClick={() => setMethod(m.id)}
+                      className={`w-full rounded-xl border-2 px-3 py-2.5 text-left transition-colors ${
+                        method === m.id ? "border-brand-500 bg-brand-50" : "border-ink-100 hover:border-ink-200"
+                      }`}
+                    >
+                      <span className={`block text-sm font-bold ${method === m.id ? "text-brand-700" : "text-ink-800"}`}>{tr(m.label)}</span>
+                      <span className="mt-0.5 block text-xs text-ink-500">{tr(m.hint)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
               {free ? (
@@ -274,7 +303,13 @@ export function CheckoutPage() {
                 </button>
               ) : (
                 <button onClick={() => payMutation.mutate()} disabled={!agreed || payMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
-                  {payMutation.isPending ? tr("Đang tạo mã chuyển khoản...") : tr("Thanh toán bằng chuyển khoản")}
+                  {method === "paypal"
+                    ? payMutation.isPending
+                      ? tr("Đang chuyển sang PayPal...")
+                      : tr("Thanh toán bằng PayPal")
+                    : payMutation.isPending
+                      ? tr("Đang tạo mã chuyển khoản...")
+                      : tr("Thanh toán bằng chuyển khoản")}
                 </button>
               )}
             </section>

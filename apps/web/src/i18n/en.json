@@ -784,5 +784,11 @@
   "Trong 30 ngày đó, bạn có thể đăng nhập lại và khôi phục tài khoản qua email xác nhận.": "Within those 30 days, you can log in again and restore your account through a confirmation email.",
   "Nhập email của bạn để xác nhận": "Type your email to confirm",
   "Thông tin cá nhân sẽ bị xóa vĩnh viễn sau 30 ngày. Trong thời gian đó bạn có thể đăng nhập lại để khôi phục.": "Your personal data is permanently deleted after 30 days. Until then, you can log in again to restore your account.",
-  "Xóa tài khoản của tôi": "Delete my account"
+  "Xóa tài khoản của tôi": "Delete my account",
+  "Phương thức thanh toán": "Payment method",
+  "Quét mã VietQR bằng ứng dụng ngân hàng": "Scan the VietQR code with your banking app",
+  "PayPal": "PayPal",
+  "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "International card or PayPal wallet (charged in USD)",
+  "Đang chuyển sang PayPal...": "Redirecting to PayPal...",
+  "Thanh toán bằng PayPal": "Pay with PayPal"
 }
