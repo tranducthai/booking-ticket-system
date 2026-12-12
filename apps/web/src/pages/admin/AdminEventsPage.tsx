@@ -10,7 +10,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { formatDateTime } from "../../lib/format";
 import { Pagination } from "../../components/ui/Pagination";
-import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { ExportCsvButton } from "../../components/organizer/ExportCsvButton";
 import { fetchAllPages } from "../../lib/csv";
 import { exportEventsCsv } from "../../lib/exports";
 

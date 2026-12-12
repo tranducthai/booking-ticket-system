@@ -11,7 +11,7 @@ import { PageSpinner } from "../../components/ui/Spinner";
 import { check } from "../../lib/validation";
 import { Link, useNavigate } from "react-router-dom";
 import { formatDate } from "../../lib/format";
-import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { ExportCsvButton } from "../../components/organizer/ExportCsvButton";
 import { exportArtistsCsv } from "../../lib/exports";
 
 /**

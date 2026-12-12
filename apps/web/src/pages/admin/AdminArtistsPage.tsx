@@ -11,7 +11,7 @@ import { PageSpinner } from "../../components/ui/Spinner";
 import { MembershipPlanEditor } from "../../components/admin/MembershipPlanEditor";
 import { ArtistProfileEditor } from "../../components/admin/ArtistProfileEditor";
 import { PendingArtists } from "../../components/admin/PendingArtists";
-import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { ExportCsvButton } from "../../components/organizer/ExportCsvButton";
 import { fetchAllPages } from "../../lib/csv";
 import { exportArtistsCsv } from "../../lib/exports";
 
