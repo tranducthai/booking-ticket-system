@@ -91,11 +91,13 @@ function decryptResult<T>(value: T, cipher: PiiCipher): T {
     return value;
   }
   if (!isPlainObject(value)) return value;
-  for (const [key, field] of Object.entries(value)) {
+  // Rewritten in place: Prisma hands back fresh objects, nothing else holds them yet.
+  const row: Record<string, unknown> = value;
+  for (const [key, field] of Object.entries(row)) {
     if (SKIP_KEYS.has(key)) continue;
     if (READ_KEYS.has(key) && typeof field === "string") {
       const plain = cipher.decrypt(field);
-      value[key] = key === "dateOfBirth" ? `${plain.slice(0, 10)}T00:00:00.000Z` : plain;
+      row[key] = key === "dateOfBirth" ? `${plain.slice(0, 10)}T00:00:00.000Z` : plain;
     } else if (field !== null && typeof field === "object") {
       decryptResult(field, cipher);
     }
