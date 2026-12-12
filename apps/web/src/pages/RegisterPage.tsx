@@ -145,7 +145,6 @@ export function RegisterPage() {
             Email
           </label>
           <input id="reg-email" type="email" required autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="input" />
-          <p className="mt-1 text-xs text-ink-400">{tr("Chúng tôi sẽ gửi email xác nhận tới địa chỉ này.")}</p>
         </div>
         <div>
           <label className="label" htmlFor="reg-phone">
@@ -195,7 +194,6 @@ export function RegisterPage() {
                 className="input"
               />
             </div>
-            <p className="-mt-2 text-xs text-ink-400 sm:col-span-2">{tr("Số CCCD được in vào mã QR trên vé để soát vé tại cổng.")}</p>
           </div>
         )}
         <div>
