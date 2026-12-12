@@ -1,9 +1,11 @@
+import axios from "axios";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { apiErrorMessage, clearAuthFlash, peekAuthFlash } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { AuthCard } from "../components/auth/AuthCard";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
+import { PendingDeletionNotice } from "../components/auth/PendingDeletionNotice";
 import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { roleHomePath } from "../lib/roleHome";
@@ -22,6 +24,13 @@ const OAUTH_ERRORS: Record<string, string> = {
   oauth_tai_khoan_bi_khoa: "Tài khoản này đã bị khóa.",
 };
 
+/** user-service's 403 for a correct sign-in to an account waiting for deletion (auth.service.ts pendingDeletion()). */
+function pendingDeletionOf(err: unknown): { deletionScheduledFor: string | null } | null {
+  if (!axios.isAxiosError(err)) return null;
+  const data = err.response?.data as { code?: string; deletionScheduledFor?: string | null } | undefined;
+  return data?.code === "ACCOUNT_PENDING_DELETION" ? { deletionScheduledFor: data.deletionScheduledFor ?? null } : null;
+}
+
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -31,8 +40,13 @@ export function LoginPage() {
   const notice = location.state?.notice ?? null;
   const [email, setEmail] = useState(location.state?.email ?? "");
   const [password, setPassword] = useState("");
+  // Google sign-in into an account waiting for deletion comes back as ?loi=oauth_tai_khoan_cho_xoa (no date, no email).
+  const [pending, setPending] = useState<{ deletionScheduledFor: string | null } | null>(() =>
+    searchParams.get("loi") === "oauth_tai_khoan_cho_xoa" ? { deletionScheduledFor: null } : null,
+  );
   const [error, setError] = useState<string | null>(() => {
     const code = searchParams.get("loi");
+    if (code === "oauth_tai_khoan_cho_xoa") return null;
     return code ? tr(OAUTH_ERRORS[code] ?? OAUTH_ERRORS.oauth) : peekAuthFlash();
   });
   const [loading, setLoading] = useState(false);
@@ -43,6 +57,7 @@ export function LoginPage() {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setPending(null);
     const invalid = rules.email(email);
     if (invalid) return setError(invalid);
     setLoading(true);
@@ -50,7 +65,9 @@ export function LoginPage() {
       const role = await login(email.trim(), password);
       navigate(location.state?.from?.pathname ?? roleHomePath(role), { replace: true });
     } catch (err) {
-      setError(apiErrorMessage(err, tr("Email hoặc mật khẩu không đúng.")));
+      const waiting = pendingDeletionOf(err);
+      if (waiting) setPending(waiting);
+      else setError(apiErrorMessage(err, tr("Email hoặc mật khẩu không đúng.")));
     } finally {
       setLoading(false);
     }
@@ -82,6 +99,11 @@ export function LoginPage() {
           {loading ? tr("Đang đăng nhập...") : tr("Đăng nhập")}
         </button>
       </form>
+      {pending && (
+        <div className="mt-4">
+          <PendingDeletionNotice email={email} deletionScheduledFor={pending.deletionScheduledFor} />
+        </div>
+      )}
       {AREA === "customer" && (
         <div className="mt-4">
           <OAuthButtons />

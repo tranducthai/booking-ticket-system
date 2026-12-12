@@ -6,6 +6,7 @@ import { apiErrorMessage } from "../api/client";
 import type { Gender } from "../api/types";
 import { AccountLayout } from "../components/account/AccountLayout";
 import { ChangeEmailModal } from "../components/account/ChangeEmailModal";
+import { DeleteAccountModal } from "../components/account/DeleteAccountModal";
 import { useImageUpload } from "../components/ui/ImageField";
 import { PageSpinner } from "../components/ui/Spinner";
 import { check, digitsOnly, rules } from "../lib/validation";
@@ -46,6 +47,7 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [changingEmail, setChangingEmail] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (me) {
@@ -216,8 +218,22 @@ export function ProfilePage({ embedded = false }: { embedded?: boolean } = {}) {
             {save.isPending ? tr("Đang lưu...") : saved ? tr("Đã lưu ✓") : tr("Lưu thông tin")}
           </button>
         </form>
+
+        {/* Self-service deletion is for buyer accounts only (user-service refuses the others). */}
+        {!embedded && me.role === "CUSTOMER" && (
+          <div className="mt-10 border-t border-ink-100 pt-6">
+            <h2 className="text-base font-semibold text-ink-900">{tr("Xóa tài khoản")}</h2>
+            <p className="mt-1 text-sm text-ink-500">
+              {tr("Thông tin cá nhân sẽ bị xóa vĩnh viễn sau 30 ngày. Trong thời gian đó bạn có thể đăng nhập lại để khôi phục.")}
+            </p>
+            <button type="button" onClick={() => setDeleting(true)} className="mt-3 text-sm font-semibold text-red-600 hover:underline">
+              {tr("Xóa tài khoản của tôi")}
+            </button>
+          </div>
+        )}
       </div>
       {changingEmail && <ChangeEmailModal currentEmail={me.email} onClose={() => setChangingEmail(false)} />}
+      {deleting && <DeleteAccountModal email={me.email} onClose={() => setDeleting(false)} />}
     </ProfileShell>
   );
 }

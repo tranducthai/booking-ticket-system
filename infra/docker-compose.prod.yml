@@ -13,6 +13,7 @@
 #   INTERNAL_TOKEN=...          # random, shared by every service
 #   JWT_ACCESS_SECRET=...       # random
 #   JWT_REFRESH_SECRET=...      # random
+#   PII_ENCRYPTION_KEY=...      # random, NEVER change it afterwards — encrypts users' phone/CCCD/birth date
 #   BREVO_API_KEY=...           # Brevo → SMTP & API → API keys (Authorised IPs blocking must be off for API keys)
 #   SMTP_FROM=EventPass <sender@example.com>   # a sender verified in Brevo
 #
@@ -59,6 +60,7 @@ services:
       <<: *public-urls
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?set in infra/.env}
+      PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?set in infra/.env}
       GOOGLE_REDIRECT_URI: https://${DOMAIN}/api/user/auth/google/callback
 
   event-service:

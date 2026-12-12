@@ -99,6 +99,7 @@ services:
       DATABASE_URL: "postgresql://user:password@postgres-user:5432/user_db"
       JWT_ACCESS_SECRET: "${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in infra/swarm/.env}"
       JWT_REFRESH_SECRET: "${JWT_REFRESH_SECRET:?set JWT_REFRESH_SECRET in infra/swarm/.env}"
+      PII_ENCRYPTION_KEY: "${PII_ENCRYPTION_KEY:?set PII_ENCRYPTION_KEY in infra/swarm/.env}"
       JWT_ACCESS_TTL: "15m"
       JWT_REFRESH_TTL: "7d"
       REDIS_URL: "redis://redis:6379" # session allow-list read by api-gateway / notification-service

@@ -1,5 +1,6 @@
 import { ConflictException, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
+import { PiiCipher } from "../crypto/pii-cipher";
 import { AuthService } from "./auth.service";
 import { OAuthLoginError } from "./oauth/oauth-errors";
 
@@ -22,7 +23,7 @@ describe("AuthService", () => {
       logout: jest.fn(),
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    service = new AuthService(prisma as any, sessions as any, { record: jest.fn() } as any);
+    service = new AuthService(prisma as any, sessions as any, { record: jest.fn() } as any, new PiiCipher("test-key"));
   });
 
   describe("register", () => {

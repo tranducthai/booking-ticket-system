@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { AccountDeletionModule } from "./account-deletion/account-deletion.module";
 import { ActivityLogModule } from "./activity-log/activity-log.module";
 import { AuthModule } from "./auth/auth.module";
 import { HealthController } from "./health/health.controller";
@@ -11,7 +12,7 @@ import { UsersModule } from "./users/users.module";
 
 @Module({
   imports: [ConfigModule.forRoot({ isGlobal: true }), PrismaModule, RabbitMqModule, RedisModule,
-    ActivityLogModule, MetricsModule, AuthModule, UsersModule],
+    ActivityLogModule, MetricsModule, AuthModule, UsersModule, AccountDeletionModule],
   controllers: [HealthController],
   providers: [],
 })

@@ -10,7 +10,8 @@ export type OAuthErrorCode =
   | "oauth_state" // state cookie missing/mismatched — expired or forged callback
   | "oauth_email_chua_xac_minh" // provider says the email isn't verified
   | "oauth_email_da_ton_tai" // email belongs to an account we can't safely link
-  | "oauth_tai_khoan_bi_khoa"; // account is locked
+  | "oauth_tai_khoan_bi_khoa" // account is locked
+  | "oauth_tai_khoan_cho_xoa"; // account is waiting for deletion — the owner can restore it by email
 
 export class OAuthLoginError extends Error {
   constructor(

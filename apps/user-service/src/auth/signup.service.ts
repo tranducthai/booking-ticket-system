@@ -4,6 +4,7 @@ import { EXCHANGES, ROUTING_KEYS, SignupRequestedPayload } from "@booking-ticket
 import { createHash, randomBytes } from "crypto";
 import { PrismaService } from "../prisma/prisma.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
+import { toIsoDate } from "../crypto/pii-cipher";
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 
@@ -48,7 +49,7 @@ export class SignupService {
       passwordHash: await this.auth.hashPassword(dto.password),
       phone: dto.phone ?? null,
       nationalId: dto.nationalId ?? null,
-      dateOfBirth: dto.dateOfBirth ?? null,
+      dateOfBirth: dto.dateOfBirth ? toIsoDate(dto.dateOfBirth) : null,
     };
 
     // Sent again within the cooldown (e.g. after fixing a typo): the email already on its way
