@@ -10,6 +10,9 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { formatDateTime } from "../../lib/format";
 import { Pagination } from "../../components/ui/Pagination";
+import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { fetchAllPages } from "../../lib/csv";
+import { exportEventsCsv } from "../../lib/exports";
 
 /** A tab is either a plain status or one of the two views of an approved event. */
 type TabKey = EventStatus | "" | "public";
@@ -97,9 +100,22 @@ export function AdminEventsPage() {
           <h1 className="text-2xl">Tất cả sự kiện</h1>
           <p className="mt-1 text-sm text-ink-500">Theo dõi, chỉnh sửa và xử lý mọi sự kiện trên hệ thống.</p>
         </div>
-        <Link to={`/admin/events/new${organizerId ? `?partner=${organizerId}` : ""}`} className="btn-primary">
-          + Tạo sự kiện
-        </Link>
+        <div className="flex gap-2">
+          {/* Every page of the current filter (tab, search, partner), not just the one on screen. */}
+          <ExportCsvButton
+            onExport={async () =>
+              exportEventsCsv(
+                await fetchAllPages((p, limit) =>
+                  eventsApi.adminList({ ...filterOf(status), organizerId: organizerId || undefined, q: search.get("q") || undefined, page: p, limit }),
+                ),
+                organizerName,
+              )
+            }
+          />
+          <Link to={`/admin/events/new${organizerId ? `?partner=${organizerId}` : ""}`} className="btn-primary">
+            + Tạo sự kiện
+          </Link>
+        </div>
       </div>
 
       <div className="segmented">

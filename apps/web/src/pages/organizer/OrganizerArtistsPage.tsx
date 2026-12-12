@@ -11,6 +11,8 @@ import { PageSpinner } from "../../components/ui/Spinner";
 import { check } from "../../lib/validation";
 import { Link, useNavigate } from "react-router-dom";
 import { formatDate } from "../../lib/format";
+import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { exportArtistsCsv } from "../../lib/exports";
 
 /**
  * "Quản lý nghệ sĩ": the artists an organizer created or uses in their
@@ -45,11 +47,15 @@ export function OrganizerArtistsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl">Nghệ sĩ</h1>
-        {!creating && (
-          <button onClick={() => setCreating({ ...EMPTY_ARTIST })} className="btn-primary">
-            + Tạo nghệ sĩ mới
-          </button>
-        )}
+        <div className="flex gap-2">
+          {/* The list as filtered on screen (status + search). */}
+          {list.length > 0 && <ExportCsvButton onExport={() => exportArtistsCsv(list)} />}
+          {!creating && (
+            <button onClick={() => setCreating({ ...EMPTY_ARTIST })} className="btn-primary">
+              + Tạo nghệ sĩ mới
+            </button>
+          )}
+        </div>
       </div>
 
       {creating && (

@@ -8,6 +8,9 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { formatDateTime } from "../../lib/format";
 import { Pagination } from "../../components/ui/Pagination";
+import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { fetchAllPages } from "../../lib/csv";
+import { exportUsersCsv } from "../../lib/exports";
 
 const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Khách hàng", ORGANIZER: "Ban tổ chức", ADMIN: "Quản trị", CHECKER: "Người soát vé" };
 const TABS: { value: Role | ""; label: string }[] = [
@@ -42,8 +45,14 @@ export function AdminUsersPage() {
 
   return (
     <div className="space-y-5">
-      <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl">Người dùng</h1>
+        {/* Every page of the current filter (role tab + search). */}
+        <ExportCsvButton
+          onExport={async () =>
+            exportUsersCsv(await fetchAllPages((p, limit) => adminApi.users({ page: p, limit, role: roleFilter || undefined, q: q || undefined })))
+          }
+        />
       </div>
 
       <div className="segmented">

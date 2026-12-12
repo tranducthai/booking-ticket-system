@@ -6,6 +6,9 @@ import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { Pagination } from "../../components/ui/Pagination";
+import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { fetchAllPages } from "../../lib/csv";
+import { exportEventsCsv } from "../../lib/exports";
 
 type Tab = "upcoming" | "past" | "pending" | "closed";
 
@@ -52,7 +55,8 @@ export function OrganizerEventsPage() {
   const all = data?.data ?? [];
   const now = Date.now();
   const needle = term.trim().toLowerCase();
-  const matches = all.filter((e) => !needle || e.title.toLowerCase().includes(needle) || e.venueName.toLowerCase().includes(needle));
+  const matchesTerm = (e: AdminEventRow) => !needle || e.title.toLowerCase().includes(needle) || e.venueName.toLowerCase().includes(needle);
+  const matches = all.filter(matchesTerm);
   const rows = matches.filter((e) => tabOf(e, now) === tab).sort((a, b) =>
     // Upcoming: soonest first. Everything else: most recent first.
     tab === "upcoming" ? a.startTime.localeCompare(b.startTime) : b.startTime.localeCompare(a.startTime),
@@ -71,9 +75,15 @@ export function OrganizerEventsPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl">Sự kiện của tôi</h1>
-        <Link to="/organization/events/new" className="btn-primary">
-          + Tạo sự kiện
-        </Link>
+        <div className="flex gap-2">
+          {/* Every event of every tab (the search still applies), with its status as a column. */}
+          <ExportCsvButton
+            onExport={async () => exportEventsCsv((await fetchAllPages((p, limit) => eventsApi.myEvents({ page: p, limit }))).filter(matchesTerm))}
+          />
+          <Link to="/organization/events/new" className="btn-primary">
+            + Tạo sự kiện
+          </Link>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

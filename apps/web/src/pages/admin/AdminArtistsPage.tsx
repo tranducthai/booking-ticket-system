@@ -11,6 +11,9 @@ import { PageSpinner } from "../../components/ui/Spinner";
 import { MembershipPlanEditor } from "../../components/admin/MembershipPlanEditor";
 import { ArtistProfileEditor } from "../../components/admin/ArtistProfileEditor";
 import { PendingArtists } from "../../components/admin/PendingArtists";
+import { ExportCsvButton } from "../../components/ui/ExportCsvButton";
+import { fetchAllPages } from "../../lib/csv";
+import { exportArtistsCsv } from "../../lib/exports";
 
 export function AdminArtistsPage() {
   const qc = useQueryClient();
@@ -54,6 +57,14 @@ export function AdminArtistsPage() {
         <h2 className="text-lg font-bold text-ink-800">Nghệ sĩ</h2>
         <div className="flex items-center gap-3">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm theo tên..." className="input w-64" />
+          {/* Every page of the current filter (status + search). */}
+          <ExportCsvButton
+            onExport={async () =>
+              exportArtistsCsv(
+                await fetchAllPages((page, limit) => artistsApi.search({ q: q || undefined, status: status === "ALL" ? undefined : status, page, limit })),
+              )
+            }
+          />
           {!creating && (
             <button onClick={() => setCreating({ ...EMPTY_ARTIST })} className="btn-primary">
               + Tạo nghệ sĩ
