@@ -90,16 +90,9 @@ export function RegisterPage() {
           <button type="button" disabled={loading || cooldown > 0} onClick={() => void send(sent)} className="btn-secondary w-full rounded-xl py-3">
             {cooldown > 0 ? tr("Gửi lại sau {{cooldown}}s", { cooldown: cooldown }) : loading ? tr("Đang gửi...") : tr("Gửi lại email")}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setSent(null);
-              setError(null);
-            }}
-            className="w-full text-center font-semibold text-brand-600 hover:underline"
-          >
-            {tr("Sửa thông tin đăng ký")}
-          </button>
+          <Link to="/login" className="block w-full text-center font-semibold text-brand-600 hover:underline">
+            {tr("Quay lại màn hình đăng nhập")}
+          </Link>
         </div>
       </AuthCard>
     );
