@@ -38,7 +38,7 @@ export function RecommendedEvents({ eventId }: { eventId: string }) {
                 <svg viewBox="0 0 24 24" fill="none" className="h-3.5 w-3.5 shrink-0">
                   <path d="M12 21s7-6.5 7-11.5A7 7 0 105 9.5C5 14.5 12 21 12 21Z" stroke="currentColor" strokeWidth="1.8" />
                 </svg>
-                {e.city} • {currentLang() === "en" ? d.toLocaleDateString(currentLocale(), { day: "numeric", month: "short" }) : `${d.getDate()} Th ${d.getMonth() + 1}`}
+                {e.city} • {currentLang() !== "vi" ? d.toLocaleDateString(currentLocale(), { day: "numeric", month: "short" }) : `${d.getDate()} Th ${d.getMonth() + 1}`}
               </p>
               {e.reason && <p className="mt-1 text-[11px] font-semibold text-ink-400">{e.reason}</p>}
             </Link>

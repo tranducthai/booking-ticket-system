@@ -81,7 +81,7 @@ export function Footer({ flush = false }: { flush?: boolean }) {
         </div>
       </div>
       <div className="flex flex-col items-center justify-center gap-3 border-t border-white/10 py-5 text-center text-xs text-white/40 sm:flex-row sm:gap-6">
-        <LanguageSwitch />
+        <LanguageSwitch placement="up" />
         <span>
           © {new Date().getFullYear()}{" "}{tr("EventPass — đồ án booking-ticket-system.")}
         </span>

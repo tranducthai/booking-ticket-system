@@ -32,5 +32,5 @@ export function formatDate(iso: string): string {
 
 export function formatDayMonth(iso: string): { day: string; month: string } {
   const d = new Date(iso);
-  return { day: String(d.getDate()).padStart(2, "0"), month: currentLang() === "en" ? d.toLocaleDateString("en-US", { month: "short" }) : `Thg ${d.getMonth() + 1}` };
+  return { day: String(d.getDate()).padStart(2, "0"), month: currentLang() !== "vi" ? d.toLocaleDateString(currentLocale(), { month: "short" }) : `Thg ${d.getMonth() + 1}` };
 }
