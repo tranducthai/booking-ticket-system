@@ -19,12 +19,12 @@
 #
 # Daily database backups (db-backup service, docs/backup.md) — all optional:
 #   BACKUP_HOUR_UTC=20          # hour of the daily run, UTC (20 = 03:00 Vietnam)
-#   BACKUP_KEEP_DAYS=14         # days kept on this server (volume db_backups)
+#   BACKUP_KEEP_DAYS=1          # backups kept on this server (volume db_backups): only the latest by default
 #   Off-site copy, encrypted, to a PRIVATE Supabase Storage bucket — on only when all three are set:
 #   BACKUP_SUPABASE_URL=https://<project>.supabase.co
 #   BACKUP_SUPABASE_SERVICE_ROLE_KEY=...
 #   BACKUP_ENCRYPTION_KEY=...   # random, keep a copy OUTSIDE this server: without it the off-site copies can't be opened
-#   BACKUP_SUPABASE_BUCKET=db-backups   BACKUP_OFFSITE_KEEP_DAYS=30
+#   BACKUP_SUPABASE_BUCKET=db-backups   BACKUP_OFFSITE_KEEP_DAYS=1
 #
 # Public hostnames to add on the tunnel (Cloudflare dashboard), service = http://<name>:<port>:
 #   ${DOMAIN}               → http://web:80
@@ -146,11 +146,11 @@ services:
       PGUSER: user
       PGPASSWORD: password
       BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-20}
-      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-1}
       BACKUP_SUPABASE_URL: ${BACKUP_SUPABASE_URL:-}
       BACKUP_SUPABASE_SERVICE_ROLE_KEY: ${BACKUP_SUPABASE_SERVICE_ROLE_KEY:-}
       BACKUP_SUPABASE_BUCKET: ${BACKUP_SUPABASE_BUCKET:-db-backups}
-      BACKUP_OFFSITE_KEEP_DAYS: ${BACKUP_OFFSITE_KEEP_DAYS:-30}
+      BACKUP_OFFSITE_KEEP_DAYS: ${BACKUP_OFFSITE_KEEP_DAYS:-1}
       BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
     volumes:
       - ./backup/backup.sh:/backup.sh:ro

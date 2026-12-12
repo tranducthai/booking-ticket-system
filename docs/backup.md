@@ -9,7 +9,7 @@ Bản triển khai production (một máy chủ, `infra/docker-compose.prod.yml`
 | Giờ chạy | Mỗi ngày lúc `BACKUP_HOUR_UTC` (mặc định 20 UTC = **03:00 giờ Việt Nam**). Lần đầu container khởi động thì chạy ngay, không đợi đến đêm. |
 | Định dạng | `pg_dump --format=custom` (đã nén), một file cho mỗi DB, kèm `SHA256SUMS` |
 | Nơi lưu | Volume Docker `db_backups`, thư mục `/backups/<YYYY-MM-DD>/` |
-| Giữ lại | `BACKUP_KEEP_DAYS` ngày gần nhất (mặc định 14), bản cũ hơn bị xoá |
+| Giữ lại | Mặc định chỉ **1 bản** gần nhất (`BACKUP_KEEP_DAYS=1`). Bản mới được ghi vào thư mục tạm, chỉ khi cả 6 DB dump xong mới thay bản cũ, nên lúc nào cũng còn 1 bản tốt. Muốn giữ nhiều ngày hơn thì tăng biến này. |
 | Khi lỗi | Nếu một DB dump lỗi thì cả bản của ngày đó bị huỷ, không giữ bản thiếu. Sau 30 phút sẽ thử lại. |
 | Theo dõi | Healthcheck chuyển sang `unhealthy` khi bản tốt gần nhất đã cũ hơn 26 giờ. `docker compose ... ps db-backup` sẽ hiện trạng thái này. |
 
@@ -27,7 +27,7 @@ BACKUP_SUPABASE_SERVICE_ROLE_KEY=...      # Supabase → Project Settings → AP
 BACKUP_ENCRYPTION_KEY=...                 # openssl rand -base64 48
 # tuỳ chọn:
 BACKUP_SUPABASE_BUCKET=db-backups
-BACKUP_OFFSITE_KEEP_DAYS=30
+BACKUP_OFFSITE_KEEP_DAYS=1                # số bản giữ trên bucket
 ```
 
 1. Trong Supabase → Storage, tạo bucket **private** tên `db-backups`. Tuyệt đối không dùng bucket `media` vì bucket đó công khai.
