@@ -82,7 +82,8 @@ export class PaypalGateway implements PaymentGateway {
           // reference_id — cheap redundancy, PayPal preserves extra query
           // params on return_url verbatim alongside its own token/PayerID.
           return_url: `${this.returnUrl}?paymentId=${encodeURIComponent(input.paymentId)}`,
-          cancel_url: this.cancelUrl,
+          // Back to this order's checkout page (PAYPAL_CANCEL_URL is the /checkout base), not a bare /checkout with nothing on it.
+          cancel_url: `${this.cancelUrl.replace(/\/+$/, "")}/${encodeURIComponent(input.orderId)}`,
           user_action: "PAY_NOW",
         },
       });
