@@ -27,7 +27,7 @@ export function signupVerificationEmail({ verifyUrl, fullName, organizer, validF
         emailButton(verifyUrl, "Xác nhận email"),
         callout("warning", `Liên kết chỉ dùng được <strong>một lần</strong> và sẽ hết hạn sau <strong>${escapeHtml(validFor)}</strong>.`),
         fallbackLink(verifyUrl),
-        paragraph("Nếu bạn không đăng ký, hãy bỏ qua email này. Sẽ không có tài khoản nào được tạo."),
+        paragraph("Nếu bạn không đăng ký, hãy bỏ qua email này."),
         signoff(),
       ].join("\n"),
     }),
