@@ -5,16 +5,12 @@ import { eventsApi } from "../../api/events";
 import type { EventBuyerOrder, EventItem } from "../../api/types";
 import { formatDateTime, formatVnd } from "../../lib/format";
 import { orderItemLabel } from "../../lib/orderTickets";
+import { csvDate, downloadCsv } from "../../lib/csv";
 
 type Item = EventBuyerOrder["items"][number];
 
 const itemState = (i: Item): { label: string; live: boolean } =>
   i.canceledAt ? { label: "Đã hủy", live: false } : i.refundedAt ? { label: "Đã hoàn tiền", live: false } : i.transferredAt ? { label: "Đã bán lại", live: false } : { label: "Hợp lệ", live: true };
-
-const csvCell = (v: string | number | null | undefined) => {
-  const s = v === null || v === undefined ? "" : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /**
  * An event's buyer list (organizer of the event / admin): one row per paid order, searchable, exportable to CSV
@@ -54,31 +50,20 @@ export function EventBuyersPanel({ event, showMoney }: { event: EventItem; showM
   const exportCsv = () => {
     const header = ["Mã giao dịch", "Ngày mua", "Họ tên", "Email", "Số điện thoại", "Loại giao dịch", "Vé", "Số lượng", ...(showMoney ? ["Giá vé (VND)"] : []), "Trạng thái vé"];
     const lines = filtered.flatMap((o) =>
-      o.items.map((i) =>
-        [
-          o.orderId,
-          new Date(o.createdAt).toLocaleString("vi-VN"),
-          o.fullName,
-          o.email,
-          o.phone,
-          o.kind === "RESALE" ? "Mua lại" : "Mua mới",
-          label(i),
-          i.quantity,
-          ...(showMoney ? [i.price] : []),
-          itemState(i).label,
-        ]
-          .map(csvCell)
-          .join(","),
-      ),
+      o.items.map((i) => [
+        o.orderId,
+        csvDate(o.createdAt),
+        o.fullName,
+        o.email,
+        o.phone,
+        o.kind === "RESALE" ? "Mua lại" : "Mua mới",
+        label(i),
+        i.quantity,
+        ...(showMoney ? [i.price] : []),
+        itemState(i).label,
+      ]),
     );
-    // BOM so Excel opens the Vietnamese text as UTF-8.
-    const blob = new Blob(["﻿" + [header.map(csvCell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `nguoi-mua-${event.id.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`nguoi-mua-${event.id.slice(0, 8)}`, header, lines);
   };
 
   return (
