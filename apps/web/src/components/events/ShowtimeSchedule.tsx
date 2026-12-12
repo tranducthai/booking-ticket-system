@@ -182,7 +182,7 @@ export function ShowtimeSchedule({
                       key === month ? "border-emerald-500 text-emerald-600" : "border-transparent text-ink-500 hover:text-ink-800",
                     )}
                   >
-                    <span className="block text-sm font-bold">{offset === 0 ? tr("Tháng {{v0}}, {{v1}}", { v0: d.getMonth() + 1, v1: d.getFullYear() }) : currentLang() === "en" ? d.toLocaleDateString(currentLocale(), { month: "short" }) : `Th ${d.getMonth() + 1}`}</span>
+                    <span className="block text-sm font-bold">{offset === 0 ? tr("Tháng {{v0}}, {{v1}}", { v0: d.getMonth() + 1, v1: d.getFullYear() }) : currentLang() !== "vi" ? d.toLocaleDateString(currentLocale(), { month: "short" }) : `Th ${d.getMonth() + 1}`}</span>
                     <span className="block text-[11px]">{count}{" "}{tr("buổi")}</span>
                   </button>
                 );
