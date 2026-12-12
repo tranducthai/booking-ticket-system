@@ -63,6 +63,16 @@ export const authApi = {
   confirmEmailChange: (token: string, newEmail: string) =>
     api.post<{ ok: true }>("/user/auth/confirm-email-change", { token, newEmail }).then((r) => r.data),
 
+  /** Signed in: schedules the account for deletion in 30 days and signs it out everywhere. */
+  requestDeletion: () => api.post<{ deletionScheduledFor: string }>("/user/users/me/deletion").then((r) => r.data),
+
+  /** Account waiting for deletion: emails a restore link. Always resolves the same way, account or not. */
+  requestAccountRestore: (email: string) => api.post<{ ok: true }>("/user/auth/account-restore", { email }).then((r) => r.data),
+
+  /** From the emailed link: cancels the deletion. Does not sign in. */
+  confirmAccountRestore: (token: string) =>
+    api.post<{ ok: true; email: string }>("/user/auth/account-restore/confirm", { token }).then((r) => r.data),
+
   me: () => api.get<User>("/user/users/me").then((r) => r.data),
 
   updateMe: (data: Partial<Pick<User, "fullName" | "phone" | "avatarUrl" | "dateOfBirth" | "gender" | "nationalId" | "organizerDescription">>) =>

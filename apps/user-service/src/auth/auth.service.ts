@@ -1,7 +1,8 @@
-import { BadRequestException, ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { createHash, randomBytes } from "crypto";
 import { ActivityLogService } from "../activity-log/activity-log.service";
+import { PiiCipher, toIsoDate } from "../crypto/pii-cipher";
 import { PrismaService } from "../prisma/prisma.service";
 import { SessionMethod, SessionService } from "../sessions/session.service";
 import { LoginDto } from "./dto/login.dto";
@@ -28,6 +29,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly sessions: SessionService,
     private readonly activity: ActivityLogService,
+    private readonly cipher: PiiCipher,
   ) {}
 
   /**
@@ -65,8 +67,9 @@ export class AuthService {
     if (organizer && !phone) {
       throw new BadRequestException("Ban tổ chức cần số điện thoại liên hệ");
     }
-    // phone is @unique too — without this a reused number surfaced as a bare 500.
-    if (phone && (await this.prisma.user.findUnique({ where: { phone }, select: { id: true } }))) {
+    // The phone is unique too — without this a reused number surfaced as a bare 500. It's stored encrypted,
+    // so the lookup goes through its blind index.
+    if (phone && (await this.prisma.user.findUnique({ where: { phoneHash: this.cipher.phoneIndex(phone) }, select: { id: true } }))) {
       throw new ConflictException("Số điện thoại này đã được dùng cho một tài khoản khác");
     }
   }
@@ -79,12 +82,13 @@ export class AuthService {
       fullName: string;
       phone?: string | null;
       nationalId?: string | null;
-      dateOfBirth?: Date | null;
+      dateOfBirth?: Date | string | null;
       organizer: boolean;
     },
     opts: { emailVerified: boolean },
   ) {
-    const { organizer, ...fields } = data;
+    const { organizer, dateOfBirth, ...rest } = data;
+    const fields = { ...rest, ...(dateOfBirth !== undefined ? { dateOfBirth: dateOfBirth && toIsoDate(dateOfBirth) } : {}) };
     const user = await this.prisma.user
       .create({
         data: {
@@ -130,6 +134,20 @@ export class AuthService {
       // The four sites are unrelated to their users: on this one the account simply does not exist — same answer as
       // a wrong password (the activity log keeps the real reason).
       return this.loginFailed(dto.email, user.id, "wrong_area");
+    }
+
+    // Only after the password matched: telling "waiting for deletion" apart is for the owner, not for anyone typing an email.
+    if (user.deletionRequestedAt) {
+      await this.activity.record({
+        actorId: "anonymous",
+        action: "auth.login_failed",
+        targetType: "user",
+        targetId: user.id,
+        subjectUserId: user.id,
+        summary: `Đăng nhập vào tài khoản đang chờ xóa ${user.email}`,
+        metadata: { email: dto.email, reason: "pending_deletion" },
+      });
+      throw pendingDeletion(user.deletionScheduledFor);
     }
 
     await this.recordLogin(user, "password");
@@ -242,6 +260,10 @@ export class AuthService {
       });
       throw new OAuthLoginError("oauth_tai_khoan_bi_khoa", `account ${user.id} is locked`);
     }
+    if (user.deletionRequestedAt) {
+      // apps/web shows the "restore your account" form for this code.
+      throw new OAuthLoginError("oauth_tai_khoan_cho_xoa", `account ${user.id} is waiting for deletion`);
+    }
     return user;
   }
 
@@ -262,6 +284,7 @@ export class AuthService {
     const burned = await this.prisma.oAuthLoginCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
     if (burned.count === 0) throw invalid();
     if (row.user.isLocked) throw new UnauthorizedException("This account has been locked");
+    if (row.user.deletionRequestedAt) throw pendingDeletion(row.user.deletionScheduledFor);
 
     await this.recordLogin(row.user, "google");
     return this.buildAuthResponse(row.user, "google");
@@ -292,4 +315,18 @@ export class AuthService {
       user: { id: user.id, email: user.email, fullName: user.fullName, role: user.role },
     };
   }
+}
+
+/**
+ * 403 for a correct sign-in to an account waiting for deletion. `code` lets apps/web show
+ * "restore your account" instead of a plain error; `deletionScheduledFor` is when it goes.
+ */
+export function pendingDeletion(deletionScheduledFor: Date | null): ForbiddenException {
+  return new ForbiddenException({
+    statusCode: 403,
+    error: "Forbidden",
+    code: "ACCOUNT_PENDING_DELETION",
+    message: "Tài khoản này đang chờ xóa. Bạn có thể khôi phục tài khoản qua email trước ngày xóa.",
+    deletionScheduledFor: deletionScheduledFor?.toISOString() ?? null,
+  });
 }

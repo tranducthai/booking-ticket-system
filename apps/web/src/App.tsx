@@ -41,6 +41,7 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { VerifyEmailPage } from "./pages/VerifyEmailPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
+import { RestoreAccountPage } from "./pages/RestoreAccountPage";
 import { TicketsPage } from "./pages/TicketsPage";
 import { ChangeEmailPage } from "./pages/ChangeEmailPage";
 import { ContactPage, FaqPage } from "./pages/SupportPages";
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="register/complete" element={<VerifyEmailPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="restore-account" element={<RestoreAccountPage />} />
         <Route path="accept-invite" element={<AcceptInvitePage />} />
         <Route path="oauth/callback" element={<OAuthCallbackPage />} />
 

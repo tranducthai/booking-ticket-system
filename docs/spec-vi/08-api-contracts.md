@@ -32,6 +32,9 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | POST | `/auth/reset-password` | none | `{ token, newPassword }` (token = 64 ký tự hex trong link, mật khẩu ≥ 8) → `200 { ok: true }`; huỷ mọi token đặt lại còn lại và đăng xuất mọi phiên. `400` nếu token sai/đã dùng/hết hạn |
 | GET | `/users/me` | customer+ | Hồ sơ của user hiện tại |
 | PATCH | `/users/me` | customer+ | Cập nhật hồ sơ của mình |
+| POST | `/users/me/deletion` | customer | "Xóa tài khoản": `200 { deletionScheduledFor }` (hiện tại + 30 ngày). Thu hồi mọi phiên ngay; gửi email báo ngày xóa. Tài khoản không phải `CUSTOMER` nhận `403` (do bộ phận hỗ trợ xử lý). Không làm gì trong 30 ngày → cron mỗi giờ xóa thông tin cá nhân (giữ dòng, ẩn danh hóa) và phát `UserDeleted` |
+| POST | `/auth/account-restore` | none | `{ email }` → luôn `200 { ok: true }`. Nếu tài khoản đang chờ xóa, gửi email liên kết khôi phục dùng một lần (`/restore-account?token=`, hiệu lực 24 giờ, không quá ngày xóa); tối đa 1 email/tài khoản/phút |
+| POST | `/auth/account-restore/confirm` | none | `{ token }` → `200 { ok: true, email }`: hủy yêu cầu xóa (không tự đăng nhập). `400` nếu liên kết sai/đã dùng/hết hạn hoặc dữ liệu đã bị xóa |
 | POST | `/organizers/apply` | customer | Nộp đơn xin làm Organizer (set cờ chờ xác minh) |
 | GET | `/users` | admin | Liệt kê/tìm kiếm/lọc user |
 | PATCH | `/users/:id/lock` | admin | Khóa hoặc mở khóa tài khoản |

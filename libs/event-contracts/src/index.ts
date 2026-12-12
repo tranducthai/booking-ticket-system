@@ -160,6 +160,45 @@ export interface SignupRequestedPayload {
 }
 
 /**
+ * "Xóa tài khoản": user-service → notification-service, confirm to the owner that
+ * the account will be deleted at deletionScheduledFor unless they restore it
+ * (sign in → "Khôi phục tài khoản" → emailed link).
+ */
+export interface AccountDeletionRequestedPayload {
+  userId: string;
+  email: string;
+  fullName: string;
+  deletionScheduledFor: string;
+  /** apps/web's login page — where the restore starts. */
+  loginUrl: string;
+}
+
+/**
+ * "Khôi phục tài khoản": user-service → notification-service, email the single-use
+ * restore link to an account waiting for deletion. Expires at expiresAt (never
+ * after deletionScheduledFor).
+ */
+export interface AccountRestoreRequestedPayload {
+  userId: string;
+  email: string;
+  fullName: string;
+  restoreUrl: string;
+  expiresAt: string;
+  deletionScheduledFor: string;
+}
+
+/**
+ * user-service → every service holding data about a user: the account's personal
+ * data has been erased (30 days after the deletion request). The id stays valid —
+ * orders/tickets still point at it — but anything personal kept elsewhere about
+ * it (e.g. the CCCD inside ticket QR payloads) must go too.
+ */
+export interface UserDeletedPayload {
+  userId: string;
+  deletedAt: string;
+}
+
+/**
  * Routing keys / exchange names — 1 topic exchange per publishing service,
  * routing key = event name. Queue naming convention for consumers:
  * `<consumer-service>.<event-name>` (kebab-case).
@@ -186,4 +225,7 @@ export const ROUTING_KEYS = {
   EMAIL_CHANGE_REQUESTED: "email-change-requested",
   PARTNER_INVITED: "partner-invited",
   SIGNUP_REQUESTED: "signup-requested",
+  ACCOUNT_DELETION_REQUESTED: "account-deletion-requested",
+  ACCOUNT_RESTORE_REQUESTED: "account-restore-requested",
+  USER_DELETED: "user-deleted",
 } as const;

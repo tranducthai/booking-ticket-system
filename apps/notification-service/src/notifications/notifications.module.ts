@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { InboxModule } from "../inbox/inbox.module";
+import { AccountDeletionConsumer } from "./account-deletion.consumer";
 import { EventLifecycleConsumer } from "./event-lifecycle.consumer";
 import { EventReminderService } from "./event-reminder.service";
 import { EventStatusConsumer } from "./event-status.consumer";
@@ -12,6 +13,6 @@ import { TicketIssuedConsumer } from "./ticket-issued.consumer";
 
 @Module({
   imports: [InboxModule],
-  providers: [OrderPaidConsumer, TicketIssuedConsumer, EventReminderService, EventStatusConsumer, EventLifecycleConsumer, PasswordResetConsumer, EmailChangeConsumer, PartnerInviteConsumer, SignupRequestedConsumer],
+  providers: [OrderPaidConsumer, TicketIssuedConsumer, EventReminderService, EventStatusConsumer, EventLifecycleConsumer, PasswordResetConsumer, EmailChangeConsumer, PartnerInviteConsumer, SignupRequestedConsumer, AccountDeletionConsumer],
 })
 export class NotificationsModule {}

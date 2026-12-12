@@ -48,6 +48,10 @@ services:
     healthCheckPath: /health/live
     envVars:
       - fromGroup: app-secrets
+      # Encrypts phone / CCCD / date of birth at rest. Generated once on the first deploy —
+      # never regenerate or edit it: every encrypted value would become unreadable.
+      - key: PII_ENCRYPTION_KEY
+        generateValue: true
       - key: JWT_ACCESS_TTL
         value: 15m
       - key: JWT_REFRESH_TTL

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { createHash } from "crypto";
+import { PiiCipher } from "../crypto/pii-cipher";
 import { AuthService } from "./auth.service";
 import { SignupService } from "./signup.service";
 
@@ -42,7 +43,7 @@ describe("SignupService", () => {
     rabbit = { publish: jest.fn().mockResolvedValue(undefined) };
     const config = { get: (key: string) => ({ FRONTEND_URL: "https://ve.example", ORGANIZATION_URL: "https://btc.example" })[key] };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const auth = new AuthService(prisma as any, { start: jest.fn() } as any, { record: jest.fn() } as any);
+    const auth = new AuthService(prisma as any, { start: jest.fn() } as any, { record: jest.fn() } as any, new PiiCipher("test-key"));
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     service = new SignupService(prisma as any, rabbit as any, config as any, auth);
   });

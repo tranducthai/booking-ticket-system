@@ -32,6 +32,9 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | POST | `/auth/reset-password` | none | `{ token, newPassword }` (token = 64 hex from the link, password ≥ 8) → `200 { ok: true }`; burns every outstanding reset token and signs out all sessions. `400` if invalid/used/expired |
 | GET | `/users/me` | customer+ | Current user's profile |
 | PATCH | `/users/me` | customer+ | Update own profile |
+| POST | `/users/me/deletion` | customer | "Delete account": `200 { deletionScheduledFor }` (now + 30 days). Revokes every session at once; emails the date. Non-`CUSTOMER` accounts get `403` (support handles them). Nothing done within 30 days → the hourly sweep erases the personal data (row kept, anonymized) and publishes `UserDeleted` |
+| POST | `/auth/account-restore` | none | `{ email }` → always `200 { ok: true }`. For an account waiting for deletion, emails a single-use restore link (`/restore-account?token=`, valid 24 h, never past the deletion date); max one email/account/minute |
+| POST | `/auth/account-restore/confirm` | none | `{ token }` → `200 { ok: true, email }`: cancels the deletion (does not sign in). `400` if invalid/used/expired or the data was already erased |
 | POST | `/organizers/apply` | customer | Apply to become an Organizer (sets a pending verification flag) |
 | GET | `/users` | admin | List/search/filter users |
 | PATCH | `/users/:id/lock` | admin | Lock or unlock an account |

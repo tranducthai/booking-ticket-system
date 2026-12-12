@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from "@nestjs/common
 import * as bcrypt from "bcrypt";
 import { Prisma } from "../generated/prisma";
 import { ActivityLogService } from "../activity-log/activity-log.service";
+import { PiiCipher, toIsoDate } from "../crypto/pii-cipher";
 import { PrismaService } from "../prisma/prisma.service";
 import { SessionService } from "../sessions/session.service";
 import { CreateCheckerDto } from "./dto/create-checker.dto";
@@ -36,6 +37,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly activity: ActivityLogService,
     private readonly sessions: SessionService,
+    private readonly cipher: PiiCipher,
   ) {}
 
   async contacts(ids: string[]) {
@@ -67,7 +69,7 @@ export class UsersService {
           passwordHash: await bcrypt.hash(dto.password, 10),
           role: dto.role,
           phone: dto.phone,
-          ...(buyer ? { nationalId: dto.nationalId, dateOfBirth: dto.dateOfBirth } : {}),
+          ...(buyer ? { nationalId: dto.nationalId, dateOfBirth: dto.dateOfBirth && toIsoDate(dto.dateOfBirth) } : {}),
           emailVerifiedAt: new Date(),
         },
         select: PUBLIC_SELECT,
@@ -110,7 +112,9 @@ export class UsersService {
   async updateMe(id: string, dto: UpdateMeDto) {
     let user;
     try {
-      user = await this.prisma.user.update({ where: { id }, data: dto, select: SELF_SELECT });
+      const { dateOfBirth, ...rest } = dto;
+      const data = { ...rest, ...(dateOfBirth !== undefined ? { dateOfBirth: dateOfBirth && toIsoDate(dateOfBirth) } : {}) };
+      user = await this.prisma.user.update({ where: { id }, data, select: SELF_SELECT });
     } catch (err) {
       // phone is unique: saving a number another account already uses is the user's mistake, not a server fault.
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -141,7 +145,8 @@ export class UsersService {
             OR: [
               { email: { contains: term, mode: "insensitive" } },
               { fullName: { contains: term, mode: "insensitive" } },
-              { phone: { contains: term } },
+              // The phone is stored encrypted: only a whole number can be matched, through its blind index.
+              { phoneHash: this.cipher.phoneIndex(term) },
             ],
           }
         : {}),
