@@ -52,7 +52,6 @@ export function ticketIssuedEmail({ orderId, fullName, tickets, event, ticketsUr
         paragraph("<strong>Hướng dẫn khi vào cửa</strong>"),
         `<ul style="margin:0 0 16px;padding-left:20px;line-height:1.7">
            <li>Xuất trình mã QR của từng vé (trên điện thoại hoặc bản in) cho nhân viên soát vé.</li>
-           <li>Mỗi vé chỉ được quét <strong>một lần</strong>; mỗi người tham dự cần một vé riêng.</li>
            <li>Mang theo giấy tờ tùy thân nếu sự kiện có quy định về độ tuổi hoặc xác minh danh tính.</li>
            <li>Vui lòng đến trước giờ bắt đầu để kịp làm thủ tục vào cửa.</li>
          </ul>`,
