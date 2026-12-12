@@ -762,5 +762,11 @@
   "← Quay lại đăng nhập": "← Back to log in",
   "← Vé của tôi": "← My tickets",
   "✓ Giảm": "✓",
-  "✓ Mua vé sớm": "✓ Early ticket access"
+  "✓ Mua vé sớm": "✓ Early ticket access",
+  "Phương thức thanh toán": "Payment method",
+  "Quét mã VietQR bằng ứng dụng ngân hàng": "Scan the VietQR code with your banking app",
+  "PayPal": "PayPal",
+  "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "International card or PayPal wallet (charged in USD)",
+  "Đang chuyển sang PayPal...": "Redirecting to PayPal...",
+  "Thanh toán bằng PayPal": "Pay with PayPal"
 }
