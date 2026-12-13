@@ -53,6 +53,16 @@ export class UsersService {
     return user;
   }
 
+  /** Public organizer page: an organizer account that is still usable (not locked, not deleted or pending deletion). */
+  async findPublicOrganizer(id: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, role: "ORGANIZER", isLocked: false, deletedAt: null, deletionRequestedAt: null },
+      select: { id: true, fullName: true, avatarUrl: true, organizerDescription: true, isOrganizerVerified: true, createdAt: true },
+    });
+    if (!user) throw new NotFoundException("Organizer not found");
+    return user;
+  }
+
   /** Admin creates a gate-staff ("người soát vé") account: ready to sign in, no email verification step. */
   /** A buyer or an admin account made by an admin, ready to sign in with the given password. */
   async createAccount(dto: CreateAccountDto, adminId: string) {

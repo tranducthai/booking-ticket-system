@@ -793,5 +793,10 @@
   "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "国際カードまたは PayPal ウォレット（米ドルで決済）",
   "Đang chuyển sang PayPal...": "PayPal に移動中...",
   "Thanh toán bằng PayPal": "PayPal で支払う",
-  "Quay lại màn hình đăng nhập": "ログイン画面に戻る"
+  "Quay lại màn hình đăng nhập": "ログイン画面に戻る",
+  "Không tìm thấy ban tổ chức": "主催者が見つかりません",
+  "Ban tổ chức chưa cập nhật giới thiệu.": "この主催者はまだ紹介文を追加していません。",
+  "Đã xác minh": "認証済み",
+  "Xem trang ban tổ chức": "主催者ページを見る",
+  "Sự kiện khác của ban tổ chức": "この主催者の他のイベント"
 }

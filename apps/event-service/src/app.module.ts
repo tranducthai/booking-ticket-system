@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { ActivityLogModule } from "./activity-log/activity-log.module";
 import { ArtistsModule } from "./artists/artists.module";
+import { OrganizersModule } from "./organizers/organizers.module";
 import { CategoriesModule } from "./categories/categories.module";
 import { EventsModule } from "./events/events.module";
 import { HealthController } from "./health/health.controller";
@@ -31,6 +32,7 @@ import { WaitingRoomModule } from "./waiting-room/waiting-room.module";
     CaptchaModule,
     CategoriesModule,
     ArtistsModule,
+    OrganizersModule,
     EventsModule,
     TicketTypesModule,
     ShowtimesModule,
