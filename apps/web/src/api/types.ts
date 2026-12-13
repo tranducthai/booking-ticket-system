@@ -40,6 +40,23 @@ export interface OrganizerProfile {
   isOrganizerVerified: boolean;
 }
 
+/** GET /user/organizers/:id — public profile of an organizer account (the buyers' organizer page). */
+export interface PublicOrganizer {
+  id: string;
+  fullName: string;
+  avatarUrl: string | null;
+  organizerDescription: string | null;
+  isOrganizerVerified: boolean;
+  createdAt: string;
+}
+
+/** GET /event/organizers/:id/events — the organizer's listed events, same limits as an artist's schedule. */
+export interface OrganizerEvents {
+  upcomingEvents: EventItem[];
+  /** Most recent events that already ended (newest first). */
+  pastEvents: EventItem[];
+}
+
 export interface Category {
   id: string;
   name: string;

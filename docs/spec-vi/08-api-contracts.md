@@ -41,6 +41,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | PATCH | `/users/:id/verify-organizer` | admin | Duyệt đơn xin làm organizer |
 | POST | `/partner-invites` | admin | Mời đối tác qua email (`{ email, fullName, phone? }`). Lưu token dùng một lần (chỉ lưu SHA-256, 7 ngày) và gửi email chứa liên kết; **tài khoản chưa tồn tại**. Mời lại cùng email thì liên kết cũ vô hiệu; `409` nếu email đã đăng ký |
 | GET | `/partner-invites/preview` | none | `?token=` → `{ email, fullName }` cho trang đặt mật khẩu; `400` nếu token sai/đã dùng/hết hạn |
+| GET | `/organizers/:id` | none | Hồ sơ công khai của ban tổ chức cho trang ban tổ chức (site người mua): `{ id, fullName, avatarUrl, organizerDescription, isOrganizerVerified, createdAt }`; `404` nếu tài khoản không phải organizer hoặc đã bị khoá/xoá |
 | POST | `/partner-invites/accept` | none | `{ token, password }` → tạo tài khoản ORGANIZER (đã xác minh, email đã xác nhận) trong một transaction và huỷ token; sau đó đối tác đăng nhập như bình thường |
 | PATCH | `/users/:id/partner` | admin | Sửa `fullName`, `phone` (`null` để xoá), `avatarUrl`, `organizerDescription` của đối tác. Không sửa được email (tên đăng nhập); `404` nếu đối tượng không phải ORGANIZER |
 
@@ -64,6 +65,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | PATCH | `/events/:id/approve` | admin | Duyệt (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Từ chối kèm lý do (`status = REJECTED`) |
 | GET | `/categories` | none | Liệt kê danh mục |
+| GET | `/organizers/:id/events` | none | Các sự kiện đang hiển thị (`PUBLISHED` + công khai) của ban tổ chức cho trang ban tổ chức: `{ upcomingEvents, pastEvents }` (20 sắp tới / 12 gần nhất, như lịch diễn của nghệ sĩ) |
 | POST | `/categories` | admin | Tạo danh mục |
 | POST | `/events/:id/ticket-types` | organizer (owner) | Thêm hạng vé (sự kiện General Admission) |
 | PATCH | `/ticket-types/:id` | organizer (owner) | Sửa hạng vé |

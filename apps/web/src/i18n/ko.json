@@ -793,5 +793,9 @@
   "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "해외 카드 또는 PayPal 지갑 (USD 결제)",
   "Đang chuyển sang PayPal...": "PayPal로 이동 중...",
   "Thanh toán bằng PayPal": "PayPal로 결제",
-  "Quay lại màn hình đăng nhập": "로그인 화면으로 돌아가기"
+  "Quay lại màn hình đăng nhập": "로그인 화면으로 돌아가기",
+  "Không tìm thấy ban tổ chức": "주최자를 찾을 수 없습니다",
+  "Ban tổ chức chưa cập nhật giới thiệu.": "주최자가 아직 소개를 추가하지 않았습니다.",
+  "Đã xác minh": "인증됨",
+  "Xem trang ban tổ chức": "주최자 페이지 보기"
 }

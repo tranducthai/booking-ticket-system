@@ -793,5 +793,9 @@
   "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)": "国际卡或 PayPal 钱包（以美元支付）",
   "Đang chuyển sang PayPal...": "正在跳转到 PayPal...",
   "Thanh toán bằng PayPal": "使用 PayPal 支付",
-  "Quay lại màn hình đăng nhập": "返回登录界面"
+  "Quay lại màn hình đăng nhập": "返回登录界面",
+  "Không tìm thấy ban tổ chức": "未找到主办方",
+  "Ban tổ chức chưa cập nhật giới thiệu.": "该主办方尚未添加简介。",
+  "Đã xác minh": "已认证",
+  "Xem trang ban tổ chức": "查看主办方页面"
 }

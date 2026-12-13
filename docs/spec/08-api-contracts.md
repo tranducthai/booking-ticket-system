@@ -41,6 +41,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | PATCH | `/users/:id/verify-organizer` | admin | Approve an organizer application |
 | POST | `/partner-invites` | admin | Invite a partner organizer by email (`{ email, fullName, phone? }`). Stores a single-use token (SHA-256 only, 7 days) and emails the link; **no account exists yet**. Re-inviting the same email replaces the earlier link; `409` if the email is already registered |
 | GET | `/partner-invites/preview` | none | `?token=` → `{ email, fullName }` for the set-password page; `400` if invalid/used/expired |
+| GET | `/organizers/:id` | none | Public organizer profile for the buyers' organizer page: `{ id, fullName, avatarUrl, organizerDescription, isOrganizerVerified, createdAt }`; `404` unless the account is an organizer that isn't locked or deleted |
 | POST | `/partner-invites/accept` | none | `{ token, password }` → creates the ORGANIZER account (verified, email confirmed) in one transaction and burns the token; the partner then logs in normally |
 | PATCH | `/users/:id/partner` | admin | Edit a partner organizer's `fullName`, `phone` (`null` clears), `avatarUrl`, `organizerDescription`. The email (login) is not editable; `404` unless the target is an ORGANIZER |
 
@@ -64,6 +65,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | PATCH | `/events/:id/approve` | admin | Approve (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Reject with a reason (`status = REJECTED`) |
 | GET | `/categories` | none | List categories |
+| GET | `/organizers/:id/events` | none | The organizer's listed (`PUBLISHED` + public) events for the buyers' organizer page: `{ upcomingEvents, pastEvents }` (20 soonest / 12 most recent, like an artist's schedule) |
 | POST | `/categories` | admin | Create a category |
 | POST | `/events/:id/ticket-types` | organizer (owner) | Add a ticket tier (General Admission events) |
 | PATCH | `/ticket-types/:id` | organizer (owner) | Edit a ticket tier |

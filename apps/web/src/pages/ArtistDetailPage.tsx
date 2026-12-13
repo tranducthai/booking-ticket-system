@@ -2,17 +2,16 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { artistsApi } from "../api/artists";
-import type { ArtistDetail, EventItem } from "../api/types";
+import type { ArtistDetail } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { SocialLinks } from "../components/artists/SocialLinks";
 import { MembershipOffer } from "../components/artists/MembershipOffer";
+import { EventPreviewCard, EventSchedule, type When } from "../components/events/EventSchedule";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
-import { formatDateTime } from "../lib/format";
 import { tr } from "../i18n";
 
 type Tab = "home" | "schedule" | "memberships";
-type When = "upcoming" | "past";
 const TABS: Array<{ value: Tab; label: string }> = [
   { value: "home", label: "Trang chủ" },
   { value: "schedule", label: "Lịch diễn" },
@@ -55,7 +54,7 @@ export function ArtistDetailPage() {
 
         <div className="mt-6">
           {tab === "home" && <HomeTab artist={artist} goTo={setTab} openSchedule={openSchedule} />}
-          {tab === "schedule" && <ScheduleTab artist={artist} when={when} setWhen={setWhen} />}
+          {tab === "schedule" && <EventSchedule upcoming={artist.upcomingEvents} past={artist.pastEvents} when={when} setWhen={setWhen} />}
           {tab === "memberships" &&
             (artist.membershipPlan ? <MembershipOffer artist={artist} /> : <EmptyState title={tr("Nghệ sĩ chưa mở thẻ thành viên")} />)}
         </div>
@@ -126,49 +125,8 @@ function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
       <div className="space-y-6">
-        <section className="card p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg">{tr("Sự kiện sắp diễn ra")}</h2>
-            {artist.upcomingEvents.length > 3 && (
-              <button onClick={() => openSchedule("upcoming")} className="text-sm font-semibold text-brand-600 hover:underline">
-                {tr("Xem tất cả")}
-              </button>
-            )}
-          </div>
-          <div className="mt-3">
-            {artist.upcomingEvents.length === 0 ? (
-              <p className="py-4 text-sm text-ink-500">{tr("Chưa có lịch diễn mới.")}</p>
-            ) : (
-              <div className="divide-y divide-ink-100">
-                {artist.upcomingEvents.slice(0, 3).map((e) => (
-                  <ScheduleRow key={e.id} event={e} />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="card p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg">{tr("Sự kiện đã diễn ra")}</h2>
-            {artist.pastEvents.length > 3 && (
-              <button onClick={() => openSchedule("past")} className="text-sm font-semibold text-brand-600 hover:underline">
-                {tr("Xem tất cả")}
-              </button>
-            )}
-          </div>
-          <div className="mt-3">
-            {artist.pastEvents.length === 0 ? (
-              <p className="py-4 text-sm text-ink-500">{tr("Chưa có sự kiện đã diễn ra.")}</p>
-            ) : (
-              <div className="divide-y divide-ink-100">
-                {artist.pastEvents.slice(0, 3).map((e) => (
-                  <ScheduleRow key={e.id} event={e} past />
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
+        <EventPreviewCard events={artist.upcomingEvents} onSeeAll={() => openSchedule("upcoming")} />
+        <EventPreviewCard events={artist.pastEvents} past onSeeAll={() => openSchedule("past")} />
       </div>
 
       <aside className="space-y-6">
@@ -187,61 +145,6 @@ function HomeTab({ artist, goTo, openSchedule }: { artist: ArtistDetail; goTo: (
           </section>
         )}
       </aside>
-    </div>
-  );
-}
-
-function ScheduleTab({ artist, when, setWhen }: { artist: ArtistDetail; when: When; setWhen: (w: When) => void }) {
-  const list = when === "upcoming" ? artist.upcomingEvents : artist.pastEvents;
-  return (
-    <div>
-      <div className="flex justify-center gap-8">
-        {(["upcoming", "past"] as const).map((w) => (
-          <button
-            key={w}
-            onClick={() => setWhen(w)}
-            className={`border-b-2 pb-1.5 text-sm font-bold ${when === w ? "border-brand-500 text-ink-900" : "border-transparent text-ink-400 hover:text-ink-700"}`}
-          >
-            {w === "upcoming" ? tr("Sắp diễn ra ({{length}})", { length: artist.upcomingEvents.length }) : tr("Đã diễn ra ({{length}})", { length: artist.pastEvents.length })}
-          </button>
-        ))}
-      </div>
-      <div className="card mt-5 divide-y divide-ink-100 px-5">
-        {list.length === 0 ? (
-          <p className="py-8 text-center text-sm text-ink-500">{when === "upcoming" ? tr("Chưa có lịch diễn sắp tới.") : tr("Chưa có sự kiện đã diễn ra.")}</p>
-        ) : (
-          list.map((e) => <ScheduleRow key={e.id} event={e} past={when === "past"} />)
-        )}
-      </div>
-    </div>
-  );
-}
-
-function ScheduleRow({ event: e, past }: { event: EventItem; past?: boolean }) {
-  const image = e.posterUrl || e.bannerUrl;
-  return (
-    <div className="flex items-center gap-4 py-4">
-      {image && (
-        <Link to={`/events/${e.id}`} className="shrink-0">
-          <img src={image} alt={e.title} className={`h-20 w-16 rounded-xl object-cover ${past ? "opacity-60 grayscale" : ""}`} />
-        </Link>
-      )}
-      <div className="min-w-0 flex-1">
-        <Link to={`/events/${e.id}`} className="line-clamp-2 font-bold text-ink-900 hover:text-brand-600">
-          {e.title}
-        </Link>
-        <p className="mt-0.5 text-sm text-ink-500">
-          {formatDateTime(e.startTime)} · {e.venueName}
-          {e.province ? `, ${e.province.replace(/^(Thành phố|Tỉnh) /, "")}` : ""}
-        </p>
-      </div>
-      {past ? (
-        <span className="shrink-0 text-xs font-semibold text-ink-400">{tr("Đã diễn ra")}</span>
-      ) : (
-        <Link to={`/events/${e.id}`} className="btn-primary shrink-0 px-4 py-2 text-sm">
-          {tr("Mua vé")}
-        </Link>
-      )}
     </div>
   );
 }
