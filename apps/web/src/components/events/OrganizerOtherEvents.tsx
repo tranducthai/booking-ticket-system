@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { organizersApi } from "../../api/organizers";
 import { tr } from "../../i18n";
-import { ScheduleRow } from "./EventSchedule";
+import { EventTile } from "./EventTile";
 
 const SHOWN = 3;
 
-/** The event page's "Ban tổ chức" section: the organizer's other upcoming events, with a link to their full page. */
+/** The event page's "Ban tổ chức" section: one row of the organizer's other upcoming events, with a link to their full page. */
 export function OrganizerOtherEvents({ organizerId, eventId }: { organizerId: string; eventId: string }) {
   const { data } = useQuery({ queryKey: ["organizer", organizerId, "events"], queryFn: () => organizersApi.events(organizerId) });
   const others = (data?.upcomingEvents ?? []).filter((e) => e.id !== eventId);
@@ -20,9 +20,9 @@ export function OrganizerOtherEvents({ organizerId, eventId }: { organizerId: st
           {tr("Xem tất cả")}
         </Link>
       </div>
-      <div className="mt-1 divide-y divide-ink-100">
+      <div className="mt-4 grid grid-cols-2 gap-5 sm:grid-cols-3">
         {others.slice(0, SHOWN).map((e) => (
-          <ScheduleRow key={e.id} event={e} />
+          <EventTile key={e.id} event={{ ...e, place: e.province?.replace(/^(Thành phố|Tỉnh) /, "") ?? null }} />
         ))}
       </div>
     </div>

@@ -3,26 +3,17 @@ import { EventStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { cityOf, RecItem, recommend } from "./recommender";
+import { MIN_PRICE_INCLUDE, minPrice } from "../events/min-price";
 
 const CANDIDATE_POOL = 300; // newest-starting upcoming events considered per request — plenty at this scale
 const CACHE_TTL_SECONDS = 600; // recommendations drift slowly; a new favorite showing up 10 min late is fine
 
 const EVENT_FOR_RECS = {
   category: true,
-  ticketTypes: { select: { price: true, isHidden: true } },
-  seatMap: { select: { zones: { select: { price: true } } } },
+  ...MIN_PRICE_INCLUDE,
   lineup: { select: { artist: { select: { name: true } } } },
 } satisfies Prisma.EventInclude;
 type EventRow = Prisma.EventGetPayload<{ include: typeof EVENT_FOR_RECS }>;
-
-/** Lowest price a buyer can pay: visible ticket tiers, or seat-map zones. */
-function minPrice(e: EventRow): number | null {
-  const prices = [
-    ...e.ticketTypes.filter((t) => !t.isHidden).map((t) => Number(t.price)),
-    ...(e.seatMap?.zones.map((z) => Number(z.price)) ?? []),
-  ].filter((p) => p > 0);
-  return prices.length ? Math.min(...prices) : null;
-}
 
 function toRecItem(e: EventRow): RecItem {
   return {

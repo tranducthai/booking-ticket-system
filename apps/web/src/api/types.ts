@@ -52,10 +52,13 @@ export interface PublicOrganizer {
 
 /** GET /event/organizers/:id/events — the organizer's listed events, same limits as an artist's schedule. */
 export interface OrganizerEvents {
-  upcomingEvents: EventItem[];
+  upcomingEvents: OrganizerEvent[];
   /** Most recent events that already ended (newest first). */
-  pastEvents: EventItem[];
+  pastEvents: OrganizerEvent[];
 }
+
+/** An event plus its lowest visible ticket price (null = nothing priced). */
+export type OrganizerEvent = EventItem & { minPrice: number | null };
 
 export interface Category {
   id: string;
