@@ -14,6 +14,7 @@ import { ShowtimeSchedule } from "../components/events/ShowtimeSchedule";
 import { TicketTierList, ZoneMap } from "../components/events/TicketTierList";
 import { isBuyable, tierSale } from "../lib/saleWindow";
 import { MemberBenefitsBox } from "../components/events/MemberBenefitsBox";
+import { OrganizerOtherEvents } from "../components/events/OrganizerOtherEvents";
 import { RichContent } from "../components/ui/RichContent";
 import { RichText } from "../components/ui/RichText";
 import { PageSpinner } from "../components/ui/Spinner";
@@ -378,6 +379,7 @@ export function EventDetailPage() {
                   </Link>
                 </div>
               </div>
+              <OrganizerOtherEvents organizerId={event.organizerId} eventId={event.id} />
             </section>
           )}
 
