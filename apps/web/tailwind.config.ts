@@ -58,8 +58,19 @@ export default {
         card: "0 1px 2px rgba(17,18,29,.04), 0 8px 24px -12px rgba(17,18,29,.16)",
         pop: "0 4px 12px -2px rgba(37,99,235,.35)",
       },
+      // Tighter than Tailwind's defaults (md 6, lg 8, xl 12, 2xl 16, 3xl 24 px):
+      // the whole UI's corners come from this scale, so it's tuned here once
+      // instead of rewriting every rounded-* class. rounded-full (pills,
+      // avatars) is untouched.
       borderRadius: {
-        xl2: "1.25rem",
+        sm: "0.125rem", // 2px
+        DEFAULT: "0.1875rem", // 3px
+        md: "0.25rem", // 4px
+        lg: "0.375rem", // 6px
+        xl: "0.5rem", // 8px
+        "2xl": "0.625rem", // 10px
+        "3xl": "0.75rem", // 12px
+        xl2: "0.625rem", // 10px
       },
     },
   },
