@@ -52,15 +52,18 @@ x-web-args: &web-args
 
 services:
   # ---- nothing listens on the host: the tunnel reaches containers by name ----
-  postgres-user: { ports: !reset [] }
-  postgres-event: { ports: !reset [] }
-  postgres-booking: { ports: !reset [] }
-  postgres-payment: { ports: !reset [] }
-  postgres-ticket: { ports: !reset [] }
-  postgres-notification: { ports: !reset [] }
-  redis: { ports: !reset [] }
-  rabbitmq: { ports: !reset [] }
-  mailpit: { ports: !reset [] }
+  # restart: the app services already come back after a server reboot
+  # (docker-compose.apps.yml); without it here the databases, Redis and
+  # RabbitMQ stayed down after one and every API answered 500 until started by hand.
+  postgres-user: { ports: !reset [], restart: unless-stopped }
+  postgres-event: { ports: !reset [], restart: unless-stopped }
+  postgres-booking: { ports: !reset [], restart: unless-stopped }
+  postgres-payment: { ports: !reset [], restart: unless-stopped }
+  postgres-ticket: { ports: !reset [], restart: unless-stopped }
+  postgres-notification: { ports: !reset [], restart: unless-stopped }
+  redis: { ports: !reset [], restart: unless-stopped }
+  rabbitmq: { ports: !reset [], restart: unless-stopped }
+  mailpit: { ports: !reset [], restart: unless-stopped }
 
   user-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-user-service:${IMAGE_TAG:-latest}
