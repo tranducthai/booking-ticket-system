@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Post, UseGuards } from "@nestjs/common";
 import { CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { UserServiceClient } from "../user-client/user-service.client";
@@ -14,13 +14,9 @@ export class CartController {
 
   @Post("hold")
   @UseGuards(RequireAuthGuard)
-  async hold(
-    @CurrentActor() actor: { userId: string },
-    @Body() dto: HoldCartDto,
-    @Headers("x-queue-session") queueSession?: string,
-  ) {
+  async hold(@CurrentActor() actor: { userId: string }, @Body() dto: HoldCartDto) {
     // The CCCD lookup (a call to user-service) runs inside holdCart AFTER the waiting-room check, so a request the
     // queue turns away costs as little as possible.
-    return this.cartService.holdCart(actor.userId, dto, queueSession, () => this.users.assertHasNationalId(actor.userId));
+    return this.cartService.holdCart(actor.userId, dto, () => this.users.assertHasNationalId(actor.userId));
   }
 }

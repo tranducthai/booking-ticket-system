@@ -119,13 +119,7 @@ export const eventsApi = {
   search: (params: SearchEventsParams) =>
     api.get<CursorPage<EventItem>>("/event/events", { params }).then((r) => r.data),
 
-  // queueSession: set once a waiting-room join has admitted this session
-  // (see waitingRoomApi below) — a normal (non-high_demand) event ignores
-  // the header entirely, so it's always safe to pass.
-  getById: (id: string, queueSession?: string) =>
-    api
-      .get<EventItem>(`/event/events/${id}`, { headers: queueSession ? { "x-queue-session": queueSession } : {} })
-      .then((r) => r.data),
+  getById: (id: string) => api.get<EventItem>(`/event/events/${id}`).then((r) => r.data),
 
   setHighDemand: (id: string, enabled: boolean) =>
     api.patch<EventItem>(`/event/events/${id}/high-demand`, { enabled }).then((r) => r.data),
@@ -230,12 +224,8 @@ export const eventsApi = {
       remove: (id: string) => api.delete<{ deleted: boolean }>(`/event/seat-map-templates/${id}`).then((r) => r.data),
     },
     getLayout: (eventId: string) => api.get<SeatMapLayout>(`/event/events/${eventId}/seat-map/layout`).then((r) => r.data),
-    getState: (eventId: string, queueSession?: string) =>
-      api
-        .get<SeatMapState>(`/event/events/${eventId}/seat-map/state`, {
-          headers: queueSession ? { "x-queue-session": queueSession } : {},
-        })
-        .then((r) => r.data),
+    // While the event sells through the waiting room, only buyers it has let in (by account) may read this.
+    getState: (eventId: string) => api.get<SeatMapState>(`/event/events/${eventId}/seat-map/state`).then((r) => r.data),
     createOrReplace: (
       eventId: string,
       data: {
@@ -274,11 +264,11 @@ export const favoritesApi = {
   remove: (eventId: string) => api.delete<{ favorited: boolean }>(`/event/events/${eventId}/favorite`).then((r) => r.data),
 };
 
+/** The queue is per account: join/leave need a signed-in user; status works for anyone (and is the heartbeat while queued). */
 export const waitingRoomApi = {
-  join: (eventId: string, sessionId: string) =>
-    api.post<WaitingRoomStatus>(`/event/events/${eventId}/waiting-room/join`, { sessionId }).then((r) => r.data),
-  status: (eventId: string, sessionId: string) =>
-    api.get<WaitingRoomStatus>(`/event/events/${eventId}/waiting-room/status`, { params: { sessionId } }).then((r) => r.data),
+  status: (eventId: string) => api.get<WaitingRoomStatus>(`/event/events/${eventId}/waiting-room/status`).then((r) => r.data),
+  join: (eventId: string) => api.post<WaitingRoomStatus>(`/event/events/${eventId}/waiting-room/join`).then((r) => r.data),
+  leave: (eventId: string) => api.post<void>(`/event/events/${eventId}/waiting-room/leave`).then(() => undefined),
 };
 
 export const EVENT_STATUS_TONE: Record<EventStatus, "neutral" | "brand" | "success" | "warning" | "danger"> = {
