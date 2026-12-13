@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../api/client";
 import { eventsApi } from "../api/events";
@@ -7,7 +7,13 @@ import { bookingApi, type HoldCartItem } from "../api/booking";
 import type { Seat, SeatMapData, SeatStatus, TicketType } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { SeatMapView } from "../components/seatmap/SeatMapView";
-import { WaitingRoomScreen } from "../components/events/WaitingRoomScreen";
+import {
+  WaitingRoomEntry,
+  WaitingRoomQueue,
+  WaitingRoomSoldOut,
+  WaitingRoomTurnBar,
+  WaitingRoomYourTurn,
+} from "../components/events/WaitingRoomScreen";
 import { Badge } from "../components/ui/Badge";
 import { RecommendedEvents } from "../components/events/RecommendedEvents";
 import { ShowtimeSchedule } from "../components/events/ShowtimeSchedule";
@@ -20,10 +26,9 @@ import { RichText } from "../components/ui/RichText";
 import { PageSpinner } from "../components/ui/Spinner";
 import { useFavorites } from "../hooks/useFavorites";
 import { useSeatMapLive } from "../hooks/useSeatMapLive";
-import { useWaitingRoom } from "../hooks/useWaitingRoom";
+import { useNow, useWaitingRoom } from "../hooks/useWaitingRoom";
 import { ImageGallery } from "../components/ui/ImageGallery";
 import { formatDateTime, formatDateTimeRange, formatVnd } from "../lib/format";
-import { getQueueSessionId } from "../lib/session";
 import { tr } from "../i18n";
 
 export function EventDetailPage() {
@@ -31,19 +36,22 @@ export function EventDetailPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const qc = useQueryClient();
-  const sessionId = getQueueSessionId();
 
-  const {
-    data: event,
-    isLoading,
-    error: eventError,
-  } = useQuery({ queryKey: ["event", id], queryFn: () => eventsApi.getById(id, sessionId) });
+  const { data: event, isLoading } = useQuery({ queryKey: ["event", id], queryFn: () => eventsApi.getById(id) });
 
-  const onAdmitted = useCallback(() => {
-    qc.invalidateQueries({ queryKey: ["event", id] });
-    qc.invalidateQueries({ queryKey: ["seat-map-state", id] });
-  }, [qc, id]);
-  const waitingRoom = useWaitingRoom(id, eventError, onAdmitted);
+  // docs/spec/12-resilience-and-failure-design.md §2.10 — a big on-sale sells through the waiting room: from
+  // `opensAt` (2 hours before the sale) the ticket section turns into "Vào phòng chờ", and only buyers the queue
+  // has let in see the tickets, for a limited turn.
+  const waitingRoom = useWaitingRoom(id);
+  const room = waitingRoom.status;
+  const gated = !!room?.gated;
+  // Ticks every second only for a gated event (countdowns, the room opening) — no needless re-renders otherwise.
+  const now = useNow(gated);
+  const admitted = room?.state === "ADMITTED";
+  const roomOpen = gated && (!room?.opensAt || now >= new Date(room.opensAt).getTime());
+  const canChooseTickets = !gated || admitted;
+  const [turnSeen, setTurnSeen] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const favorites = useFavorites(event ? [event.id] : []);
 
   const isSeatMap = event?.ticketMode === "SEATMAP";
@@ -52,13 +60,13 @@ export function EventDetailPage() {
   const { data: layout } = useQuery({
     queryKey: ["seat-map-layout", id],
     queryFn: () => eventsApi.seatMap.getLayout(id),
-    enabled: isSeatMap && waitingRoom.locked !== true,
+    enabled: isSeatMap && canChooseTickets,
   });
-  const live = useSeatMapLive(id, isSeatMap && waitingRoom.locked !== true);
+  const live = useSeatMapLive(id, isSeatMap && canChooseTickets);
   const { data: state } = useQuery({
     queryKey: ["seat-map-state", id],
-    queryFn: () => eventsApi.seatMap.getState(id, sessionId),
-    enabled: isSeatMap && waitingRoom.locked !== true,
+    queryFn: () => eventsApi.seatMap.getState(id),
+    enabled: isSeatMap && canChooseTickets,
     // Colours arrive over the seat-map socket (useSeatMapLive); this poll is only the safety net — slow while the socket
     // is up (it also catches a hold that expired quietly in Redis), fast again if the socket drops.
     refetchInterval: live ? 10_000 : 3000,
@@ -95,7 +103,11 @@ export function EventDetailPage() {
       const order = await bookingApi.hold(id, items);
       return Number(order.totalAmount) === 0 ? bookingApi.confirmFree(order.id) : order;
     },
-    onSuccess: (order) => navigate(Number(order.totalAmount) === 0 ? `/orders/${order.id}` : `/checkout/${order.id}`),
+    onSuccess: (order) => {
+      // Holding ends a waiting-room turn (booking-service hands the slot to the next person).
+      qc.invalidateQueries({ queryKey: ["waiting-room", id] });
+      navigate(Number(order.totalAmount) === 0 ? `/orders/${order.id}` : `/checkout/${order.id}`);
+    },
     onError: (err) => setError(apiErrorMessage(err, tr("Không thể đặt vé — vui lòng thử lại."))),
   });
 
@@ -126,11 +138,52 @@ export function EventDetailPage() {
     holdMutation.mutate(items);
   }
 
-  if (waitingRoom.locked) {
-    return <WaitingRoomScreen position={waitingRoom.position} queueLength={waitingRoom.queueLength} />;
+  function joinWaitingRoom() {
+    setJoinError(null);
+    if (!isAuthenticated) {
+      navigate("/login", { state: { from: { pathname: `/events/${id}` } } });
+      return;
+    }
+    waitingRoom.join.mutate(undefined, {
+      onError: (err) => setJoinError(apiErrorMessage(err, tr("Không thể vào phòng chờ — vui lòng thử lại."))),
+    });
   }
+
+  // Each waiting-room screen replaces the whole page: start it at the top, not at the scroll position of the ticket section.
+  const roomScreen =
+    room?.state === "WAITING" || room?.state === "SOLD_OUT" ? room.state : admitted && room?.turnEndsAt && turnSeen !== room.turnEndsAt ? "YOUR_TURN" : "PAGE";
+  useEffect(() => {
+    if (roomScreen !== "PAGE") window.scrollTo(0, 0);
+  }, [roomScreen]);
+
   if (isLoading) return <PageSpinner />;
   if (!event) return <div className="container-page py-20 text-center text-ink-500">{tr("Không tìm thấy sự kiện.")}</div>;
+
+  if (roomScreen === "WAITING" && room) {
+    return (
+      <WaitingRoomQueue
+        eventTitle={event.title}
+        status={room}
+        startPosition={waitingRoom.startPosition}
+        now={now}
+        onLeave={() => waitingRoom.leave.mutate()}
+        leaving={waitingRoom.leave.isPending}
+      />
+    );
+  }
+  if (roomScreen === "SOLD_OUT") {
+    return (
+      <WaitingRoomSoldOut
+        onBrowse={() => {
+          waitingRoom.leave.mutate();
+          navigate("/events");
+        }}
+      />
+    );
+  }
+  if (roomScreen === "YOUR_TURN" && room?.turnEndsAt) {
+    return <WaitingRoomYourTurn turnEndsAt={room.turnEndsAt} now={now} onContinue={() => setTurnSeen(room.turnEndsAt!)} />;
+  }
 
   const quantityTotal = Object.entries(quantities).reduce((sum, [ttId, q]) => {
     const tt = event.ticketTypes?.find((t: TicketType) => t.id === ttId);
@@ -145,7 +198,6 @@ export function EventDetailPage() {
     : quantityTotal;
   const selectedCount = isSeatMap ? selectedSeats.size + quantityCount : quantityCount;
   // Event-level sales window, for the summary box — the server (event-service purchase-check) is what enforces it, per tier too.
-  const now = Date.now();
   const presaleHours = memberBenefits?.member?.presaleHours ?? 0;
   // A seat map sells on the event's dates; otherwise every ticket category has its own (lib/saleWindow.ts).
   const categories = event.ticketMode === "SEATMAP" ? [] : (event.ticketTypes ?? []);
@@ -168,8 +220,12 @@ export function EventDetailPage() {
     ...(event.terms ? [{ id: "dieu-khoan", label: tr("Điều khoản") }] : []),
   ];
 
+  // The room is open but this account isn't choosing tickets: the ticket section becomes "Vào phòng chờ".
+  const showWaitingRoomEntry = roomOpen && !admitted;
+
   return (
     <div>
+      {admitted && room?.turnEndsAt && <WaitingRoomTurnBar turnEndsAt={room.turnEndsAt} now={now} />}
       {/* The whole banner is shown (object-contain, nothing cropped); a blurred copy fills the sides. */}
       <div className="relative h-64 w-full overflow-hidden bg-gradient-to-br from-ink-800 to-ink-900 sm:h-96">
         {event.bannerUrl && (
@@ -317,6 +373,9 @@ export function EventDetailPage() {
                 <ZoneMap url={event.zoneMapUrl} alt={tr("Sơ đồ khu vực — {{title}}", { title: event.title })} />
               </div>
             )}
+            {showWaitingRoomEntry ? (
+              <WaitingRoomEntry onJoin={joinWaitingRoom} joining={waitingRoom.join.isPending} error={joinError} />
+            ) : (
             <div className="mt-5">
               {isSeatMap ? (
                 seatMap ? (
@@ -357,6 +416,7 @@ export function EventDetailPage() {
                   />
               )}
             </div>
+            )}
           </section>
           )}
 
@@ -392,7 +452,7 @@ export function EventDetailPage() {
         </div>
 
         <aside className="min-w-0 lg:col-span-1">
-          {!isFreeEntry && (
+          {!isFreeEntry && !showWaitingRoomEntry && (
           <div className="card sticky top-24 p-6">
             <p className="text-sm font-semibold text-ink-500">{tr("Tóm tắt")}</p>
             <div className="mt-3 flex items-center justify-between text-sm">

@@ -47,8 +47,8 @@ export class InternalEventsController {
     const event = await this.eventsService.findByIdCached(id);
     if (forHold !== "1") return event;
     // booking-service's hold path: counts toward the event's arrival rate, and reports the event as gated
-    // (highDemand) when the queue is on — switched on by the organizer or automatically by load.
+    // (highDemand) when it sells through the waiting room — organizer switch, event size, or load.
     await this.waitingRoom.noteArrival(id);
-    return { ...event, highDemand: await this.waitingRoom.isGated(id, !!event.highDemand) };
+    return { ...event, highDemand: (await this.waitingRoom.gateInfo(id)).gated };
   }
 }

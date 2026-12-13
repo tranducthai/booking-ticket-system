@@ -215,10 +215,10 @@ export class EventServiceClient {
     return (await res.json()) as string[];
   }
 
-  /** High-demand events: was this waiting-room session admitted? (event-service InternalWaitingRoomController) */
-  async isQueueSessionAdmitted(eventId: string, sessionId: string): Promise<boolean> {
+  /** Events selling through the waiting room: has it let this account in to choose tickets? (event-service InternalWaitingRoomController) */
+  async isWaitingRoomAdmitted(eventId: string, userId: string): Promise<boolean> {
     const url = new URL(`${this.baseUrl}/internal/waiting-room/${eventId}/admitted`);
-    url.searchParams.set("sessionId", sessionId);
+    url.searchParams.set("userId", userId);
     const res = await fetch(url, {
       headers: this.internalToken ? { "x-internal-token": this.internalToken } : {},
       signal: AbortSignal.timeout(5000),
@@ -227,6 +227,19 @@ export class EventServiceClient {
       throw new BadGatewayException("Event Service is unavailable");
     }
     return ((await res.json()) as { admitted: boolean }).admitted;
+  }
+
+  /** After a successful hold: this buyer is done choosing, so the waiting room can let the next person in. */
+  async completeWaitingRoomTurn(eventId: string, userId: string): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/internal/waiting-room/${eventId}/complete`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(this.internalToken ? { "x-internal-token": this.internalToken } : {}) },
+      body: JSON.stringify({ userId }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) {
+      throw new BadGatewayException("Event Service is unavailable");
+    }
   }
 
   private async postAsClientError<T>(path: string, body: unknown): Promise<T> {

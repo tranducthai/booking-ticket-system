@@ -36,7 +36,7 @@ export class CartService {
     this.holdTtlSeconds = Number(config.get<string>("HOLD_TTL_SECONDS") ?? 600);
   }
 
-  async holdCart(userId: string, dto: HoldCartDto, queueSession?: string, afterQueueCheck?: () => Promise<void>) {
+  async holdCart(userId: string, dto: HoldCartDto, afterQueueCheck?: () => Promise<void>) {
     const seatIds: string[] = [];
     const ticketTypeItems: Array<{ ticketTypeId: string; quantity: number }> = [];
     let requestedQuantity = 0;
@@ -56,7 +56,7 @@ export class CartService {
       }
     }
 
-    await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, queueSession, afterQueueCheck);
+    const { viaWaitingRoom } = await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, afterQueueCheck);
     // Sales window (with a member's presale) + membership discount — event-service owns both.
     const purchase = await this.eventClient.purchaseCheck(
       dto.eventId,
@@ -131,6 +131,13 @@ export class CartService {
         (purchase.presale ? " — mua sớm dành cho thành viên" : ""),
       metadata: { quantity, totalAmount: Number(order.totalAmount), memberDiscountAmount, presale: purchase.presale },
     });
+    if (viaWaitingRoom) {
+      // The buyer's turn is over once they hold tickets — free their slot for the next person in line. Best effort:
+      // if this call fails the slot still frees itself when the turn times out.
+      await this.eventClient.completeWaitingRoomTurn(dto.eventId, userId).catch((err: Error) => {
+        this.logger.warn(`Could not end the waiting-room turn of ${userId} on ${dto.eventId}: ${err.message}`);
+      });
+    }
     return order;
   }
 
@@ -147,9 +154,8 @@ export class CartService {
     userId: string,
     eventId: string,
     requestedQuantity: number,
-    queueSession?: string,
     afterQueueCheck?: () => Promise<void>,
-  ): Promise<void> {
+  ): Promise<{ viaWaitingRoom: boolean }> {
     const event = await this.eventClient.getEvent(eventId, { forHold: true });
     // Sales stop the
     // moment the organizer files a cancellation request, not only once an
@@ -157,13 +163,14 @@ export class CartService {
     if (event.status !== "PUBLISHED" || !event.isPublic || event.cancelRequestedAt) {
       throw new BadRequestException("Sự kiện không còn mở bán");
     }
-    // The waiting room used to gate only READING a high-demand event; a bot
-    // could skip the queue and hold seats here directly.
-    if (event.highDemand && !(queueSession && (await this.eventClient.isQueueSessionAdmitted(eventId, queueSession)))) {
+    // An event selling through the waiting room (highDemand, as event-service reports it for holds) only accepts
+    // holds from accounts the queue has let in — otherwise a bot could skip the line and hold here directly.
+    const viaWaitingRoom = event.highDemand;
+    if (viaWaitingRoom && !(await this.eventClient.isWaitingRoomAdmitted(eventId, userId))) {
       throw new ForbiddenException("Sự kiện đang dùng phòng chờ — vui lòng xếp hàng trước khi giữ vé");
     }
     await afterQueueCheck?.();
-    if (event.maxTicketsPerAccount == null) return;
+    if (event.maxTicketsPerAccount == null) return { viaWaitingRoom };
 
     const existingOrders = await this.prisma.order.findMany({
       where: { userId, eventId, status: { in: [OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.TICKET_ISSUED] } },
@@ -178,6 +185,7 @@ export class CartService {
         `Mỗi tài khoản chỉ được mua tối đa ${event.maxTicketsPerAccount} vé cho sự kiện này (còn lại ${remaining}).`,
       );
     }
+    return { viaWaitingRoom };
   }
 
   /**

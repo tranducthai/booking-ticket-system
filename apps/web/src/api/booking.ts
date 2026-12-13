@@ -1,4 +1,3 @@
-import { getQueueSessionId } from "../lib/session";
 import { api } from "./client";
 import type { EventBuyerOrder, Order, OrderStats, OrderStatus, OrganizerStats, Paginated, StatsBucket } from "./types";
 
@@ -9,9 +8,8 @@ export interface HoldCartItem {
 }
 
 export const bookingApi = {
-  hold: (eventId: string, items: HoldCartItem[], ) =>
-    // x-queue-session: high-demand events only accept holds from an admitted waiting-room session.
-    api.post<Order>("/booking/cart/hold", { eventId, items }, { headers: { "x-queue-session": getQueueSessionId() } }).then((r) => r.data),
+  // An event selling through the waiting room only accepts holds from accounts the queue has let in.
+  hold: (eventId: string, items: HoldCartItem[]) => api.post<Order>("/booking/cart/hold", { eventId, items }).then((r) => r.data),
 
 
   getOrder: (orderId: string) => api.get<Order>(`/booking/orders/${orderId}`).then((r) => r.data),

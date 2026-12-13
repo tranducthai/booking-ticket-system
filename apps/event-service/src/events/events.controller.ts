@@ -4,7 +4,7 @@ import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { Role } from "../auth/role";
 import { Roles } from "../auth/roles.decorator";
 import { RolesGuard } from "../auth/roles.guard";
-import { WaitingRoomGuard } from "../waiting-room/waiting-room.guard";
+import { WaitingRoomService } from "../waiting-room/waiting-room.service";
 import { CreateEventDto } from "./dto/create-event.dto";
 import { CancelEventDto, PostponeEventDto, RejectCancelRequestDto, RequestCancelEventDto } from "./dto/event-lifecycle.dto";
 import { RejectEventDto } from "./dto/reject-event.dto";
@@ -24,6 +24,7 @@ export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly favoritesService: FavoritesService,
+    private readonly waitingRoom: WaitingRoomService,
   ) {}
 
   @Get()
@@ -90,8 +91,10 @@ export class EventsController {
   }
 
   @Get(":id")
-  @UseGuards(WaitingRoomGuard)
   findOne(@Param("id") id: string, @CurrentActor() actor: { userId: string | null; role: Role | null }) {
+    // Readable for everyone even while the event sells through the waiting room (the page shows the "Vào phòng
+    // chờ" button in place of the tickets); its traffic still counts toward switching the queue on automatically.
+    void this.waitingRoom.noteArrival(id);
     return this.eventsService.findVisible(id, actor);
   }
 

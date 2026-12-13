@@ -287,10 +287,22 @@ export interface SeatMapLayout {
 
 export type SeatMapState = Record<string, SeatStatus>;
 
+/** OUT: not in line (never joined, left, or the turn ended) · WAITING: in line · ADMITTED: choosing tickets · SOLD_OUT: was in line, nothing left. */
+export type WaitingRoomState = "OUT" | "WAITING" | "ADMITTED" | "SOLD_OUT";
+
 export interface WaitingRoomStatus {
-  admitted: boolean;
+  /** The event sells through the waiting room. */
+  gated: boolean;
+  /** When the room opens for queueing (2 hours before the sale by default); null = open whenever gated. */
+  opensAt: string | null;
+  salesStartAt: string | null;
+  /** How many buyers may choose tickets at once. */
+  maxActive: number;
+  state: WaitingRoomState;
   position?: number;
   queueLength?: number;
+  etaSeconds?: number | null;
+  turnEndsAt?: string;
 }
 
 export type OrderStatus = "PENDING_PAYMENT" | "PAID" | "TICKET_ISSUED" | "CANCELED" | "EXPIRED";
