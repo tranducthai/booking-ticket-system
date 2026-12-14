@@ -399,14 +399,11 @@ export class EventsService {
   }
 
   /**
-   * The ticket mode stays editable until the event goes on sale. After that buyers' orders
-   * point at its ticket types / seats, so it is fixed — and before that, a held or sold
-   * ticket (e.g. an admin's test purchase) blocks the switch too.
+   * Who may switch follows assertEditable (an organizer until submitting, an admin at any time).
+   * Whatever the status, a held or sold ticket blocks it: buyers' orders and holds point at the
+   * ticket types / seats a switch deletes.
    */
-  private async assertTicketModeChangeable(event: { id: string; status: EventStatus }) {
-    if (event.status === EventStatus.PUBLISHED) {
-      throw new BadRequestException("Sự kiện đã mở bán — không đổi được hình thức bán vé");
-    }
+  private async assertTicketModeChangeable(event: { id: string }) {
     const [tiersTaken, seatsTaken] = await Promise.all([
       this.prisma.ticketType.count({ where: { eventId: event.id, quantitySold: { gt: 0 } } }),
       this.prisma.seat.count({ where: { zone: { seatMap: { eventId: event.id } }, status: { in: [SeatStatus.HELD, SeatStatus.BOOKED] } } }),

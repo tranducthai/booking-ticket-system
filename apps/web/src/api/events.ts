@@ -280,6 +280,14 @@ export const EVENT_STATUS_TONE: Record<EventStatus, "neutral" | "brand" | "succe
 };
 
 /** What to show for an event: an approved one is "Đã công khai" only once it has been made public. */
+/**
+ * An organizer edits an event only while it is a draft or was sent back; from submission on it is
+ * the admin's (event-service auth/manager.ts assertEditable).
+ */
+export function organizerCanEdit(e: { status: EventStatus }): boolean {
+  return e.status === "DRAFT" || e.status === "REJECTED";
+}
+
 export function eventStatusLabel(e: { status: EventStatus; isPublic?: boolean }): string {
   if (e.status === "PUBLISHED") return e.isPublic ? "Đã công khai" : "Nháp"; // approved, waiting to be made public ("Công khai") before it sells
   return EVENT_STATUS_LABEL[e.status];

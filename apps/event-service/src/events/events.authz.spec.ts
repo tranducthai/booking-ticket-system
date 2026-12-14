@@ -83,6 +83,17 @@ describe("EventsService authorization rules", () => {
       await expect(service.update("e1", ORG, { description: "x" })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it("refuses ANY edit by the organizer once the event is submitted for approval", async () => {
+      event.status = "PENDING_APPROVAL";
+      await expect(service.update("e1", ORG, { description: "Thêm thông tin" })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update("e1", ADMIN, { description: "Admin sửa" })).resolves.toMatchObject({ description: "Admin sửa" });
+    });
+
+    it("lets the organizer edit again once the event is rejected", async () => {
+      event.status = "REJECTED";
+      await expect(service.update("e1", ORG, { venueName: "New hall" })).resolves.toMatchObject({ venueName: "New hall" });
+    });
+
     it("lets a draft change anything", async () => {
       await expect(service.update("e1", ORG, { venueName: "New hall" })).resolves.toMatchObject({ venueName: "New hall" });
     });
@@ -125,9 +136,14 @@ describe("EventsService authorization rules", () => {
       expect(prisma.ticketType.deleteMany).not.toHaveBeenCalled();
     });
 
-    it("refuses on a published event, even for an admin", async () => {
+    it("lets an admin switch at any status while nothing is held or sold", async () => {
       event.status = "PUBLISHED";
-      await expect(service.update("e1", ADMIN, { ticketMode: "SEATMAP" as any })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.update("e1", ADMIN, { ticketMode: "SEATMAP" as any })).resolves.toMatchObject({ ticketMode: "SEATMAP" });
+    });
+
+    it("refuses the organizer once the event is submitted", async () => {
+      event.status = "PENDING_APPROVAL";
+      await expect(service.update("e1", ORG, { ticketMode: "SEATMAP" as any })).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 

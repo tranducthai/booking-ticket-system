@@ -5,7 +5,7 @@ import { fetchOrganizers } from "../../api/admin";
 import { authApi } from "../../api/auth";
 import { apiErrorMessage } from "../../api/client";
 import { artistsApi } from "../../api/artists";
-import { eventsApi } from "../../api/events";
+import { eventsApi, organizerCanEdit } from "../../api/events";
 import type { EventItem, EventPrivateInfo, TicketMode } from "../../api/types";
 import { ArtistLineupManager, type ArtistChip } from "../../components/organizer/ArtistLineupManager";
 import { SeatMapDesigner } from "../../components/organizer/SeatMapDesigner";
@@ -250,7 +250,7 @@ export function EventWizardPage({ asAdmin = false }: { asAdmin?: boolean } = {})
   const { data: organizers } = useQuery({ queryKey: ["admin", "organizers"], queryFn: fetchOrganizers, enabled: asAdmin && !id });
   const { data: event } = useQuery({ queryKey: ["event", id], queryFn: () => eventsApi.getById(id!), enabled: !!id });
   // An approved event can only be edited by an admin — send the organizer back to the event page.
-  const lockedForOrganizer = !asAdmin && event?.status === "PUBLISHED";
+  const lockedForOrganizer = !asAdmin && !!event && !organizerCanEdit(event);
   const { data: priv } = useQuery({ queryKey: ["event-private", id], queryFn: () => eventsApi.privateInfo.get(id!), enabled: !!id });
 
   const [form, setForm] = useState<WizardForm>({ ...EMPTY, ownerId: search.get("partner") ?? "" });
@@ -770,9 +770,9 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
   const qc = useQueryClient();
   const [pendingMode, setPendingMode] = useState<TicketMode | null>(null);
   const [modeError, setModeError] = useState<string | null>(null);
-  // Editable until the event goes on sale (event-service EventsService.update refuses after that,
-  // or once any ticket is held or sold).
-  const modeLocked = !!event && (event.status === "PUBLISHED" || event.status === "CANCELED");
+  // The wizard is admin-only once submitted (lockedForOrganizer), and an admin may switch at any
+  // status; event-service still refuses once any ticket is held or sold.
+  const modeLocked = !!event && event.status === "CANCELED";
   const switchMode = useMutation({
     mutationFn: (ticketMode: TicketMode) => eventsApi.update(event!.id, { ticketMode }),
     onSuccess: (_updated, ticketMode) => {
@@ -857,7 +857,6 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
           </div>
         )}
         {modeError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{modeError}</p>}
-        {modeLocked && <p className="text-xs text-ink-400">Sự kiện đã mở bán nên không đổi được hình thức bán vé.</p>}
       </Section>
 
       {!event ? (

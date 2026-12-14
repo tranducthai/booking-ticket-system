@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { apiErrorMessage } from "../../api/client";
 import { bookingApi } from "../../api/booking";
-import { eventStatusLabel, eventsApi } from "../../api/events";
+import { eventStatusLabel, eventsApi, organizerCanEdit } from "../../api/events";
 import type { EventItem } from "../../api/types";
 import { Badge } from "../../components/ui/Badge";
 import { PageSpinner } from "../../components/ui/Spinner";
@@ -88,8 +88,8 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
   });
 
   if (isLoading || !event) return <PageSpinner />;
-  // An approved event is read-only for its organizer: every change (and publishing) is the admin's.
-  const readOnly = !asAdmin && event.status === "PUBLISHED";
+  // From submission on, an event is read-only for its organizer: every change (and publishing) is the admin's.
+  const readOnly = !asAdmin && !organizerCanEdit(event);
 
   return (
     <div className="space-y-6">
