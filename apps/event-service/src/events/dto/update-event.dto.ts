@@ -1,6 +1,7 @@
 import { Transform, Type } from "class-transformer";
-import { IsArray, IsBoolean, IsDate, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from "class-validator";
+import { IsArray, IsBoolean, IsDate, IsEnum, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from "class-validator";
 import { IsAfter, IsFuture, trimString } from "../../common/validators";
+import { TicketMode } from "../../generated/prisma";
 
 export class UpdateEventDto {
   @IsOptional()
@@ -133,4 +134,11 @@ export class UpdateEventDto {
   @Max(99)
   minAge?: number | null;
 
+  /**
+   * Switching discards the old mode's setup (ticket types, showtimes, seat map) — allowed only
+   * before the event is published and while nothing has been held or sold (EventsService.update).
+   */
+  @IsOptional()
+  @IsEnum(TicketMode, { message: "Hình thức bán vé không hợp lệ" })
+  ticketMode?: TicketMode;
 }

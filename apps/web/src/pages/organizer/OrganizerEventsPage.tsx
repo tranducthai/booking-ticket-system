@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { EVENT_STATUS_TONE, eventStatusLabel, eventsApi, type AdminEventRow } from "../../api/events";
+import { EVENT_STATUS_TONE, eventStatusLabel, eventsApi, organizerCanEdit, type AdminEventRow } from "../../api/events";
 import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
@@ -144,8 +144,8 @@ function EventCard({ event: e }: { event: AdminEventRow }) {
   const location = e.isOnline ? "Online Event" : [e.venueName, e.province].filter(Boolean).join(" · ");
   const pct = e.ticketsTotal > 0 ? Math.round((e.ticketsSold / e.ticketsTotal) * 100) : 0;
   const actions = [
-    // An approved event is edited by the admin only.
-    ...(e.status === "PUBLISHED"
+    // Once submitted for approval, an event is edited by the admin only.
+    ...(!organizerCanEdit(e)
       ? []
       : [
           ...(e.ticketMode === "FREE_ENTRY" ? [] : [{ to: `${base}/setup?buoc=2`, label: e.ticketMode === "SEATMAP" ? "Sơ đồ ghế" : "Loại vé" }]),

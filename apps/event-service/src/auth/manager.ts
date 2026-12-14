@@ -17,11 +17,16 @@ export function canManage(organizerId: string, actor: Manager): boolean {
 }
 
 /**
- * Once an event is approved and on sale, only an admin may change it — an organizer edits while it is a
- * draft / waiting for approval / rejected. (Cancelling is a separate flow.) Throws 403 otherwise.
+ * An organizer edits an event only while it is theirs to work on: a draft, or one sent back (REJECTED).
+ * From the moment it is submitted for approval (PENDING_APPROVAL, then PUBLISHED) only an admin may
+ * change it — the admin reviews exactly what was submitted. (Cancelling is a separate flow.) 403 otherwise.
  */
 export function assertEditable(event: { status: string }, actor: Manager): void {
-  if (event.status === "PUBLISHED" && actor.role !== Role.ADMIN) {
+  if (actor.role === Role.ADMIN) return;
+  if (event.status === "PENDING_APPROVAL") {
+    throw new ForbiddenException("Sự kiện đã gửi duyệt — chỉ quản trị viên được chỉnh sửa");
+  }
+  if (event.status === "PUBLISHED") {
     throw new ForbiddenException("Sự kiện đã được duyệt — chỉ quản trị viên được chỉnh sửa");
   }
 }

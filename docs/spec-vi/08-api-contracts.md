@@ -60,7 +60,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | POST | `/events/:id/showtimes` | organizer (owner) / admin | Thêm một hoặc nhiều suất diễn (`items[]`, tuỳ chọn `copyTicketTypesFrom`); chỉ cho sự kiện GENERAL |
 | DELETE | `/showtimes/:id` | organizer (owner) / admin | Xoá suất diễn chưa bán vé |
 | POST | `/events` | organizer | Tạo sự kiện (`status = DRAFT`) |
-| PATCH | `/events/:id` | organizer (owner) / admin | Sửa thông tin sự kiện (admin cũng có thể `POST /events` kèm `organizerId` để tạo thay đối tác). Khi đã `PUBLISHED`, `startTime`/`endTime` và các trường địa điểm (`venueName`, `venueAddress`, `isOnline`, `province`, `ward`, `streetAddress`) bị khoá với ban tổ chức (họ dời ngày bằng dời lịch) và **admin** được sửa trực tiếp |
+| PATCH | `/events/:id` | organizer (owner) / admin | Sửa thông tin sự kiện (admin cũng có thể `POST /events` kèm `organizerId` để tạo thay đối tác). Ban tổ chức chỉ sửa được khi sự kiện là `DRAFT` hoặc `REJECTED`: từ lúc gửi duyệt (`PENDING_APPROVAL`, rồi `PUBLISHED`) route này và mọi tài nguyên con của sự kiện (hạng vé, lịch diễn, sơ đồ ghế, line-up, thông tin riêng) **chỉ admin** được sửa (ban tổ chức nhận 403; họ dời ngày sự kiện đã duyệt bằng dời lịch). `ticketMode` đổi được bởi người có quyền sửa, miễn là chưa có vé nào được giữ hoặc bán; đổi sẽ xoá hạng vé, lịch diễn và sơ đồ ghế của hình thức cũ |
 | POST | `/events/:id/submit` | organizer (owner) | Gửi cho Admin duyệt (`status = PENDING_APPROVAL`) |
 | PATCH | `/events/:id/approve` | admin | Duyệt (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Từ chối kèm lý do (`status = REJECTED`) |

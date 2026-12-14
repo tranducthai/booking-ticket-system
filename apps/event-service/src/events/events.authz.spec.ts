@@ -83,8 +83,67 @@ describe("EventsService authorization rules", () => {
       await expect(service.update("e1", ORG, { description: "x" })).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it("refuses ANY edit by the organizer once the event is submitted for approval", async () => {
+      event.status = "PENDING_APPROVAL";
+      await expect(service.update("e1", ORG, { description: "Thêm thông tin" })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.update("e1", ADMIN, { description: "Admin sửa" })).resolves.toMatchObject({ description: "Admin sửa" });
+    });
+
+    it("lets the organizer edit again once the event is rejected", async () => {
+      event.status = "REJECTED";
+      await expect(service.update("e1", ORG, { venueName: "New hall" })).resolves.toMatchObject({ venueName: "New hall" });
+    });
+
     it("lets a draft change anything", async () => {
       await expect(service.update("e1", ORG, { venueName: "New hall" })).resolves.toMatchObject({ venueName: "New hall" });
+    });
+  });
+
+  describe("changing the ticket mode", () => {
+    let prisma: any;
+    let tiersSold: number;
+    let seatsTaken: number;
+    beforeEach(() => {
+      tiersSold = 0;
+      seatsTaken = 0;
+      prisma = (service as any).prisma;
+      prisma.ticketType = { count: jest.fn(async () => tiersSold), deleteMany: jest.fn(async () => ({ count: 2 })) };
+      prisma.seat = { count: jest.fn(async () => seatsTaken) };
+      prisma.showtime = { deleteMany: jest.fn(async () => ({ count: 1 })) };
+      prisma.seatMap.deleteMany = jest.fn(async () => ({ count: 0 }));
+      prisma.$transaction = jest.fn(async (fn: (tx: any) => unknown) => fn(prisma));
+    });
+
+    it("switches a saved draft and clears the old mode's setup", async () => {
+      await expect(service.update("e1", ORG, { ticketMode: "SEATMAP" as any })).resolves.toMatchObject({ ticketMode: "SEATMAP" });
+      expect(prisma.ticketType.deleteMany).toHaveBeenCalledWith({ where: { eventId: "e1" } });
+      expect(prisma.showtime.deleteMany).toHaveBeenCalledWith({ where: { eventId: "e1" } });
+      expect(prisma.seatMap.deleteMany).toHaveBeenCalledWith({ where: { eventId: "e1" } });
+    });
+
+    it("leaves the setup alone when the same mode is sent again", async () => {
+      await service.update("e1", ORG, { ticketMode: "GENERAL" as any, title: "Tên mới" });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.ticketType.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses once a ticket is held or sold", async () => {
+      tiersSold = 1;
+      await expect(service.update("e1", ORG, { ticketMode: "FREE_ENTRY" as any })).rejects.toBeInstanceOf(BadRequestException);
+      tiersSold = 0;
+      seatsTaken = 3;
+      await expect(service.update("e1", ADMIN, { ticketMode: "SEATMAP" as any })).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.ticketType.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("lets an admin switch at any status while nothing is held or sold", async () => {
+      event.status = "PUBLISHED";
+      await expect(service.update("e1", ADMIN, { ticketMode: "SEATMAP" as any })).resolves.toMatchObject({ ticketMode: "SEATMAP" });
+    });
+
+    it("refuses the organizer once the event is submitted", async () => {
+      event.status = "PENDING_APPROVAL";
+      await expect(service.update("e1", ORG, { ticketMode: "SEATMAP" as any })).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 
