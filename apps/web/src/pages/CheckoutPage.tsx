@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { check } from "../lib/validation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { apiErrorMessage } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -11,16 +11,22 @@ import { Badge } from "../components/ui/Badge";
 import { PageSpinner } from "../components/ui/Spinner";
 import { formatDateTimeRange, formatVnd } from "../lib/format";
 import { tr } from "../i18n";
+import { authApi } from "../api/auth";
+import { BuyerInfoDialog } from "../components/checkout/BuyerInfoDialog";
+import { PaymentMethodPicker, type PaymentMethod } from "../components/checkout/PaymentMethodPicker";
 
-// Ids match GATEWAY_METHODS in payment-service (src/gateway/payment-gateway.interface.ts).
-// "sepay": bank transfer via VietQR, confirmed by SePay's webhook. "paypal": redirect to
-// PayPal (charged in USD at payment-service's fixed PAYPAL_VND_TO_USD_RATE), confirmed when
-// PayPal sends the shopper back (GET /payments/return/paypal captures the order).
-type PaymentMethod = "sepay" | "paypal";
-const PAYMENT_METHODS: { id: PaymentMethod; label: string; hint: string }[] = [
-  { id: "sepay", label: "Chuyển khoản ngân hàng", hint: "Quét mã VietQR bằng ứng dụng ngân hàng" },
-  { id: "paypal", label: "PayPal", hint: "Thẻ quốc tế hoặc ví PayPal (thanh toán bằng USD)" },
-];
+/** The buyer confirmed their details for this order (survives a reload of the checkout page, not a new order). */
+const buyerConfirmedKey = (orderId: string) => `eventpass.checkout.buyer.${orderId}`;
+function readConfirmed(orderId: string): boolean {
+  try {
+    return sessionStorage.getItem(buyerConfirmedKey(orderId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** "0912 345 678" → "••••••5678"; CCCD "001099012345" → "••••••••2345". */
+const masked = (value: string | null | undefined) => (value ? `${"•".repeat(Math.max(0, value.length - 4))}${value.slice(-4)}` : "—");
 
 export function CheckoutPage() {
   const { orderId = "" } = useParams();
@@ -47,6 +53,31 @@ export function CheckoutPage() {
   const [method, setMethod] = useState<PaymentMethod>("sepay");
   const { user } = useAuth();
   const [, forceTick] = useState(0);
+  // Ticket orders: "Xác nhận thông tin người nhận vé" first (BuyerInfoDialog), then payment.
+  const { data: me } = useQuery({ queryKey: ["me"], queryFn: authApi.me, enabled: !!user });
+  const [buyerConfirmed, setBuyerConfirmed] = useState(() => readConfirmed(orderId));
+  const [buyerDialog, setBuyerDialog] = useState(false);
+  const needsBuyerInfo = !!order && order.kind !== "MEMBERSHIP" && order.status === "PENDING_PAYMENT" && !returning && !transferPaymentId;
+
+  // Opens by itself once per visit; saving the details refreshes `me`, which must not reopen it.
+  const autoOpened = useRef(false);
+  const meLoaded = !!me;
+  useEffect(() => {
+    if (needsBuyerInfo && meLoaded && !buyerConfirmed && !autoOpened.current) {
+      autoOpened.current = true;
+      setBuyerDialog(true);
+    }
+  }, [needsBuyerInfo, meLoaded, buyerConfirmed]);
+
+  const confirmBuyer = () => {
+    setBuyerConfirmed(true);
+    setBuyerDialog(false);
+    try {
+      sessionStorage.setItem(buyerConfirmedKey(orderId), "1");
+    } catch {
+      /* the dialog just opens again after a reload */
+    }
+  };
 
   useEffect(() => {
     const t = setInterval(() => forceTick((n) => n + 1), 1000);
@@ -163,6 +194,7 @@ export function CheckoutPage() {
   }
 
   const free = Number(order.totalAmount) === 0;
+  const readyToPay = isMembership || buyerConfirmed;
   // One line per ticket type and price: "VIP × 2".
   const lines = new Map<string, { label: string; quantity: number; amount: number }>();
   for (const item of order.items) {
@@ -198,11 +230,47 @@ export function CheckoutPage() {
         <div className="mt-5 max-w-3xl">
           <div className="space-y-4">
             <section className="card p-5">
-              <h3 className="font-bold text-brand-600">{tr("Thông tin nhận vé")}</h3>
-              <p className="mt-2 text-sm text-ink-700">
-                {isMembership ? tr("Thẻ thành viên được kích hoạt ngay trên tài khoản") : <>{tr("Sau khi thanh toán, vé điện tử sẽ được hiển thị trong mục")}{" "}<strong>{tr("\"Vé của tôi\"")}</strong>{" "}{tr("của tài khoản")}</>}{" "}
-                <span className="font-semibold text-ink-900">{user?.email}</span>
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-bold text-brand-600">{tr("Thông tin nhận vé")}</h3>
+                {!isMembership && me && (
+                  <button type="button" onClick={() => setBuyerDialog(true)} className="text-sm font-semibold text-brand-600 hover:underline">
+                    {buyerConfirmed ? tr("Sửa") : tr("Xác nhận thông tin")}
+                  </button>
+                )}
+              </div>
+              {isMembership ? (
+                <p className="mt-2 text-sm text-ink-700">
+                  {tr("Thẻ thành viên được kích hoạt ngay trên tài khoản")}{" "}
+                  <span className="font-semibold text-ink-900">{user?.email}</span>
+                </p>
+              ) : (
+                <>
+                  {me && (
+                    <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                      <div>
+                        <dt className="text-xs text-ink-500">{tr("Họ và tên")}</dt>
+                        <dd className="font-semibold text-ink-900">{me.fullName}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-500">{tr("Số điện thoại")}</dt>
+                        <dd className="font-semibold text-ink-900">{me.phone ? me.phone.replace(/^\+84/, "0") : "—"}</dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-xs text-ink-500">{tr("Email nhận vé")}</dt>
+                        <dd className="truncate font-semibold text-ink-900">{me.email}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-500">{tr("Số CCCD")}</dt>
+                        <dd className="font-semibold tabular-nums text-ink-900">{masked(me.nationalId)}</dd>
+                      </div>
+                    </dl>
+                  )}
+                  <p className="mt-3 text-sm text-ink-600">
+                    {tr("Sau khi thanh toán, vé điện tử sẽ được hiển thị trong mục")}{" "}<strong>{tr("\"Vé của tôi\"")}</strong>{" "}{tr("và gửi tới email trên.")}
+                  </p>
+                  {!buyerConfirmed && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{tr("Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.")}</p>}
+                </>
+              )}
             </section>
 
             <section className="card p-5">
@@ -274,35 +342,16 @@ export function CheckoutPage() {
                 </span>
               </label>
 
-              {!free && (
-                <div className="mt-4 space-y-2" role="radiogroup" aria-label={tr("Phương thức thanh toán")}>
-                  <p className="text-sm font-bold text-ink-900">{tr("Phương thức thanh toán")}</p>
-                  {PAYMENT_METHODS.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={method === m.id}
-                      onClick={() => setMethod(m.id)}
-                      className={`w-full rounded-xl border-2 px-3 py-2.5 text-left transition-colors ${
-                        method === m.id ? "border-brand-500 bg-brand-50" : "border-ink-100 hover:border-ink-200"
-                      }`}
-                    >
-                      <span className={`block text-sm font-bold ${method === m.id ? "text-brand-700" : "text-ink-800"}`}>{tr(m.label)}</span>
-                      <span className="mt-0.5 block text-xs text-ink-500">{tr(m.hint)}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              {!free && <PaymentMethodPicker value={method} onChange={setMethod} />}
 
               {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
               {free ? (
-                <button onClick={() => freeMutation.mutate()} disabled={!agreed || freeMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
+                <button onClick={() => freeMutation.mutate()} disabled={!agreed || !readyToPay || freeMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
                   {freeMutation.isPending ? tr("Đang xác nhận...") : tr("Xác nhận đăng ký (miễn phí)")}
                 </button>
               ) : (
-                <button onClick={() => payMutation.mutate()} disabled={!agreed || payMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
+                <button onClick={() => payMutation.mutate()} disabled={!agreed || !readyToPay || payMutation.isPending} className="btn-primary mt-4 w-full py-3 text-base">
                   {method === "paypal"
                     ? payMutation.isPending
                       ? tr("Đang chuyển sang PayPal...")
@@ -316,6 +365,9 @@ export function CheckoutPage() {
           </div>
         </div>
       </div>
+      {buyerDialog && me && !isMembership && (
+        <BuyerInfoDialog me={me} onConfirmed={confirmBuyer} onClose={() => setBuyerDialog(false)} />
+      )}
     </div>
   );
 }

@@ -522,7 +522,6 @@
   "cá nhân, tổ chức đăng tải và chịu trách nhiệm tổ chức sự kiện.": "the individual or organization that publishes an event and is responsible for running it.",
   "còn {{v0}} vé": "{{v0}} left",
   "của nền tảng.": "of the platform.",
-  "của tài khoản": "of your account",
   "ghế": "seats",
   "giá vé": "off tickets",
   "giờ": "hours",
@@ -853,5 +852,13 @@
   "10.5 Chuyển giao quyền và nghĩa vụ": "10.5 Assignment",
   "Bạn không được chuyển giao quyền và nghĩa vụ theo điều khoản này cho người khác khi chưa được EventPass đồng ý bằng văn bản. EventPass có thể chuyển giao quyền và nghĩa vụ của mình cho bên thứ ba, với điều kiện quyền lợi của bạn theo điều khoản này không bị ảnh hưởng.": "You may not assign your rights and obligations under these terms without EventPass's written consent. EventPass may assign its rights and obligations to a third party, provided your rights under these terms are not affected.",
   "11. Liên hệ": "11. Contact",
-  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "For any questions about these terms, please contact:"
+  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "For any questions about these terms, please contact:",
+  "Không thể lưu thông tin.": "Couldn't save your details.",
+  "Xác nhận thông tin người nhận vé": "Confirm ticket holder details",
+  "Email nhận vé": "Email for tickets",
+  "Xác nhận thông tin": "Confirm details",
+  "Chuyển khoản ngân hàng (VietQR)": "Bank transfer (VietQR)",
+  "Sửa": "Edit",
+  "và gửi tới email trên.": "and are sent to the email above.",
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "Please confirm the ticket holder details before paying."
 }

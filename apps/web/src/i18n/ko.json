@@ -524,7 +524,6 @@
   "cá nhân, tổ chức đăng tải và chịu trách nhiệm tổ chức sự kiện.": "이벤트를 게시하고 그 운영에 책임을 지는 개인 또는 단체.",
   "còn {{v0}} vé": "{{v0}}매 남음",
   "của nền tảng.": "(본 플랫폼).",
-  "của tài khoản": "(이용자 계정)",
   "ghế": "석",
   "giá vé": "티켓 할인",
   "giờ": "시간",
@@ -856,5 +855,13 @@
   "10.5 Chuyển giao quyền và nghĩa vụ": "10.5 권리 및 의무의 양도",
   "Bạn không được chuyển giao quyền và nghĩa vụ theo điều khoản này cho người khác khi chưa được EventPass đồng ý bằng văn bản. EventPass có thể chuyển giao quyền và nghĩa vụ của mình cho bên thứ ba, với điều kiện quyền lợi của bạn theo điều khoản này không bị ảnh hưởng.": "이용자는 EventPass의 서면 동의 없이 이 약관에 따른 권리와 의무를 타인에게 양도할 수 없습니다. EventPass는 이 약관에 따른 이용자의 권리가 침해되지 않는 범위에서 그 권리와 의무를 제3자에게 양도할 수 있습니다.",
   "11. Liên hệ": "11. 문의",
-  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "이 약관에 관한 문의는 아래로 연락해 주세요:"
+  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "이 약관에 관한 문의는 아래로 연락해 주세요:",
+  "Không thể lưu thông tin.": "정보를 저장할 수 없습니다.",
+  "Xác nhận thông tin người nhận vé": "티켓 수령인 정보 확인",
+  "Email nhận vé": "티켓 수신 이메일",
+  "Xác nhận thông tin": "정보 확인",
+  "Chuyển khoản ngân hàng (VietQR)": "계좌이체(VietQR)",
+  "Sửa": "수정",
+  "và gửi tới email trên.": ". 위 이메일로도 발송됩니다.",
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "결제 전에 티켓 수령인 정보를 확인해 주세요."
 }

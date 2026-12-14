@@ -524,7 +524,6 @@
   "cá nhân, tổ chức đăng tải và chịu trách nhiệm tổ chức sự kiện.": "イベントを掲載し、その運営に責任を負う個人または団体。",
   "còn {{v0}} vé": "残り {{v0}}",
   "của nền tảng.": "（本プラットフォーム）。",
-  "của tài khoản": "（お客様のアカウント）",
   "ghế": "席",
   "giá vé": "チケット割引",
   "giờ": "時間",
@@ -856,5 +855,13 @@
   "10.5 Chuyển giao quyền và nghĩa vụ": "10.5 権利義務の譲渡",
   "Bạn không được chuyển giao quyền và nghĩa vụ theo điều khoản này cho người khác khi chưa được EventPass đồng ý bằng văn bản. EventPass có thể chuyển giao quyền và nghĩa vụ của mình cho bên thứ ba, với điều kiện quyền lợi của bạn theo điều khoản này không bị ảnh hưởng.": "お客様は、EventPass の書面による同意なく、本規約に基づく権利義務を他者に譲渡することはできません。EventPass は、本規約に基づくお客様の権利が損なわれない限り、その権利義務を第三者に譲渡できます。",
   "11. Liên hệ": "11. お問い合わせ",
-  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "本規約に関するご質問は、以下までお問い合わせください："
+  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "本規約に関するご質問は、以下までお問い合わせください：",
+  "Không thể lưu thông tin.": "情報を保存できませんでした。",
+  "Xác nhận thông tin người nhận vé": "チケット受取人情報の確認",
+  "Email nhận vé": "チケット受取メール",
+  "Xác nhận thông tin": "情報を確認",
+  "Chuyển khoản ngân hàng (VietQR)": "銀行振込（VietQR）",
+  "Sửa": "編集",
+  "và gửi tới email trên.": "。上記のメールアドレスにも送信されます。",
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "お支払いの前にチケット受取人情報を確認してください。"
 }

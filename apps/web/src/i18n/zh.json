@@ -524,7 +524,6 @@
   "cá nhân, tổ chức đăng tải và chịu trách nhiệm tổ chức sự kiện.": "发布活动并负责其运营的个人或组织。",
   "còn {{v0}} vé": "剩余 {{v0}}",
   "của nền tảng.": "（本平台）。",
-  "của tài khoản": "您的账户",
   "ghế": "座位",
   "giá vé": "门票优惠",
   "giờ": "小时",
@@ -856,5 +855,13 @@
   "10.5 Chuyển giao quyền và nghĩa vụ": "10.5 权利义务转让",
   "Bạn không được chuyển giao quyền và nghĩa vụ theo điều khoản này cho người khác khi chưa được EventPass đồng ý bằng văn bản. EventPass có thể chuyển giao quyền và nghĩa vụ của mình cho bên thứ ba, với điều kiện quyền lợi của bạn theo điều khoản này không bị ảnh hưởng.": "未经 EventPass 书面同意，您不得将本条款下的权利和义务转让给他人。EventPass 可将其权利和义务转让给第三方，但不得影响您在本条款下的权益。",
   "11. Liên hệ": "11. 联系方式",
-  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "如对本条款有任何疑问，请联系："
+  "Mọi thắc mắc về điều khoản này, vui lòng liên hệ:": "如对本条款有任何疑问，请联系：",
+  "Không thể lưu thông tin.": "无法保存信息。",
+  "Xác nhận thông tin người nhận vé": "确认收票人信息",
+  "Email nhận vé": "收票邮箱",
+  "Xác nhận thông tin": "确认信息",
+  "Chuyển khoản ngân hàng (VietQR)": "银行转账（VietQR）",
+  "Sửa": "修改",
+  "và gửi tới email trên.": "中，并发送到上述邮箱。",
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "请在付款前确认收票人信息。"
 }
