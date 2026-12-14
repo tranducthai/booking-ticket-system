@@ -66,7 +66,6 @@ export function BuyerInfoDialog({ me, onConfirmed, onClose }: { me: User; onConf
         <h2 id="buyer-info-title" className="text-xl">
           {tr("Xác nhận thông tin người nhận vé")}
         </h2>
-        <p className="mt-1 text-sm text-ink-500">{tr("Thông tin lấy từ tài khoản của bạn. Chỉnh sửa ở đây sẽ được lưu vào hồ sơ.")}</p>
 
         <div className="mt-5 space-y-4">
           <div>
@@ -125,11 +124,7 @@ export function BuyerInfoDialog({ me, onConfirmed, onClose }: { me: User; onConf
               value={form.nationalId}
               onChange={(e) => setForm({ ...form, nationalId: e.target.value.replace(/\D/g, "") })}
               className="input"
-              aria-describedby="buyer-cccd-hint"
             />
-            <p id="buyer-cccd-hint" className="mt-1 text-xs text-ink-400">
-              {tr("Số CCCD được in vào mã QR trên vé để đối chiếu khi vào cổng.")}
-            </p>
           </div>
         </div>
 
