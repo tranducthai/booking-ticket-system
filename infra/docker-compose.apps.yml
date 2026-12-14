@@ -77,9 +77,10 @@ services:
     environment:
       <<: *internal-urls
       DATABASE_URL: postgresql://user:password@postgres-event:5432/event_db
-      MEDIA_LOCAL_READ_DIR: /data/legacy-uploads
-    # Images uploaded before Supabase was configured (URLs still in the DB).
-    volumes: ["../apps/event-service/uploads:/data/legacy-uploads:ro"]
+      MEDIA_LOCAL_READ_DIR: /data/uploads
+    # Locally stored images (URLs in the DB under /event/media/files). Writable:
+    # with MEDIA_STORAGE=local (set in docker-compose.prod.yml) uploads go here.
+    volumes: ["../apps/event-service/uploads:/data/uploads"]
     ports: ["3002:3002"]
 
   booking-service:
