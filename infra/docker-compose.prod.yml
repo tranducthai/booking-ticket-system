@@ -78,6 +78,14 @@ services:
   event-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-event-service:${IMAGE_TAG:-latest}
     ports: !reset []
+    environment:
+      # Uploaded images go to this server's disk (apps/event-service/uploads,
+      # mounted in docker-compose.apps.yml), not Supabase. The web containers'
+      # nginx serves them from the same directory; the DB keeps the relative
+      # /event/media/files/... URL, so they work on every site's origin.
+      MEDIA_STORAGE: local
+      MEDIA_LOCAL_DIR: /data/uploads
+      MEDIA_LOCAL_BASE_URL: /event/media/files
 
   booking-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-booking-service:${IMAGE_TAG:-latest}

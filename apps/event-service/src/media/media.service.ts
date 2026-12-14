@@ -25,8 +25,14 @@ export interface UploadedImageFile {
  *
  * Without Supabase credentials a non-production run falls back to files on
  * the local disk (`uploads/`, served by MediaController.file()) so image
- * upload works in development. Never in production: an app host's disk is
- * ephemeral, so there it stays "disabled" until storage is configured.
+ * upload works in development. Production only does that when asked to with
+ * MEDIA_STORAGE=local — on a host whose disk persists (the self-hosted
+ * server: a bind-mounted directory, also served by apps/web's nginx); on an
+ * app platform with an ephemeral disk the uploads would vanish on redeploy,
+ * so there it stays "disabled" until Supabase is configured.
+ *
+ * MEDIA_STORAGE: "local" (disk, even in production) | "supabase" | unset =
+ * Supabase when its credentials are set, else disk outside production.
  */
 @Injectable()
 export class MediaService implements OnModuleInit {
@@ -38,9 +44,12 @@ export class MediaService implements OnModuleInit {
   private readonly legacyReadDir: string | null;
 
   constructor(config: ConfigService) {
-    this.storage = SupabaseStorage.fromEnv((k) => config.get<string>(k));
+    const mode = config.get<string>("MEDIA_STORAGE");
+    if (mode && mode !== "local" && mode !== "supabase") throw new Error(`MEDIA_STORAGE must be "local" or "supabase", got "${mode}"`);
+    this.storage = mode === "local" ? null : SupabaseStorage.fromEnv((k) => config.get<string>(k));
     this.bucket = config.get<string>("SUPABASE_MEDIA_BUCKET") ?? "media";
-    this.localDir = !this.storage && process.env.NODE_ENV !== "production" ? join(process.cwd(), "uploads") : null;
+    const diskAllowed = mode === "local" || (!this.storage && process.env.NODE_ENV !== "production");
+    this.localDir = diskAllowed ? (config.get<string>("MEDIA_LOCAL_DIR") || join(process.cwd(), "uploads")) : null;
     // Public URL prefix of GET /media/files (through the api-gateway in dev).
     this.localBaseUrl = (config.get<string>("MEDIA_LOCAL_BASE_URL") ?? "http://localhost:4000/event/media/files").replace(/\/$/, "");
     // Opt-in, read-only: keeps serving images stored by the local-disk
@@ -49,7 +58,7 @@ export class MediaService implements OnModuleInit {
     this.legacyReadDir = config.get<string>("MEDIA_LOCAL_READ_DIR") || null;
   }
 
-  /** Absolute directory the local fallback writes to (null when Supabase is used or in production). */
+  /** Absolute directory uploads are written to (null when Supabase is used, or in production without MEDIA_STORAGE=local). */
   get localRoot(): string | null {
     return this.localDir;
   }
@@ -61,11 +70,8 @@ export class MediaService implements OnModuleInit {
 
   async onModuleInit() {
     if (!this.storage) {
-      this.logger.warn(
-        this.localDir
-          ? `SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — storing uploads on local disk (${this.localDir}), development only`
-          : "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — image upload disabled (pasting URLs still works)",
-      );
+      if (this.localDir) this.logger.log(`Storing uploads on local disk (${this.localDir}) — URLs under ${this.localBaseUrl}`);
+      else this.logger.warn("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY not set — image upload disabled (pasting URLs still works)");
       return;
     }
     try {
