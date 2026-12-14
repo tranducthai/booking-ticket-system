@@ -7,9 +7,9 @@ import {
   EXCHANGES,
   ROUTING_KEYS,
 } from "@booking-ticket-system/event-contracts";
-import { EventStatus, Prisma } from "../generated/prisma";
+import { EventStatus, Prisma, SeatStatus } from "../generated/prisma";
 import { Role } from "../auth/role";
-import { eventCacheKey, searchCacheKey } from "../common/redis-keys";
+import { eventCacheKey, searchCacheKey, seatMapLayoutKey, seatMapStateKey } from "../common/redis-keys";
 import { SingleFlight } from "../common/single-flight";
 import { PrismaService } from "../prisma/prisma.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
@@ -375,16 +375,45 @@ export class EventsService {
     if (rest.startTime !== undefined || rest.endTime !== undefined || rest.salesEndTime !== undefined) {
       assertEventSchedule(rest.startTime ?? event.startTime, rest.endTime ?? event.endTime, rest.salesEndTime ?? event.salesEndTime ?? undefined);
     }
-    const updated = await this.prisma.event.update({
-      where: { id },
-      data: {
-        ...rest,
-        // A new start date means the T-24h reminder has to fire again.
-        ...(rest.startTime !== undefined && rest.startTime.getTime() !== event.startTime.getTime() ? { reminderSentAt: null } : {}),
-      },
-    });
+    const modeChange = rest.ticketMode !== undefined && rest.ticketMode !== event.ticketMode;
+    if (modeChange) await this.assertTicketModeChangeable(event);
+    else delete rest.ticketMode;
+    const data = {
+      ...rest,
+      // A new start date means the T-24h reminder has to fire again.
+      ...(rest.startTime !== undefined && rest.startTime.getTime() !== event.startTime.getTime() ? { reminderSentAt: null } : {}),
+    };
+    const updated = modeChange
+      ? await this.prisma.$transaction(async (tx) => {
+          // The old mode's setup means nothing under the new one: GENERAL tiers/showtimes, or the
+          // SEATMAP hall (its zones and seats cascade; standing-zone tiers are ticket types too).
+          await tx.ticketType.deleteMany({ where: { eventId: id } });
+          await tx.showtime.deleteMany({ where: { eventId: id } });
+          await tx.seatMap.deleteMany({ where: { eventId: id } });
+          return tx.event.update({ where: { id }, data });
+        })
+      : await this.prisma.event.update({ where: { id }, data });
+    if (modeChange) await this.redis.del(seatMapLayoutKey(id), seatMapStateKey(id)).catch(() => undefined);
     await this.bustEventCache(id);
     return updated;
+  }
+
+  /**
+   * The ticket mode stays editable until the event goes on sale. After that buyers' orders
+   * point at its ticket types / seats, so it is fixed — and before that, a held or sold
+   * ticket (e.g. an admin's test purchase) blocks the switch too.
+   */
+  private async assertTicketModeChangeable(event: { id: string; status: EventStatus }) {
+    if (event.status === EventStatus.PUBLISHED) {
+      throw new BadRequestException("Sự kiện đã mở bán — không đổi được hình thức bán vé");
+    }
+    const [tiersTaken, seatsTaken] = await Promise.all([
+      this.prisma.ticketType.count({ where: { eventId: event.id, quantitySold: { gt: 0 } } }),
+      this.prisma.seat.count({ where: { zone: { seatMap: { eventId: event.id } }, status: { in: [SeatStatus.HELD, SeatStatus.BOOKED] } } }),
+    ]);
+    if (tiersTaken + seatsTaken > 0) {
+      throw new BadRequestException("Sự kiện đã có vé được giữ hoặc đã bán — không đổi được hình thức bán vé");
+    }
   }
 
   async submit(id: string, organizerId: string) {

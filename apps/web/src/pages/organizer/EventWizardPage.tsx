@@ -759,7 +759,42 @@ const MODE_LABEL: Record<TicketMode, [string, string]> = {
   FREE_ENTRY: ["Vào cửa tự do", "Miễn phí, không cần vé hay đăng ký — trang sự kiện chỉ hiển thị thông tin."],
 };
 
+/** What switching away from a mode deletes (EventsService.update). */
+const SETUP_LABEL: Record<TicketMode, string> = {
+  GENERAL: "các hạng vé và lịch diễn",
+  SEATMAP: "sơ đồ ghế",
+  FREE_ENTRY: "thiết lập",
+};
+
 function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetForm; event?: EventItem; hasShowtimes: boolean }) {
+  const qc = useQueryClient();
+  const [pendingMode, setPendingMode] = useState<TicketMode | null>(null);
+  const [modeError, setModeError] = useState<string | null>(null);
+  // Editable until the event goes on sale (event-service EventsService.update refuses after that,
+  // or once any ticket is held or sold).
+  const modeLocked = !!event && (event.status === "PUBLISHED" || event.status === "CANCELED");
+  const switchMode = useMutation({
+    mutationFn: (ticketMode: TicketMode) => eventsApi.update(event!.id, { ticketMode }),
+    onSuccess: (_updated, ticketMode) => {
+      set({ ticketMode });
+      setPendingMode(null);
+      setModeError(null);
+      void qc.invalidateQueries({ queryKey: ["event", event!.id] });
+      void qc.removeQueries({ queryKey: ["seat-map-layout", event!.id] });
+    },
+    onError: (err) => setModeError(apiErrorMessage(err, "Không đổi được hình thức bán vé.")),
+  });
+  const hasSetup = (e: EventItem) =>
+    e.ticketMode === "SEATMAP" || (e.ticketMode === "GENERAL" && ((e.ticketTypes?.length ?? 0) > 0 || (e.showtimes?.length ?? 0) > 0));
+  const pickMode = (mode: TicketMode) => {
+    setModeError(null);
+    // Not saved yet: just a choice in the form.
+    if (!event) return set({ ticketMode: mode });
+    if (mode === event.ticketMode) return setPendingMode(null);
+    // Nothing set up for the current mode → switch straight away; otherwise confirm the wipe first.
+    if (hasSetup(event)) setPendingMode(mode);
+    else switchMode.mutate(mode);
+  };
   return (
     <>
       <Section title="Thời gian">
@@ -794,18 +829,35 @@ function Step2({ form, set, event, hasShowtimes }: { form: WizardForm; set: SetF
             <button
               type="button"
               key={mode}
-              disabled={!!event}
-              onClick={() => set({ ticketMode: mode })}
+              disabled={modeLocked || switchMode.isPending}
+              aria-pressed={form.ticketMode === mode}
+              onClick={() => pickMode(mode)}
               className={`rounded-xl border-2 px-4 py-3 text-left text-sm font-semibold transition-colors disabled:cursor-default ${
-                form.ticketMode === mode ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-100 text-ink-600"
-              } ${event && form.ticketMode !== mode ? "opacity-40" : ""}`}
+                form.ticketMode === mode ? "border-brand-500 bg-brand-50 text-brand-700" : "border-ink-100 text-ink-600 hover:border-ink-200"
+              } ${modeLocked && form.ticketMode !== mode ? "opacity-40" : ""}`}
             >
               {MODE_LABEL[mode][0]}
               <p className="mt-0.5 text-xs font-normal text-ink-400">{MODE_LABEL[mode][1]}</p>
             </button>
           ))}
         </div>
-        {event && <p className="text-xs text-ink-400">Hình thức bán vé được chọn khi tạo sự kiện và không đổi được.</p>}
+        {pendingMode && event && (
+          <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p>
+              Đổi sang <strong>{MODE_LABEL[pendingMode][0]}</strong> sẽ xóa {SETUP_LABEL[event.ticketMode]} đã tạo cho sự kiện này.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" className="btn-primary px-4 py-1.5 text-sm" disabled={switchMode.isPending} onClick={() => switchMode.mutate(pendingMode)}>
+                {switchMode.isPending ? "Đang đổi…" : "Đổi hình thức"}
+              </button>
+              <button type="button" className="btn-secondary px-4 py-1.5 text-sm" disabled={switchMode.isPending} onClick={() => setPendingMode(null)}>
+                Giữ nguyên
+              </button>
+            </div>
+          </div>
+        )}
+        {modeError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{modeError}</p>}
+        {modeLocked && <p className="text-xs text-ink-400">Sự kiện đã mở bán nên không đổi được hình thức bán vé.</p>}
       </Section>
 
       {!event ? (
