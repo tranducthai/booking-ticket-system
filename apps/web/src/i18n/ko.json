@@ -609,7 +609,6 @@
   "cá nhân, tổ chức đăng tải và chịu trách nhiệm tổ chức sự kiện.": "이벤트를 게시하고 그 운영에 책임을 지는 개인 또는 단체.",
   "còn {{v0}} vé": "{{v0}}매 남음",
   "của nền tảng.": "(본 플랫폼).",
-  "của tài khoản": "(이용자 계정)",
   "ghế": "석",
   "giá vé": "티켓 할인",
   "giờ": "시간",
@@ -813,5 +812,16 @@
   "Sự kiện đã bán hết vé": "이 이벤트는 매진되었습니다",
   "Hàng chờ đã đóng.": "대기열이 마감되었습니다.",
   "Xem sự kiện khác": "다른 이벤트 보기",
-  "Không thể vào phòng chờ — vui lòng thử lại.": "대기실에 입장할 수 없습니다 — 다시 시도해 주세요."
+  "Không thể vào phòng chờ — vui lòng thử lại.": "대기실에 입장할 수 없습니다 — 다시 시도해 주세요.",
+  "Không thể lưu thông tin.": "정보를 저장할 수 없습니다.",
+  "Xác nhận thông tin người nhận vé": "티켓 수령인 정보 확인",
+  "Thông tin lấy từ tài khoản của bạn. Chỉnh sửa ở đây sẽ được lưu vào hồ sơ.": "계정의 정보를 불러왔습니다. 여기서 수정한 내용은 프로필에 저장됩니다.",
+  "Email nhận vé": "티켓 수신 이메일",
+  "Vé điện tử được gửi tới email tài khoản. Muốn đổi email, vào": "전자 티켓은 계정 이메일로 발송됩니다. 이메일을 바꾸려면 다음으로 이동하세요:",
+  "Số CCCD được in vào mã QR trên vé để đối chiếu khi vào cổng.": "CCCD 번호는 티켓 QR 코드에 기록되어 입장 시 신원 확인에 사용됩니다.",
+  "Xác nhận thông tin": "정보 확인",
+  "Chuyển khoản ngân hàng (VietQR)": "계좌이체(VietQR)",
+  "Sửa": "수정",
+  "và gửi tới email trên.": ". 위 이메일로도 발송됩니다.",
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "결제 전에 티켓 수령인 정보를 확인해 주세요."
 }

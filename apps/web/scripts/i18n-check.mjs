@@ -21,7 +21,7 @@ const src = path.join(root, "src");
 /** The buyers' site: translated. Organizer / admin / checker screens stay Vietnamese. */
 const BUYER = [
   /^pages\/[^/]+\.tsx$/,
-  /^components\/(account|artists|auth|events|home|layout|notifications|seatmap|tickets|ui)\//,
+  /^components\/(account|artists|auth|checkout|events|home|layout|notifications|seatmap|tickets|ui)\//,
   /^(hooks|auth)\//,
   /^lib\/(validation|orderTickets|saleWindow|notEnded)\.ts$/,
   /^api\/(booking|tickets|client)\.ts$/,
