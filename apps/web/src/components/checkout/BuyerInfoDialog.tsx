@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { authApi } from "../../api/auth";
 import { apiErrorMessage } from "../../api/client";
 import type { User } from "../../api/types";
@@ -103,14 +102,7 @@ export function BuyerInfoDialog({ me, onConfirmed, onClose }: { me: User; onConf
             <label className="label" htmlFor="buyer-email">
               {tr("Email nhận vé")}
             </label>
-            <input id="buyer-email" readOnly value={me.email} className="input bg-ink-50 text-ink-500" aria-describedby="buyer-email-hint" />
-            <p id="buyer-email-hint" className="mt-1 text-xs text-ink-400">
-              {tr("Vé điện tử được gửi tới email tài khoản. Muốn đổi email, vào")}{" "}
-              <Link to="/profile" target="_blank" className="font-semibold text-brand-600 hover:underline">
-                {tr("Hồ sơ")}
-              </Link>
-              .
-            </p>
+            <input id="buyer-email" readOnly value={me.email} className="input bg-ink-50 text-ink-500" />
           </div>
           <div>
             <label className="label" htmlFor="buyer-cccd">
