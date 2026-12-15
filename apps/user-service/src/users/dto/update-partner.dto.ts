@@ -1,6 +1,6 @@
 import { Transform } from "class-transformer";
-import { IsOptional, IsString, IsUrl, Length, Matches, MaxLength, ValidateIf } from "class-validator";
-import { normalizePhone, normalizeText, VN_PHONE, VN_PHONE_MESSAGE } from "../../common/validators";
+import { IsOptional, IsString, Length, Matches, MaxLength, ValidateIf } from "class-validator";
+import { normalizePhone, normalizeText, VN_PHONE, VN_PHONE_MESSAGE, IsImageUrl } from "../../common/validators";
 
 /** PATCH /users/:id/partner — an admin edits a partner organizer's contact info. The email is the login and stays as it is. */
 export class UpdatePartnerDto {
@@ -17,7 +17,7 @@ export class UpdatePartnerDto {
   phone?: string | null;
 
   @IsOptional()
-  @IsUrl({ require_tld: false }) // require_tld: false so http://localhost:*/... image URLs still work in local dev
+  @IsImageUrl({ message: "Ảnh đại diện không hợp lệ" })
   avatarUrl?: string;
 
   @IsOptional()

@@ -1,4 +1,4 @@
-import { registerDecorator, ValidationArguments, ValidationOptions } from "class-validator";
+import { registerDecorator, ValidationArguments, ValidationOptions, isURL } from "class-validator";
 
 /**
  * Cross-field / time checks shared by the event DTOs. class-validator only
@@ -54,3 +54,27 @@ export const trimString = ({ value }: { value: unknown }) => (typeof value === "
 
 export const MAX_EVENT_DAYS = 90;
 export const MAX_PRICE = 1_000_000_000;
+
+/**
+ * An image URL: absolute http(s) (Supabase CDN, http://localhost:* in dev) or a path on this system's own
+ * media store — `/event/media/files/...`. In production event-service stores uploads on the server's disk
+ * and hands back that relative path on purpose, so the same image works on every site's origin
+ * (infra/docker-compose.prod.yml MEDIA_LOCAL_BASE_URL); a plain @IsUrl refused it.
+ */
+export const MEDIA_PATH = /^\/event\/media\/files\/[A-Za-z0-9._\-/]+$/;
+
+export function IsImageUrl(options?: ValidationOptions) {
+  return (object: object, propertyName: string) =>
+    registerDecorator({
+      name: "isImageUrl",
+      target: object.constructor,
+      propertyName,
+      options: { message: "Đường dẫn ảnh không hợp lệ", ...options },
+      validator: {
+        validate: (value: unknown) =>
+          typeof value === "string" &&
+          value.length <= 2048 &&
+          ((MEDIA_PATH.test(value) && !value.includes("..")) || isURL(value, { require_tld: false, require_protocol: true, protocols: ["http", "https"] })),
+      },
+    });
+}
