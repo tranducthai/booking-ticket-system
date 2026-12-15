@@ -1,3 +1,4 @@
+import { formatDateTime } from "./format";
 import type { PromotionBadge, PublicPromotion } from "../api/types";
 
 /**
@@ -54,4 +55,17 @@ export function promoPrice(
 /** What one ticket costs after the best promotion (its list price when none applies). */
 export function unitPrice(promotions: PublicPromotion[] | undefined, target: { ticketTypeId?: string | null; seatZoneId?: string | null }, price: number): number {
   return promoPrice(promotions, target, price)?.price ?? price;
+}
+
+/** Admin view: whether a promotion is taking money off right now, and if not, why. */
+export function promotionStatus(
+  p: { isActive: boolean; startsAt: string | null; endsAt: string | null; event: { status: string; isPublic: boolean } },
+  now: number,
+): { tone: "success" | "warning" | "neutral" | "brand"; label: string } {
+  if (!p.isActive) return { tone: "neutral", label: "Đã tắt" };
+  if (p.endsAt && new Date(p.endsAt).getTime() <= now) return { tone: "neutral", label: "Đã kết thúc" };
+  if (p.event.status === "CANCELED") return { tone: "neutral", label: "Sự kiện đã hủy" };
+  if (p.event.status !== "PUBLISHED" || !p.event.isPublic) return { tone: "warning", label: "Chưa áp dụng — sự kiện chưa công khai" };
+  if (p.startsAt && new Date(p.startsAt).getTime() > now) return { tone: "brand", label: `Bắt đầu ${formatDateTime(p.startsAt)}` };
+  return { tone: "success", label: "Đang áp dụng" };
 }
