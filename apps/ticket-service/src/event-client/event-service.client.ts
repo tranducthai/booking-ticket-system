@@ -1,6 +1,16 @@
 import { BadGatewayException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 
+export interface GateEvent {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  venueName: string | null;
+  status: string;
+  organizerId: string;
+}
+
 /** Only needed to check "does this organizer own this event" (attendees, check-in, activity logs). */
 @Injectable()
 export class EventServiceClient {
@@ -27,6 +37,23 @@ export class EventServiceClient {
     if (!res.ok) throw new BadGatewayException("Event Service is unavailable");
     const event = (await res.json()) as { organizerId: string };
     return event.organizerId;
+  }
+
+  /** What the gate shows and checks about a scanned ticket's event (TicketsService.scan). */
+  async getGateInfo(eventId: string): Promise<GateEvent | null> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.baseUrl}/internal/events/${eventId}`, {
+        headers: this.internalToken ? { "x-internal-token": this.internalToken } : {},
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      throw new BadGatewayException("Event Service is unreachable");
+    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new BadGatewayException("Event Service is unavailable");
+    const e = (await res.json()) as GateEvent & Record<string, unknown>;
+    return { id: e.id, title: e.title, startTime: e.startTime, endTime: e.endTime, venueName: e.venueName ?? null, status: e.status, organizerId: e.organizerId };
   }
 
   /** Online event's join link — only ever handed to a ticket holder (TicketsService.findOwned). */

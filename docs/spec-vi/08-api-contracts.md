@@ -127,7 +127,9 @@ Không có endpoint hoàn tiền nào: vé không bao giờ được hoàn tiề
 |---|---|---|---|
 | GET | `/tickets/mine` | customer | Vé của tôi |
 | GET | `/tickets/:id` | customer (owner) | Chi tiết vé kèm QR |
-| POST | `/tickets/:id/check-in` | check-in staff | `{ qrPayload }` — validate & đánh dấu `USED` |
+| POST | `/tickets/check-in/preview` | checker / organizer (sự kiện của mình) / admin | `{ code }` — tra cứu ở cổng, không cần chọn sự kiện: sự kiện đọc từ mã QR đã ký và phải đang diễn ra (từ 12 giờ trước giờ bắt đầu tới khi kết thúc, nếu không trả 400 kèm tên sự kiện). Trả về chủ vé (tài khoản, CCCD, lịch sử check-in), `status`/`checkedInAt` của vé và `event { id, title, startTime, endTime, venueName }`; không thay đổi gì |
+| POST | `/tickets/check-in` | checker / organizer (sự kiện của mình) / admin | `{ code }` — kiểm tra như trên rồi đánh dấu vé `USED` (409 nếu đã dùng), trả về vé kèm `nationalId` và `event` |
+| POST | `/events/:eventId/check-in` (+ `/preview`) | checker / organizer (sự kiện của mình) / admin | Dạng cũ theo sự kiện: từ chối vé của sự kiện khác; không giới hạn thời gian |
 | GET | `/events/:id/attendees` | organizer (owner) | Xuất danh sách khách tham dự |
 | GET | `/internal/tickets/by-event/:eventId` | internal (Notification Service) | Danh sách userId (duy nhất) đang giữ vé còn hiệu lực — phục vụ cron nhắc lịch sự kiện |
 

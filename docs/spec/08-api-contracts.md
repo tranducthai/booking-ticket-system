@@ -127,7 +127,9 @@ There is no refund endpoint anywhere: tickets are never refunded. A payment that
 |---|---|---|---|
 | GET | `/tickets/mine` | customer | My tickets |
 | GET | `/tickets/:id` | customer (owner) | Ticket detail incl. QR |
-| POST | `/tickets/:id/check-in` | check-in staff | `{ qrPayload }` — validates & marks `USED` |
+| POST | `/tickets/check-in/preview` | checker / organizer (own events) / admin | `{ code }` — gate lookup with no event picked: the event is read from the signed QR and must be on now (from 12 h before its start until its end, else 400 naming the event). Returns the holder (account, CCCD, past check-ins), the ticket's `status`/`checkedInAt` and `event { id, title, startTime, endTime, venueName }`; nothing changes |
+| POST | `/tickets/check-in` | checker / organizer (own events) / admin | `{ code }` — same checks, then marks the ticket `USED` (409 if already used) and returns it with `nationalId` and `event` |
+| POST | `/events/:eventId/check-in` (+ `/preview`) | checker / organizer (own events) / admin | Older event-scoped form: refuses a ticket of another event; no time window |
 | GET | `/events/:id/attendees` | organizer (owner) | Export the attendee list |
 | GET | `/internal/tickets/by-event/:eventId` | internal (Notification Service) | Distinct userIds holding a live (non-canceled) ticket — feeds the event-reminder cron |
 

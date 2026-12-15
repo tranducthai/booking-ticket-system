@@ -1,28 +1,22 @@
-import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
+import { useMutation, useQueries } from "@tanstack/react-query";
 import jsQR from "jsqr";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiErrorMessage } from "../../api/client";
 import { eventsApi } from "../../api/events";
-import { ticketsApi, type HolderLookup } from "../../api/tickets";
+import { ticketsApi, type HolderLookup, type ScanLookup } from "../../api/tickets";
 import { formatDateTime } from "../../lib/format";
 
-const EVENT_KEY = "ticketbox.checker.event";
 const SAME_CODE_PAUSE_MS = 4000; // the camera keeps seeing the same QR for a few seconds after a scan
 
+type Scan = { code: string; lookup: ScanLookup; admittedAt: string | null };
 
 /**
- * Gate screen: pick the event, point the camera at the visitor's ticket QR. A scan shows the holder's account details
- * and check-in history — a read-only lookup, nothing is marked used.
+ * Gate screen: point the camera at the visitor's ticket QR — no event to pick, the event comes from the
+ * signed QR and ticket-service only accepts an event that is on now. A scan shows the event and the holder
+ * (CCCD to compare with their ID card, past check-ins); "Xác nhận check-in" then marks the ticket used.
  */
 export default function CheckerScanPage() {
-  const [eventId, setEventId] = useState(() => {
-    try {
-      return localStorage.getItem(EVENT_KEY) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const [holder, setHolder] = useState<HolderLookup | null>(null);
+  const [scan, setScan] = useState<Scan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -32,36 +26,43 @@ export default function CheckerScanPage() {
   const busyRef = useRef(false);
   const lastRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
 
-  const { data: events = [] } = useQuery({
-    queryKey: ["checker", "events"],
-    // Anything that has not ended yet is a candidate for the gate — including a multi-day event that started earlier.
-    queryFn: () => eventsApi.search({ limit: 50, endDateFrom: new Date().toISOString() }).then((r) => r.data),
-  });
-
   const lookup = useMutation({
-    mutationFn: (code: string) => ticketsApi.lookupHolder(eventId, code),
+    mutationFn: (code: string) => ticketsApi.scanLookup(code).then((l) => ({ code, lookup: l, admittedAt: null })),
     onMutate: () => {
-      setHolder(null);
+      setScan(null);
       setError(null);
     },
-    onSuccess: setHolder,
+    onSuccess: setScan,
     onError: (err) => setError(apiErrorMessage(err, "Không đọc được mã.")),
     onSettled: () => {
       busyRef.current = false;
     },
   });
 
+  const admit = useMutation({
+    mutationFn: (code: string) => ticketsApi.scanCheckIn(code),
+    onSuccess: (ticket) => setScan((s) => (s ? { ...s, admittedAt: ticket.checkedInAt ?? new Date().toISOString() } : s)),
+    onError: (err) => setError(apiErrorMessage(err, "Không check-in được vé này.")),
+  });
+
   const submit = useCallback(
     (code: string) => {
-      if (!eventId || busyRef.current) return;
+      if (busyRef.current) return;
       const now = Date.now();
       if (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_PAUSE_MS) return;
       lastRef.current = { code, at: now };
       busyRef.current = true;
+      admit.reset();
       lookup.mutate(code);
     },
-    [eventId, lookup],
+    [lookup, admit],
   );
+
+  // On a phone the result sits under the camera: bring it into view after every scan / check-in / refusal.
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scan || error) resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [scan, error]);
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -123,32 +124,7 @@ export default function CheckerScanPage() {
     <div className="mx-auto max-w-xl space-y-5">
       <div>
         <h1 className="text-2xl">Soát vé</h1>
-        <p className="mt-1 text-sm text-ink-500">Chọn sự kiện, bật camera và đưa mã QR trên vé của khách vào khung hình.</p>
-      </div>
-
-      <div className="card p-4">
-        <label className="label">Sự kiện đang soát vé</label>
-        <select
-          value={eventId}
-          onChange={(e) => {
-            setEventId(e.target.value);
-            setHolder(null);
-            setError(null);
-            try {
-              localStorage.setItem(EVENT_KEY, e.target.value);
-            } catch {
-              /* private mode: the choice just isn't remembered */
-            }
-          }}
-          className="input"
-        >
-          <option value="">— Chọn sự kiện —</option>
-          {events.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.title} · {formatDateTime(e.startTime)}
-            </option>
-          ))}
-        </select>
+        <p className="mt-1 text-sm text-ink-500">Bật camera và đưa mã QR trên vé của khách vào khung hình.</p>
       </div>
 
       <div className="card overflow-hidden">
@@ -159,7 +135,7 @@ export default function CheckerScanPage() {
           )}
           {!cameraOn && (
             <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-white/70">
-              {eventId ? "Camera đang tắt" : "Chọn sự kiện trước khi bật camera"}
+              Camera đang tắt
             </div>
           )}
         </div>
@@ -171,7 +147,6 @@ export default function CheckerScanPage() {
               if (cameraOn) stopCamera();
               else setCameraOn(true);
             }}
-            disabled={!eventId}
             className="btn-primary w-full py-3 text-base"
           >
             {cameraOn ? "Tắt camera" : "Bật camera quét QR"}
@@ -179,9 +154,21 @@ export default function CheckerScanPage() {
         </div>
       </div>
 
+      <div ref={resultRef} className="scroll-mt-20" aria-hidden />
       {lookup.isPending && <p className="text-center text-sm text-ink-500">Đang tải thông tin...</p>}
       {error && <p className="card p-4 text-center text-sm text-ink-600">{error}</p>}
-      {holder && <HolderCard holder={holder} />}
+      {scan && (
+        <ScanResult
+          scan={scan}
+          admitting={admit.isPending}
+          onAdmit={() => admit.mutate(scan.code)}
+          onNext={() => {
+            setScan(null);
+            setError(null);
+            lastRef.current = { code: "", at: 0 };
+          }}
+        />
+      )}
 
       <details className="card p-4">
         <summary className="cursor-pointer text-sm font-semibold text-ink-700">Không quét được? Nhập mã thủ công</summary>
@@ -201,7 +188,7 @@ export default function CheckerScanPage() {
             placeholder="TBX2.… (nội dung mã QR) — máy quét USB cũng nhập vào đây"
             className="input min-h-[80px] font-mono text-xs"
           />
-          <button type="submit" disabled={!eventId || !manual.trim() || lookup.isPending} className="btn-secondary">
+          <button type="submit" disabled={!manual.trim() || lookup.isPending} className="btn-secondary">
             Kiểm tra mã
           </button>
         </form>
@@ -262,6 +249,82 @@ function HolderCard({ holder }: { holder: HolderLookup }) {
           </ul>
         )}
       </div>
+    </>
+  );
+}
+
+/**
+ * What the gate decides on: the ticket's event, whether it can still be used, and the holder.
+ * After "Xác nhận check-in" it turns into the success screen, with the CCCD still there to compare.
+ */
+function ScanResult({ scan, admitting, onAdmit, onNext }: { scan: Scan; admitting: boolean; onAdmit: () => void; onNext: () => void }) {
+  const { lookup, admittedAt } = scan;
+  const ev = lookup.event;
+  const eventLine = (
+    <>
+      <p className="font-bold text-ink-900">{ev.title}</p>
+      <p className="text-sm text-ink-500">
+        {formatDateTime(ev.startTime)}
+        {ev.venueName ? ` · ${ev.venueName}` : ""}
+      </p>
+    </>
+  );
+
+  if (admittedAt) {
+    return (
+      <>
+        <div className="card overflow-hidden" role="status" aria-live="polite">
+          <div className="flex flex-col items-center bg-emerald-500 px-5 py-7 text-center text-white">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/20">
+              <svg viewBox="0 0 24 24" className="h-9 w-9" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+            <p className="mt-3 text-2xl font-extrabold">Check-in thành công</p>
+            <p className="mt-1 text-sm text-white/90">Lúc {formatDateTime(admittedAt)} · Vé #{lookup.ticketId.slice(0, 8)}</p>
+          </div>
+          <div className="space-y-3 p-5">
+            {eventLine}
+            <div className="rounded-xl bg-ink-50 px-4 py-3">
+              <p className="text-xs text-ink-500">Chủ vé</p>
+              <p className="text-lg font-extrabold text-ink-900">{lookup.account?.fullName ?? "—"}</p>
+              <p className="mt-1 text-sm text-ink-600">
+                CCCD <span className="font-mono font-bold tracking-wider text-ink-900">{lookup.nationalId}</span>
+              </p>
+            </div>
+            <button type="button" onClick={onNext} className="btn-primary w-full py-3 text-base">
+              Quét vé tiếp theo
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const usable = lookup.status === "ISSUED";
+  return (
+    <>
+      <div className="card space-y-4 p-5">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-brand-600">Vé của sự kiện</p>
+          <div className="mt-1">{eventLine}</div>
+        </div>
+        {usable ? (
+          <>
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Đối chiếu số CCCD bên dưới với giấy tờ của khách trước khi xác nhận.</p>
+            <button type="button" onClick={onAdmit} disabled={admitting} className="btn-primary w-full bg-emerald-600 py-3 text-base hover:bg-emerald-700">
+              {admitting ? "Đang check-in…" : "Xác nhận check-in"}
+            </button>
+          </>
+        ) : (
+          <p className="rounded-lg bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
+            {lookup.status === "USED"
+              ? `Vé đã được check-in${lookup.checkedInAt ? ` lúc ${formatDateTime(lookup.checkedInAt)}` : ""} — không cho vào lần nữa.`
+              : "Vé đã bị hủy — không dùng được."}
+          </p>
+        )}
+      </div>
+      <HolderCard holder={lookup} />
     </>
   );
 }

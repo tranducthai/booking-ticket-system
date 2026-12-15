@@ -9,6 +9,22 @@ export interface HolderLookup {
   history: Array<{ ticketId: string; eventId: string; checkedInAt: string }>;
 }
 
+/** The event a scanned ticket belongs to (read from its signed QR by ticket-service). */
+export interface GateEvent {
+  id: string;
+  title: string;
+  startTime: string;
+  endTime: string;
+  venueName: string | null;
+}
+
+/** POST /tickets/check-in/preview: the holder lookup plus the ticket's state and its event. */
+export interface ScanLookup extends HolderLookup {
+  status: TicketStatus;
+  checkedInAt: string | null;
+  event: GateEvent;
+}
+
 export const ticketsApi = {
   mine: (params: { page?: number; limit?: number; eventId?: string } = {}) =>
     api.get<Paginated<Ticket>>("/ticket/tickets/mine", { params }).then((r) => r.data),
@@ -26,6 +42,13 @@ export const ticketsApi = {
   /** Gate lookup: verify a scan and read the holder's account and check-in history — nothing is marked used. */
   lookupHolder: (eventId: string, code: string) =>
     api.post<HolderLookup>(`/ticket/events/${eventId}/check-in/preview`, { code }).then((r) => r.data),
+
+  /**
+   * Gate scan with no event picked: the event comes from the QR, and only an event that is on now (from 12 h
+   * before its start until its end) is accepted. Lookup first — nothing changes — then check-in.
+   */
+  scanLookup: (code: string) => api.post<ScanLookup>("/ticket/tickets/check-in/preview", { code }).then((r) => r.data),
+  scanCheckIn: (code: string) => api.post<Ticket & { nationalId: string; event: GateEvent }>("/ticket/tickets/check-in", { code }).then((r) => r.data),
 
   /** Every ticket of an event with its check-in state (organizer of the event / admin; no QR). */
   ofEvent: (eventId: string) => api.get<Ticket[]>(`/ticket/events/${eventId}/attendees`).then((r) => r.data),
