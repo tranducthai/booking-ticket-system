@@ -866,5 +866,7 @@
   "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "お支払いの前にチケット受取人情報を確認してください。",
   "Giảm {{v0}}": "{{v0}}オフ",
   "Khuyến mãi": "キャンペーン",
-  "Khuyến mãi: {{v0}}": "キャンペーン：{{v0}}"
+  "Khuyến mãi: {{v0}}": "キャンペーン：{{v0}}",
+  "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "キャンペーン「{{v0}}」適用：{{v1}}割引",
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "キャンペーン適用：{{v0}}割引"
 }

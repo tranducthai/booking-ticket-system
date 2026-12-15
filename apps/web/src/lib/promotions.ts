@@ -24,10 +24,15 @@ function appliesTo(p: PublicPromotion, target: { ticketTypeId?: string | null; s
   return !!target.seatZoneId && p.seatZoneId === target.seatZoneId;
 }
 
-function discountOf(p: PublicPromotion, price: number) {
+/** Whole đồng off one ticket of `price`: PERCENT rounds down, FIXED is capped at the price. */
+export function discountOfAmount(discountType: "PERCENT" | "FIXED", value: number, price: number) {
   if (price <= 0) return 0;
-  const off = p.discountType === "PERCENT" ? Math.floor((price * p.value) / 100) : Math.floor(p.value);
+  const off = discountType === "PERCENT" ? Math.floor((price * value) / 100) : Math.floor(value);
   return Math.max(0, Math.min(price, off));
+}
+
+function discountOf(p: PublicPromotion, price: number) {
+  return discountOfAmount(p.discountType, p.value, price);
 }
 
 /** The best promotion for one ticket: what it costs after it, and the badge to show. null = no promotion applies. */

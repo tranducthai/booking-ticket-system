@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { apiErrorMessage } from "../../api/client";
 import { eventsApi } from "../../api/events";
 import { promotionsApi, type PromotionInput } from "../../api/promotions";
@@ -35,7 +35,7 @@ interface FormState {
 const EMPTY: FormState = { eventId: "", scope: "event", targetId: "", name: "", discountType: "PERCENT", value: "", startsAt: "", endsAt: "" };
 
 /** Whether a promotion is taking money off right now, and if not, why. */
-function statusOf(p: AdminPromotion, now: number): { tone: "success" | "warning" | "neutral" | "brand"; label: string } {
+export function statusOf(p: AdminPromotion, now: number): { tone: "success" | "warning" | "neutral" | "brand"; label: string } {
   if (!p.isActive) return { tone: "neutral", label: "Đã tắt" };
   if (p.endsAt && new Date(p.endsAt).getTime() <= now) return { tone: "neutral", label: "Đã kết thúc" };
   if (p.event.status === "CANCELED") return { tone: "neutral", label: "Sự kiện đã hủy" };
@@ -48,7 +48,9 @@ const isPublicEvent = (e: Pick<EventItem, "status" | "isPublic">) => e.status ==
 
 export function AdminPromotionsPage() {
   const qc = useQueryClient();
-  const [form, setForm] = useState<FormState>(EMPTY);
+  // "Tạo khuyến mãi" on an event's admin page links here with ?event=<id> to preselect it.
+  const [params] = useSearchParams();
+  const [form, setForm] = useState<FormState>(() => ({ ...EMPTY, eventId: params.get("event") ?? "" }));
   const [editing, setEditing] = useState<AdminPromotion | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);

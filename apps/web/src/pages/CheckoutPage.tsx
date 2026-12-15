@@ -311,15 +311,20 @@ export function CheckoutPage() {
             <section className="card p-5">
               <h3 className="font-bold text-ink-900">{tr("Thông tin giao dịch")}</h3>
               <div className="mt-3 space-y-1 border-b border-dashed border-ink-200 pb-3 text-sm">
-                <div className="flex justify-between text-ink-600">
+                {/* Tạm tính is the price after the promotion; the list price stays visible, struck through. */}
+                <div className="flex items-baseline justify-between gap-3 text-ink-600">
                   <span>{tr("Tạm tính")}</span>
-                  <span>{formatVnd(order.subtotal)}</span>
+                  <span className="text-right">
+                    {Number(order.discountAmount ?? 0) > 0 && <s className="mr-2 text-xs text-ink-400">{formatVnd(order.subtotal)}</s>}
+                    {formatVnd(Number(order.subtotal) - Number(order.discountAmount ?? 0))}
+                  </span>
                 </div>
                 {Number(order.discountAmount ?? 0) > 0 && (
-                  <div className="flex justify-between gap-3 text-[#C2361E]">
-                    <span>{order.discountCode ? tr("Khuyến mãi: {{v0}}", { v0: order.discountCode }) : tr("Khuyến mãi")}</span>
-                    <span className="shrink-0">-{formatVnd(order.discountAmount)}</span>
-                  </div>
+                  <p className="text-xs text-[#C2361E]">
+                    {order.discountCode
+                      ? tr("Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}", { v0: order.discountCode, v1: formatVnd(order.discountAmount) })
+                      : tr("Đã áp dụng khuyến mãi, giảm {{v0}}", { v0: formatVnd(order.discountAmount) })}
+                  </p>
                 )}
                 {Number(order.memberDiscountAmount ?? 0) > 0 && (
                   <div className="flex justify-between text-emerald-600">

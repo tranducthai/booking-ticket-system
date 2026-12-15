@@ -19,6 +19,7 @@ import { RevenueTrendChart } from "../../components/stats/RevenueTrendChart";
 import { EventOverview } from "../../components/organizer/EventOverview";
 import { EventBuyersPanel } from "../../components/organizer/EventBuyersPanel";
 import { StatCard } from "../../components/stats/StatCard";
+import { EventPromotionsPanel } from "../../components/admin/EventPromotionsPanel";
 import { categorySupportsLineup } from "../../lib/categories";
 import { check, rules } from "../../lib/validation";
 
@@ -197,6 +198,8 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
         </div>
 
       </div>
+
+      {asAdmin && event.status !== "CANCELED" && <EventPromotionsPanel event={event} />}
 
       {/* Sales figures only mean something once the event has been on sale. */}
       {asAdmin && stats && (event.status === "PUBLISHED" || event.status === "CANCELED") && (
