@@ -20,6 +20,7 @@ describe("TicketsService.checkIn", () => {
   let service: TicketsService;
   let activity: { record: jest.Mock };
   let accountNationalId: jest.Mock;
+  let gateEvent: any;
 
   function issue(id: string, eventId = "e1", qrVersion = 1, nationalId: string | null = "012345678901") {
     const signed = signer.sign({ ticketId: id, eventId, orderItemId: `oi-${id}`, issuedAt: "2026-01-01T00:00:00Z", qrVersion, ...(nationalId ? { nationalId } : {}) });
@@ -28,7 +29,7 @@ describe("TicketsService.checkIn", () => {
   }
 
   function build() {
-    const eventClient = { getOrganizerId: jest.fn().mockResolvedValue("org-1") } as unknown as EventServiceClient;
+    const eventClient = { getOrganizerId: jest.fn().mockResolvedValue("org-1"), getGateInfo: jest.fn(async () => gateEvent) } as unknown as EventServiceClient;
     const metrics = { checkinsTotal: { inc: jest.fn() }, checkinRejectedTotal: { inc: jest.fn() } } as unknown as MetricsService;
     activity = { record: jest.fn() };
     accountNationalId = jest.fn().mockResolvedValue(null);
@@ -36,6 +37,8 @@ describe("TicketsService.checkIn", () => {
   }
 
   beforeEach(() => {
+    const hour = 3_600_000;
+    gateEvent = { id: "e1", title: "Đêm nhạc", startTime: new Date(Date.now() + hour).toISOString(), endTime: new Date(Date.now() + 4 * hour).toISOString(), venueName: "Nhà hát", status: "PUBLISHED", organizerId: "org-1" };
     tickets = {};
     prisma = {
       ticket: {
@@ -128,5 +131,40 @@ describe("TicketsService.checkIn", () => {
   it("refuses an organizer scanning for an event they don't own", async () => {
     const code = issue("t1");
     await expect(service.checkIn("e1", code, { userId: "someone-else", role: Role.ORGANIZER })).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  describe("scan (no event picked: the event comes from the QR)", () => {
+    const checker = { userId: "gate-1", role: Role.CHECKER };
+    const hour = 3_600_000;
+    beforeEach(() => {
+      prisma.ticket.findMany = jest.fn(async () => []);
+    });
+
+    it("looks up then checks in a ticket of an event that is on, returning that event", async () => {
+      const code = issue("t1");
+      await expect(service.scan(code, checker, false)).resolves.toMatchObject({ ticketId: "t1", status: TicketStatus.ISSUED, checkedInAt: null, event: { id: "e1", title: "Đêm nhạc" } });
+      expect(tickets.t1.status).toBe(TicketStatus.ISSUED);
+      await expect(service.scan(code, checker, true)).resolves.toMatchObject({ status: TicketStatus.USED, event: { id: "e1" } });
+      await expect(service.scan(code, checker, true)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it("opens the gate 12 hours before the start and closes it at the end", async () => {
+      const code = issue("t1");
+      gateEvent.startTime = new Date(Date.now() + 13 * hour).toISOString();
+      gateEvent.endTime = new Date(Date.now() + 16 * hour).toISOString();
+      await expect(service.scan(code, checker, true)).rejects.toThrow('"Đêm nhạc" — chưa đến giờ soát vé');
+      gateEvent.startTime = new Date(Date.now() + 11 * hour).toISOString();
+      await expect(service.scan(code, checker, false)).resolves.toMatchObject({ ticketId: "t1" });
+      gateEvent.startTime = new Date(Date.now() - 5 * hour).toISOString();
+      gateEvent.endTime = new Date(Date.now() - hour).toISOString();
+      await expect(service.scan(code, checker, true)).rejects.toThrow("đã kết thúc");
+      expect(tickets.t1.status).toBe(TicketStatus.ISSUED);
+    });
+
+    it("refuses a forged code and an organizer scanning someone else's event", async () => {
+      await expect(service.scan("TBX2.forged.code.x", checker, false)).rejects.toThrow("không hợp lệ");
+      const code = issue("t1");
+      await expect(service.scan(code, { userId: "someone-else", role: Role.ORGANIZER }, true)).rejects.toBeInstanceOf(ForbiddenException);
+    });
   });
 });

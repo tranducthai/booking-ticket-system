@@ -20,6 +20,13 @@ export const USER_CANCELED = "USER_CANCELED";
  * §3.4) — a list/caching bug must leak at most metadata, not scannable codes.
  * The QR only comes back from the owner-checked single-ticket read.
  */
+/** The gate starts admitting a ticket this long before its event starts (TicketsService.scan). */
+const GATE_OPENS_BEFORE_MS = 12 * 60 * 60 * 1000;
+
+/** "19:30 20/12/2026" in Vietnam time, for gate refusals. */
+const gateTime = (iso: string) =>
+  new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(iso));
+
 function withoutQr(ticket: Ticket) {
   const { qrPayload: _qr, qrSignature: _sig, ...rest } = ticket;
   return rest;
@@ -139,10 +146,37 @@ export class TicketsService {
     return {
       ticketId: ticket.id,
       eventId: ticket.eventId,
+      // So the gate can tell "already used at …" / "canceled" before anyone presses check-in.
+      status: ticket.status,
+      checkedInAt: ticket.checkedInAt ?? null,
       nationalId,
       account,
       history: past.map((p) => ({ ticketId: p.id, eventId: p.eventId, checkedInAt: p.checkedInAt })),
     };
+  }
+
+  /**
+   * Gate scan without picking an event first: the event comes from the signed QR itself, and the gate only
+   * admits tickets of an event that is on now — from GATE_OPENS_BEFORE_MS before its start until its end.
+   * That window replaces the old "this ticket isn't for the event you picked" guard: a ticket for tomorrow's
+   * show, or for one that is over, is refused with the event's name. `commit` false = lookup, true = check-in.
+   */
+  async scan(code: string, actor: Actor, commit: boolean) {
+    const payload = this.qrSigner.parse(code);
+    if (!payload) return this.reject({ eventId: null }, "invalid_signature", "Mã QR không hợp lệ hoặc bị chỉnh sửa");
+    const event = await this.eventClient.getGateInfo(payload.eventId);
+    if (!event) return this.reject({ eventId: payload.eventId }, "not_found", "Không tìm thấy sự kiện của vé này");
+    const now = Date.now();
+    const start = new Date(event.startTime).getTime();
+    if (now < start - GATE_OPENS_BEFORE_MS) {
+      return this.reject({ eventId: event.id }, "not_open", `Vé của sự kiện "${event.title}" — chưa đến giờ soát vé (bắt đầu ${gateTime(event.startTime)})`);
+    }
+    if (now > new Date(event.endTime).getTime()) {
+      return this.reject({ eventId: event.id }, "event_ended", `Vé của sự kiện "${event.title}" — sự kiện đã kết thúc lúc ${gateTime(event.endTime)}`);
+    }
+    const gateEvent = { id: event.id, title: event.title, startTime: event.startTime, endTime: event.endTime, venueName: event.venueName };
+    if (commit) return { ...(await this.checkIn(event.id, code, actor)), event: gateEvent };
+    return { ...(await this.previewCheckIn(event.id, code, actor)), event: gateEvent };
   }
 
   /** Step 2: the staff confirmed — ticket goes ISSUED -> USED. */
@@ -274,7 +308,7 @@ export class TicketsService {
    * screenshot looks like at the gate.
    */
   private async reject(
-    scan: { eventId: string; ticket?: Ticket },
+    scan: { eventId: string | null; ticket?: Ticket },
     reason: string,
     message: string,
     status: "bad" | "conflict" = "bad",

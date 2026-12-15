@@ -36,6 +36,25 @@ export class TicketsController {
     return this.ticketsService.signingKeys();
   }
 
+  /**
+   * Gate scan without picking an event: the event is read from the signed QR, and only tickets of an event
+   * that is on now (from 12 h before its start until its end) are accepted — see TicketsService.scan.
+   * The response carries that event so the gate can show it. Lookup (nothing changes), then check-in.
+   */
+  @Post("tickets/check-in/preview")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN, Role.CHECKER)
+  previewScan(@CurrentActor() actor: Actor, @Body() dto: CheckInDto) {
+    return this.ticketsService.scan(dto.code, actor, false);
+  }
+
+  @Post("tickets/check-in")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ORGANIZER, Role.ADMIN, Role.CHECKER)
+  checkInScan(@CurrentActor() actor: Actor, @Body() dto: CheckInDto) {
+    return this.ticketsService.scan(dto.code, actor, true);
+  }
+
   @Get("tickets/:id")
   @UseGuards(RequireAuthGuard)
   findOne(@Param("id") id: string, @CurrentActor() actor: Actor) {
