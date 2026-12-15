@@ -13,8 +13,7 @@ import { fetchAllPages } from "../../lib/csv";
 import { exportUsersCsv } from "../../lib/exports";
 
 const ROLE_LABEL: Record<Role, string> = { CUSTOMER: "Khách hàng", ORGANIZER: "Ban tổ chức", ADMIN: "Quản trị", CHECKER: "Người soát vé" };
-const TABS: { value: Role | ""; label: string }[] = [
-  { value: "", label: "Tất cả" },
+const TABS: { value: Role; label: string }[] = [
   { value: "CUSTOMER", label: "Khách hàng" },
   { value: "ORGANIZER", label: "Ban tổ chức" },
   { value: "ADMIN", label: "Quản trị" },
@@ -24,14 +23,14 @@ const PAGE_SIZE = 25;
 
 export function AdminUsersPage() {
   const qc = useQueryClient();
-  const [roleFilter, setRoleFilter] = useState<Role | "">("");
+  const [roleFilter, setRoleFilter] = useState<Role>("CUSTOMER");
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin", "users", roleFilter, q, page],
-    queryFn: () => adminApi.users({ page, limit: PAGE_SIZE, role: roleFilter || undefined, q: q || undefined }),
+    queryFn: () => adminApi.users({ page, limit: PAGE_SIZE, role: roleFilter, q: q || undefined }),
   });
 
   const lockMutation = useMutation({
@@ -50,7 +49,7 @@ export function AdminUsersPage() {
         {/* Every page of the current filter (role tab + search). */}
         <ExportCsvButton
           onExport={async () =>
-            exportUsersCsv(await fetchAllPages((p, limit) => adminApi.users({ page: p, limit, role: roleFilter || undefined, q: q || undefined })))
+            exportUsersCsv(await fetchAllPages((p, limit) => adminApi.users({ page: p, limit, role: roleFilter, q: q || undefined })))
           }
         />
       </div>
@@ -71,7 +70,7 @@ export function AdminUsersPage() {
       </div>
 
       {/* Keyed by the tab: switching drops a half-filled form of another kind. */}
-      {roleFilter && <AddAccountForm key={roleFilter} role={roleFilter} onCreated={() => qc.invalidateQueries({ queryKey: ["admin"] })} />}
+      <AddAccountForm key={roleFilter} role={roleFilter} onCreated={() => qc.invalidateQueries({ queryKey: ["admin"] })} />
 
       <form
         onSubmit={(e) => {
