@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { formatVnd } from "../../lib/format";
 import { tr, currentLang, currentLocale } from "../../i18n";
+import type { PromotionBadge } from "../../api/types";
+import { PromoBadge } from "./PromoBadge";
 
 export interface EventTileData {
   id: string;
@@ -13,6 +15,8 @@ export interface EventTileData {
   place: string | null;
   /** Small grey line under the date (e.g. a recommendation's reason). */
   note?: string | null;
+  /** Admin promotion in force (the sale tag). */
+  promotion?: PromotionBadge | null;
 }
 
 /** Banner card — "Có thể bạn cũng thích" and the event page's "Sự kiện khác của ban tổ chức". */
@@ -20,7 +24,8 @@ export function EventTile({ event: e }: { event: EventTileData }) {
   const d = new Date(e.startTime);
   return (
     <Link to={`/events/${e.id}`} className="group block">
-      <div className="aspect-[16/10] overflow-hidden rounded-xl bg-gradient-to-br from-ink-700 to-ink-900">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-gradient-to-br from-ink-700 to-ink-900">
+        {e.promotion && <PromoBadge badge={e.promotion} className="absolute left-2 top-2 z-10 px-2 py-1 text-xs shadow" />}
         {e.bannerUrl ? (
           <img src={e.bannerUrl} alt={e.title} loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
         ) : (

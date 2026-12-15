@@ -99,7 +99,7 @@ export class EventServiceClient {
     seatIds: string[],
     orderId: string,
     userId: string,
-  ): Promise<Array<{ seatId: string; expiresAt: string; price: number }>> {
+  ): Promise<Array<{ seatId: string; expiresAt: string; price: number; discount?: number; promotionName?: string | null }>> {
     return this.post(`/internal/seats/hold-batch`, { seatIds, orderId, userId });
   }
 
@@ -130,7 +130,8 @@ export class EventServiceClient {
     }
   }
 
-  async reserveTicketType(ticketTypeId: string, quantity: number): Promise<{ price: number }> {
+  /** `discount` = what an admin promotion in force takes off EACH ticket (event-service promotions/). */
+  async reserveTicketType(ticketTypeId: string, quantity: number): Promise<{ price: number; discount?: number; promotionName?: string | null }> {
     return this.post(`/internal/ticket-types/${ticketTypeId}/reserve`, { quantity });
   }
 

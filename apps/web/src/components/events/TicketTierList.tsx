@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useState } from "react";
-import type { TicketType } from "../../api/types";
+import type { PublicPromotion, TicketType } from "../../api/types";
+import { PromoPrice } from "./PromoBadge";
 import { formatDateTime, formatVnd } from "../../lib/format";
 import { isBuyable, tierSale, type SaleDates } from "../../lib/saleWindow";
 import { Badge } from "../ui/Badge";
@@ -22,7 +23,10 @@ export function TicketTierList({
   maxTicketsPerAccount,
   sales,
   presaleHours = 0,
+  promotions,
 }: {
+  /** Admin promotions in force — each tier shows its discounted price. */
+  promotions?: PublicPromotion[];
   /** The event's own sale dates — a category without dates of its own follows them. */
   sales: SaleDates;
   presaleHours?: number;
@@ -92,7 +96,12 @@ export function TicketTierList({
               </button>
 
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <span className={clsx("text-base font-extrabold", soldOut ? "text-ink-400" : "text-emerald-600")}>{Number(tt.price) === 0 ? tr("Miễn phí") : formatVnd(tt.price)}</span>
+                <PromoPrice
+                  price={tt.price}
+                  target={{ ticketTypeId: tt.id, seatZoneId: tt.seatZoneId }}
+                  promotions={promotions}
+                  className={clsx("text-base font-extrabold", soldOut ? "text-ink-400" : "text-emerald-600")}
+                />
                 {soldOut && <Badge tone="danger">{tr("Hết vé")}</Badge>}
                 {!soldOut && sale.state === "notYet" && <Badge tone="warning">{tr("Chưa mở bán")}</Badge>}
               </div>

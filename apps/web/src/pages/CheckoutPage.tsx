@@ -315,6 +315,12 @@ export function CheckoutPage() {
                   <span>{tr("Tạm tính")}</span>
                   <span>{formatVnd(order.subtotal)}</span>
                 </div>
+                {Number(order.discountAmount ?? 0) > 0 && (
+                  <div className="flex justify-between gap-3 text-[#C2361E]">
+                    <span>{order.discountCode ? tr("Khuyến mãi: {{v0}}", { v0: order.discountCode }) : tr("Khuyến mãi")}</span>
+                    <span className="shrink-0">-{formatVnd(order.discountAmount)}</span>
+                  </div>
+                )}
                 {Number(order.memberDiscountAmount ?? 0) > 0 && (
                   <div className="flex justify-between text-emerald-600">
                     <span>{tr("Ưu đãi thẻ thành viên")}</span>

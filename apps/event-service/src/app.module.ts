@@ -17,6 +17,7 @@ import { ShowtimesModule } from "./showtimes/showtimes.module";
 import { RecommendationsModule } from "./recommendations/recommendations.module";
 import { MediaModule } from "./media/media.module";
 import { MembershipsModule } from "./memberships/memberships.module";
+import { PromotionsModule } from "./promotions/promotions.module";
 import { CaptchaModule } from "./captcha/captcha.module";
 import { WaitingRoomModule } from "./waiting-room/waiting-room.module";
 
@@ -41,6 +42,7 @@ import { WaitingRoomModule } from "./waiting-room/waiting-room.module";
     SeatMapModule,
     HoldsModule,
     MembershipsModule,
+    PromotionsModule,
   ],
   controllers: [HealthController],
   providers: [],

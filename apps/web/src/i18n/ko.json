@@ -863,5 +863,8 @@
   "Chuyển khoản ngân hàng (VietQR)": "계좌이체(VietQR)",
   "Sửa": "수정",
   "và gửi tới email trên.": ". 위 이메일로도 발송됩니다.",
-  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "결제 전에 티켓 수령인 정보를 확인해 주세요."
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "결제 전에 티켓 수령인 정보를 확인해 주세요.",
+  "Giảm {{v0}}": "{{v0}} 할인",
+  "Khuyến mãi": "프로모션",
+  "Khuyến mãi: {{v0}}": "프로모션: {{v0}}"
 }

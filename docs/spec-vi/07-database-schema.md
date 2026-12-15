@@ -253,7 +253,28 @@ model DiscountCode {
 
   @@unique([eventId, code])
 }
+
+model Promotion {
+  id           String       @id @default(uuid())
+  eventId      String
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketTypeId String?      // one tier (or a standing zone's tier); null with seatZoneId null = whole event
+  seatZoneId   String?      // one seat-map zone
+  name         String
+  discountType DiscountType // PERCENT: value% off each ticket; FIXED: value đ off each ticket (never below 0)
+  value        Decimal      @db.Decimal(12, 2)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isActive     Boolean      @default(true)
+  createdById  String       // ID-only reference into user-service (the admin)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([eventId])
+}
 ```
+
+**Khuyến mãi (admin cài, tự động — không cần nhập mã):** một `Promotion` chỉ có hiệu lực khi sự kiện đang `PUBLISHED` và công khai, khuyến mãi đang bật và thời điểm hiện tại nằm trong `[startsAt, endsAt)`. Nhiều khuyến mãi cùng áp cho một vé thì người mua được mức giảm lớn nhất (không cộng dồn). Bước giữ vé tính giá từng vé (`/internal/ticket-types/:id/reserve` và `/internal/seats/hold-batch` trả `discount` + `promotionName` cho mỗi vé), Booking Service lưu tổng vào `Order.discountAmount` và tên khuyến mãi vào `Order.discountCode`; ưu đãi thẻ thành viên tính trên phần còn lại. Bảng `DiscountCode` (mã nhập tay) không được dùng.
 
 **Lưu ý về `SEAT_HOLDS`:** như đã nêu ở [03-system-design.md](03-system-design.md), riêng `Seat.status = HELD` có thể bị "treo" nếu một process crash giữa chừng lúc update. Trạng thái giữ chỗ thật cùng TTL của nó nằm trong **Redis** (`seat:hold:<seatId>` → `{orderId, expiresAt}`, `SETNX` + `EXPIRE`), không nằm trong bảng này — `Seat.status` là một projection tối ưu cho đọc, được Booking Service đồng bộ qua các endpoint nội bộ hold/release/confirm (xem [08-api-contracts.md](08-api-contracts.md)). Không cần bảng `SEAT_HOLDS` riêng một khi Redis đã sở hữu TTL.
 

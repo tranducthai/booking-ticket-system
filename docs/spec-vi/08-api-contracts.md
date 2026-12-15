@@ -64,6 +64,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | POST | `/events/:id/submit` | organizer (owner) | Gửi cho Admin duyệt (`status = PENDING_APPROVAL`) |
 | PATCH | `/events/:id/approve` | admin | Duyệt (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Từ chối kèm lý do (`status = REJECTED`) |
+| — | các API đọc sự kiện công khai | none | `GET /events`, `/events/sale-tabs`, `/events/favorites/mine`, gợi ý sự kiện và `/organizers/:id/events` thêm `promotion: { discountType, value } \| null` cho mỗi sự kiện (badge trên thẻ: % lớn nhất, nếu không có thì số tiền lớn nhất); `GET /events/:id` thêm `promotions[]` (các khuyến mãi đang hiệu lực, để gạch giá từng hạng vé). Gắn sau Redis cache nên khuyến mãi bắt đầu/kết thúc hiện ngay ở request sau |
 | GET | `/categories` | none | Liệt kê danh mục |
 | GET | `/organizers/:id/events` | none | Các sự kiện đang hiển thị (`PUBLISHED` + công khai) của ban tổ chức cho trang ban tổ chức: `{ upcomingEvents, pastEvents }` (20 sắp tới / 12 gần nhất, như lịch diễn của nghệ sĩ) |
 | POST | `/categories` | admin | Tạo danh mục |
@@ -73,8 +74,10 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | GET | `/events/:id/seat-map/layout` | none | Cấu trúc bất biến (zone, hàng, seat ID, tọa độ, giá zone). Cache ở CDN + Redis — xem [04-deployment-design.md](04-deployment-design.md) §2a |
 | GET | `/events/:id/seat-map/state` | none | Snapshot trạng thái từng ghế, hay biến động (Available/Held/Booked/Blocked). Phục vụ từ snapshot Redis dựng lại ~1 lần/giây; poll mỗi 2–3 giây |
 | PATCH | `/seats/:id/block` | organizer (owner) | Đánh dấu một ghế Blocked (ghế hỏng/giữ riêng) |
-| POST | `/events/:id/discount-codes` | organizer (owner) | Tạo mã giảm giá |
-| GET | `/discount-codes/validate` | customer | `?eventId=&code=` — validate mã trước khi checkout |
+| GET | `/promotions` | admin | `?eventId=` — danh sách khuyến mãi (giảm giá tự động) kèm sự kiện, hạng vé/khu vực |
+| POST | `/promotions` | admin | `{ eventId, ticketTypeId? \| seatZoneId?, name, discountType: PERCENT\|FIXED, value, startsAt?, endsAt? }` — không chọn hạng vé/khu vực là cả sự kiện. PERCENT từ 1–100; FIXED là số đồng giảm trên mỗi vé. Chỉ có hiệu lực khi sự kiện `PUBLISHED` và công khai |
+| PATCH | `/promotions/:id` | admin | Sửa mọi trường trừ sự kiện; `{ isActive }` để tắt/bật |
+| DELETE | `/promotions/:id` | admin | Xóa khuyến mãi (đơn đã đặt giữ nguyên mức giảm) |
 | POST | `/events/:id/favorite` \| DELETE `/events/:id/favorite` | customer | Lưu/bỏ lưu sự kiện (yêu thích) |
 | GET | `/events/favorites/mine` | customer | Sự kiện đã lưu của tôi, có phân trang |
 | GET | `/events/favorites/ids` | customer | `?eventIds=a,b,c` — kiểm tra hàng loạt cho lưới kết quả tìm kiếm |
@@ -96,7 +99,6 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
 | POST | `/cart/hold` | customer | `{ eventId, items: [{ ticketTypeId? \| seatId?, quantity }] }` → gọi Event Service giữ ghế/số lượng 10 phút (`expiresAt`, đồng hồ đếm ngược ở trang thanh toán), tạo `Order` (`PENDING_PAYMENT`). `400 { code: "NATIONAL_ID_REQUIRED" }` nếu người mua chưa có CCCD |
-| POST | `/orders/:id/apply-discount` | customer (owner) | `{ code }` → validate với Event Service, tính lại tổng tiền |
 | GET | `/orders/:id` | customer (owner) | Chi tiết đơn hàng |
 | GET | `/orders` | customer | Đơn hàng của tôi, có phân trang |
 | POST | `/orders/:id/cancel` | customer (owner) | Khách hàng tự hủy trước khi thanh toán (giải phóng hold) |

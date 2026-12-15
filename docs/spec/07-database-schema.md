@@ -253,7 +253,28 @@ model DiscountCode {
 
   @@unique([eventId, code])
 }
+
+model Promotion {
+  id           String       @id @default(uuid())
+  eventId      String
+  event        Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  ticketTypeId String?      // one tier (or a standing zone's tier); null with seatZoneId null = whole event
+  seatZoneId   String?      // one seat-map zone
+  name         String
+  discountType DiscountType // PERCENT: value% off each ticket; FIXED: value đ off each ticket (never below 0)
+  value        Decimal      @db.Decimal(12, 2)
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isActive     Boolean      @default(true)
+  createdById  String       // ID-only reference into user-service (the admin)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([eventId])
+}
 ```
+
+**Promotions (admin, automatic — no code to type):** a `Promotion` applies only while its event is `PUBLISHED` and public, it is active, and now is inside `[startsAt, endsAt)`. When several apply to one ticket the buyer gets the largest discount (they don't stack). The hold path prices each ticket (`/internal/ticket-types/:id/reserve` and `/internal/seats/hold-batch` return `discount` + `promotionName` per ticket) and Booking Service snapshots the sum onto `Order.discountAmount`, the promotion name(s) onto `Order.discountCode`; a membership discount then applies to what's left. `DiscountCode` (typed codes) is not used.
 
 **Note on `SEAT_HOLDS`:** as flagged in [03-system-design.md](03-system-design.md), `Seat.status = HELD` alone can get "stuck" if a process crashes mid-update. The actual hold state with its TTL lives in **Redis** (`seat:hold:<seatId>` → `{orderId, expiresAt}`, `SETNX` + `EXPIRE`), not in this table — `Seat.status` is a read-optimized projection kept in sync by the Booking Service via the internal hold/release/confirm endpoints (see [08-api-contracts.md](08-api-contracts.md)). No separate `SEAT_HOLDS` table is needed once Redis owns the TTL.
 

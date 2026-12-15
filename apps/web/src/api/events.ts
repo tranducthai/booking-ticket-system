@@ -7,6 +7,7 @@ import type {
   EventPrivateInfo,
   EventStatus,
   Paginated,
+  PromotionBadge,
   SeatMapLayout,
   SeatMapState,
   Showtime,
@@ -43,6 +44,7 @@ export interface RecommendedEvent {
   city: string;
   category: Category | null;
   minPrice: number | null;
+  promotion?: PromotionBadge | null;
   score: number;
   /** Why it was suggested, e.g. "Cùng nghệ sĩ X" — null when no single reason stands out. */
   reason: string | null;

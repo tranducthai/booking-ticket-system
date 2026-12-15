@@ -117,6 +117,45 @@ export interface EventItem {
   showtimes?: Showtime[]; // GET /events/:id only — empty for a single-date event
   ticketTypes?: TicketType[]; // included by GET /events/:id (event-service events.service.ts findById), not by the search/list endpoints
   lineup?: EventArtist[]; // same — GET /events/:id only
+  /** Admin promotion in force, as the card badge (public reads only; event-service promotions/). */
+  promotion?: PromotionBadge | null;
+  /** Every promotion in force — GET /events/:id only, for each tier's struck-through price. */
+  promotions?: PublicPromotion[];
+}
+
+export type DiscountType = "PERCENT" | "FIXED";
+
+/** The biggest percentage, else the biggest fixed amount, among an event's promotions in force. */
+export interface PromotionBadge {
+  discountType: DiscountType;
+  value: number;
+}
+
+/** A promotion in force on a public event: whole event (both ids null), one tier, or one seat-map zone. */
+export interface PublicPromotion extends PromotionBadge {
+  id: string;
+  name: string;
+  ticketTypeId: string | null;
+  seatZoneId: string | null;
+  endsAt: string | null;
+}
+
+/** Admin console: GET /event/promotions. */
+export interface AdminPromotion {
+  id: string;
+  eventId: string;
+  ticketTypeId: string | null;
+  seatZoneId: string | null;
+  name: string;
+  discountType: DiscountType;
+  value: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  isActive: boolean;
+  createdAt: string;
+  event: { id: string; title: string; status: EventStatus; isPublic: boolean; ticketMode: TicketMode };
+  ticketType: { id: string; name: string; price: string } | null;
+  seatZone: { id: string; name: string; price: string } | null;
 }
 
 export type ArtistStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -206,6 +245,8 @@ export interface TicketType {
   minPerOrder: number;
   maxPerOrder: number | null;
   isHidden: boolean; // only ever true in the organizer's/admin's view — event-service filters hidden tiers out for everyone else
+  /** Standing zone of a seat map that this tier sells (null for an ordinary tier). */
+  seatZoneId?: string | null;
 }
 
 /** One performance of a multi-date event — event-service schema.prisma Showtime. */

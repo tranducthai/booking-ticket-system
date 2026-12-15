@@ -21,6 +21,7 @@ export function AdminLayout() {
         { to: "/admin/events", label: "Tất cả sự kiện", active: p.startsWith("/admin/events") && p !== "/admin/events/new" },
         { to: "/admin/events/new", label: "Tạo sự kiện", active: p === "/admin/events/new" },
         { to: "/admin/approvals", label: "Duyệt sự kiện", active: p === "/admin/approvals", badge: approvals },
+        { to: "/admin/promotions", label: "Khuyến mãi", active: p.startsWith("/admin/promotions") },
       ],
     },
     {

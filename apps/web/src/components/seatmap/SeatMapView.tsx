@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useMemo } from "react";
-import type { Seat, SeatMapData, TicketType } from "../../api/types";
+import type { PublicPromotion, Seat, SeatMapData, TicketType } from "../../api/types";
+import { PromoPrice } from "../events/PromoBadge";
 import { formatVnd } from "../../lib/format";
 import { cellKey, tint } from "../../lib/seatCanvas";
 import { tr, currentLocale } from "../../i18n";
@@ -25,23 +26,26 @@ export function SeatMapView({
   selectedSeatIds,
   onToggleSeat,
   standing,
+  promotions,
 }: {
   seatMap: SeatMapData;
   selectedSeatIds: Set<string>;
   onToggleSeat: (seat: Seat) => void;
   standing: StandingSelection;
+  /** Admin promotions in force — zone prices show the discount. */
+  promotions?: PublicPromotion[];
 }) {
-  if (seatMap.canvas) return <HallView seatMap={seatMap} selectedSeatIds={selectedSeatIds} onToggleSeat={onToggleSeat} standing={standing} />;
+  if (seatMap.canvas) return <HallView seatMap={seatMap} selectedSeatIds={selectedSeatIds} onToggleSeat={onToggleSeat} standing={standing} promotions={promotions} />;
   return (
     <div className="space-y-8">
       {seatMap.zones.map((zone) => (
         <div key={zone.id}>
           <div className="mb-3 flex items-center justify-between">
             <h4 className="font-bold text-ink-800">{zone.name}</h4>
-            <span className="text-sm font-semibold text-brand-600">{formatVnd(zone.price)}</span>
+            <PromoPrice compact price={zone.price} target={{ seatZoneId: zone.id, ticketTypeId: zone.ticketTypeId }} promotions={promotions} className="text-sm font-semibold text-brand-600" />
           </div>
           {zone.isGeneral ? (
-            <StandingZoneRow zone={zone} standing={standing} />
+            <StandingZoneRow zone={zone} standing={standing} promotions={promotions} />
           ) : (
             <ZoneGrid zone={zone} selectedSeatIds={selectedSeatIds} onToggleSeat={onToggleSeat} />
           )}
@@ -130,11 +134,13 @@ function HallView({
   selectedSeatIds,
   onToggleSeat,
   standing,
+  promotions,
 }: {
   seatMap: SeatMapData;
   selectedSeatIds: Set<string>;
   onToggleSeat: (seat: Seat) => void;
   standing: StandingSelection;
+  promotions?: PublicPromotion[];
 }) {
   const canvas = seatMap.canvas!;
   const { byCell, rowLabels } = useMemo(() => {
@@ -166,14 +172,14 @@ function HallView({
           <span key={z.id} className="flex items-center gap-2 text-sm">
             <span className="h-4 w-4 rounded border-2 border-dotted" style={{ background: tint(z.color, "55"), borderColor: z.color ?? "#9ca3af" }} />
             <span className="font-semibold text-ink-800">{z.name}</span>
-            <span className="text-ink-500">{formatVnd(z.price)}{" "}{tr("· khu đứng")}</span>
+            <span className="inline-flex items-center gap-1 text-ink-500"><PromoPrice compact price={z.price} target={{ seatZoneId: z.id, ticketTypeId: z.ticketTypeId }} promotions={promotions} />{" "}{tr("· khu đứng")}</span>
           </span>
         ))}
         {seated.map((z) => (
           <span key={z.id} className="flex items-center gap-2 text-sm">
             <span className="h-4 w-4 rounded border-2" style={{ background: tint(z.color), borderColor: z.color ?? "#9ca3af" }} />
             <span className="font-semibold text-ink-800">{z.name}</span>
-            <span className="text-ink-500">{formatVnd(z.price)}</span>
+            <PromoPrice compact price={z.price} target={{ seatZoneId: z.id }} promotions={promotions} className="text-ink-500" />
           </span>
         ))}
       </div>
@@ -234,7 +240,7 @@ function HallView({
         <div className="space-y-2">
           <p className="text-sm font-bold text-ink-800">{tr("Khu đứng — chọn số lượng")}</p>
           {standingZones.map((z) => (
-            <StandingZoneRow key={z.id} zone={z} standing={standing} />
+            <StandingZoneRow key={z.id} zone={z} standing={standing} promotions={promotions} />
           ))}
         </div>
       )}
@@ -285,7 +291,7 @@ function StandingCell({ zone, size, standing }: { zone: SeatMapData["zones"][num
  * A standing zone (no seats): bought by quantity through the ticket type
  * event-service keeps for it, with what's left of its capacity.
  */
-function StandingZoneRow({ zone, standing }: { zone: SeatMapData["zones"][number]; standing: StandingSelection }) {
+function StandingZoneRow({ zone, standing, promotions }: { zone: SeatMapData["zones"][number]; standing: StandingSelection; promotions?: PublicPromotion[] }) {
   const tt = zone.ticketTypeId ? standing.ticketTypes.find((t) => t.id === zone.ticketTypeId) : undefined;
   const qty = tt ? (standing.quantities[tt.id] ?? 0) : 0;
   const left = tt ? Math.max(0, tt.quantityTotal - tt.quantitySold) : 0;
@@ -295,7 +301,7 @@ function StandingZoneRow({ zone, standing }: { zone: SeatMapData["zones"][number
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-dashed px-4 py-3" style={{ borderColor: zone.color ?? "#d1d5db" }}>
       <div>
         <p className="font-semibold text-ink-800">
-          {zone.name} <span className="font-normal text-ink-500">· {formatVnd(zone.price)}</span>
+          {zone.name} <span className="font-normal text-ink-500">· <PromoPrice compact price={zone.price} target={{ seatZoneId: zone.id, ticketTypeId: zone.ticketTypeId }} promotions={promotions} /></span>
         </p>
         <p className="text-xs text-ink-500">
           {tr("Khu đứng tự do, không có số ghế ·")}{" "}{tt ? (left > 0 ? tr("còn {{v0}} vé", { v0: left.toLocaleString(currentLocale()) }) : tr("đã hết vé")) : tr("sức chứa {{v0}}", { v0: zone.capacity ?? "—" })}

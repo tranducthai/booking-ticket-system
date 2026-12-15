@@ -860,5 +860,8 @@
   "Chuyển khoản ngân hàng (VietQR)": "Bank transfer (VietQR)",
   "Sửa": "Edit",
   "và gửi tới email trên.": "and are sent to the email above.",
-  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "Please confirm the ticket holder details before paying."
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "Please confirm the ticket holder details before paying.",
+  "Giảm {{v0}}": "{{v0}} off",
+  "Khuyến mãi": "Promotion",
+  "Khuyến mãi: {{v0}}": "Promotion: {{v0}}"
 }
