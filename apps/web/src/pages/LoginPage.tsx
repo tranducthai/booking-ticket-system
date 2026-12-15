@@ -74,7 +74,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthCard title={tr("Đăng nhập")} subtitle={tr("Chào mừng trở lại! Nhập thông tin để tiếp tục.")}>
+    <AuthCard title={tr("Đăng nhập")} subtitle={AREA === "admin" ? undefined : tr("Chào mừng trở lại! Nhập thông tin để tiếp tục.")}>
       {notice && (
         <p role="status" className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
           {notice}

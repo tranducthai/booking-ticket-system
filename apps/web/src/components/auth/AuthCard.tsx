@@ -17,7 +17,7 @@ const PERKS = PERKS_BY_AREA[AREA];
  * Shell of every sign-in style page (login, register, forgot/reset password):
  * a brand panel on the left (desktop only) and the form on the right.
  */
-export function AuthCard({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
   return (
     <div className="grid min-h-[calc(100vh-4rem)] bg-white lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <aside className="relative hidden overflow-hidden bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -71,7 +71,7 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
             </span>
           </Link>
           <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
-          <p className="mt-2 text-sm text-ink-500">{subtitle}</p>
+          {subtitle && <p className="mt-2 text-sm text-ink-500">{subtitle}</p>}
           <div className="mt-8">{children}</div>
         </div>
       </main>
