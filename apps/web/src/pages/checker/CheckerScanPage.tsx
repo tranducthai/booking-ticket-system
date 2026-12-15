@@ -310,12 +310,9 @@ function ScanResult({ scan, admitting, onAdmit, onNext }: { scan: Scan; admittin
           <div className="mt-1">{eventLine}</div>
         </div>
         {usable ? (
-          <>
-            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Đối chiếu số CCCD bên dưới với giấy tờ của khách trước khi xác nhận.</p>
-            <button type="button" onClick={onAdmit} disabled={admitting} className="btn-primary w-full bg-emerald-600 py-3 text-base hover:bg-emerald-700">
-              {admitting ? "Đang check-in…" : "Xác nhận check-in"}
-            </button>
-          </>
+          <button type="button" onClick={onAdmit} disabled={admitting} className="btn-primary w-full bg-emerald-600 py-3 text-base hover:bg-emerald-700">
+            {admitting ? "Đang check-in…" : "Xác nhận check-in"}
+          </button>
         ) : (
           <p className="rounded-lg bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700">
             {lookup.status === "USED"
