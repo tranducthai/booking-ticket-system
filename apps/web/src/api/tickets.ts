@@ -27,7 +27,8 @@ export const ticketsApi = {
   lookupHolder: (eventId: string, code: string) =>
     api.post<HolderLookup>(`/ticket/events/${eventId}/check-in/preview`, { code }).then((r) => r.data),
 
-
+  /** Every ticket of an event with its check-in state (organizer of the event / admin; no QR). */
+  ofEvent: (eventId: string) => api.get<Ticket[]>(`/ticket/events/${eventId}/attendees`).then((r) => r.data),
 };
 
 export const TICKET_STATUS_LABEL: Record<TicketStatus, string> = {

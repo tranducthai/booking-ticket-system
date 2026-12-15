@@ -17,7 +17,7 @@ import { EventDetailsEditor } from "../../components/organizer/EventDetailsEdito
 import { EventLifecycleManager } from "../../components/organizer/EventLifecycleManager";
 import { RevenueTrendChart } from "../../components/stats/RevenueTrendChart";
 import { EventOverview } from "../../components/organizer/EventOverview";
-import { EventBuyersPanel } from "../../components/organizer/EventBuyersPanel";
+import { EventTicketsPanel } from "../../components/organizer/EventTicketsPanel";
 import { StatCard } from "../../components/stats/StatCard";
 import { EventPromotionsPanel } from "../../components/admin/EventPromotionsPanel";
 import { categorySupportsLineup } from "../../lib/categories";
@@ -218,7 +218,7 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
 
       <EventOverview event={event} />
 
-      <EventBuyersPanel event={event} showMoney={asAdmin} />
+      <EventTicketsPanel event={event} showMoney={asAdmin} />
 
       {(asAdmin || event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}
 
