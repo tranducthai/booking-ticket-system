@@ -65,6 +65,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | PATCH | `/events/:id/approve` | admin | Approve (`status = PUBLISHED`) |
 | PATCH | `/events/:id/reject` | admin | Reject with a reason (`status = REJECTED`) |
 | GET | `/categories` | none | List categories |
+| — | public event reads | none | `GET /events`, `/events/sale-tabs`, `/events/favorites/mine`, recommendations and `/organizers/:id/events` add `promotion: { discountType, value } \| null` per event (the card badge: biggest %, else biggest fixed amount); `GET /events/:id` also adds `promotions[]` (each in force, for the tiers' struck-through prices). Attached after the Redis cache, so a promotion starting/ending shows on the next request |
 | GET | `/organizers/:id/events` | none | The organizer's listed (`PUBLISHED` + public) events for the buyers' organizer page: `{ upcomingEvents, pastEvents }` (20 soonest / 12 most recent, like an artist's schedule) |
 | POST | `/categories` | admin | Create a category |
 | POST | `/events/:id/ticket-types` | organizer (owner) | Add a ticket tier (General Admission events) |
@@ -73,8 +74,10 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | GET | `/events/:id/seat-map/layout` | none | Immutable structure (zones, rows, seat IDs, coords, zone price). CDN + Redis cached — see [04-deployment-design.md](04-deployment-design.md) §2a |
 | GET | `/events/:id/seat-map/state` | none | Volatile per-seat status snapshot (Available/Held/Booked/Blocked). Served from the Redis snapshot rebuilt ~1/s; poll every 2–3 s |
 | PATCH | `/seats/:id/block` | organizer (owner) | Mark a seat Blocked (broken/reserved) |
-| POST | `/events/:id/discount-codes` | organizer (owner) | Create a discount code |
-| GET | `/discount-codes/validate` | customer | `?eventId=&code=` — validate a code before checkout |
+| GET | `/promotions` | admin | `?eventId=` — list promotions (automatic discounts) with their event, tier/zone |
+| POST | `/promotions` | admin | `{ eventId, ticketTypeId? \| seatZoneId?, name, discountType: PERCENT\|FIXED, value, startsAt?, endsAt? }` — whole event when no tier/zone. PERCENT is 1–100; FIXED is đ off each ticket. Takes effect only while the event is `PUBLISHED` and public |
+| PATCH | `/promotions/:id` | admin | Edit any field but the event; `{ isActive }` switches it off/on |
+| DELETE | `/promotions/:id` | admin | Delete a promotion (orders already placed keep their discount) |
 | POST | `/events/:id/favorite` \| DELETE `/events/:id/favorite` | customer | Save/unsave an event (wishlist) |
 | GET | `/events/favorites/mine` | customer | My saved events, paginated |
 | GET | `/events/favorites/ids` | customer | `?eventIds=a,b,c` — bulk membership check for a search-results grid |
@@ -96,7 +99,6 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/cart/hold` | customer | `{ eventId, items: [{ ticketTypeId? \| seatId?, quantity }] }` → calls Event Service to hold seats/quantity for 10 min (`expiresAt`, the checkout countdown), creates `Order` (`PENDING_PAYMENT`). `400 { code: "NATIONAL_ID_REQUIRED" }` if the buyer has no CCCD on file |
-| POST | `/orders/:id/apply-discount` | customer (owner) | `{ code }` → validates against Event Service, recalculates total |
 | GET | `/orders/:id` | customer (owner) | Order detail |
 | GET | `/orders` | customer | My orders, paginated |
 | POST | `/orders/:id/cancel` | customer (owner) | Customer-initiated cancel before payment (releases the hold) |

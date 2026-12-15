@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
+import { PromotionsService } from "../promotions/promotions.service";
 
 /**
  * Customer's saved/wishlisted events (docs/spec/01-business-analysis.md
@@ -10,7 +11,10 @@ import { PrismaService } from "../prisma/prisma.service";
  */
 @Injectable()
 export class FavoritesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly promotions: PromotionsService,
+  ) {}
 
   /** Idempotent — favoriting an already-favorited event is a no-op, not a 409 (the customer's intent, "save this", is already satisfied). */
   async add(userId: string, eventId: string) {
@@ -46,7 +50,8 @@ export class FavoritesService {
     ]);
     // Surface Event rows directly (favoritedAt alongside) rather than the join rows —
     // callers want "my saved events", the EventFavorite id itself is an implementation detail.
-    return { data: rows.map((r) => ({ ...r.event, favoritedAt: r.createdAt })), page, limit, total };
+    const data = await this.promotions.withBadges(rows.map((r) => ({ ...r.event, favoritedAt: r.createdAt })));
+    return { data, page, limit, total };
   }
 
   /** Bulk membership check for a page of search results — one query instead of N. */

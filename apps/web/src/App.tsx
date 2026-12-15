@@ -6,6 +6,7 @@ import { Layout } from "./components/layout/Layout";
 import { AREA, AREA_HOME } from "./lib/area";
 import { PageSpinner } from "./components/ui/Spinner";
 import { AdminCategoriesPage } from "./pages/admin/AdminCategoriesPage";
+import { AdminPromotionsPage } from "./pages/admin/AdminPromotionsPage";
 import { AdminArtistsPage } from "./pages/admin/AdminArtistsPage";
 import { AdminEventsApprovalPage } from "./pages/admin/AdminEventsApprovalPage";
 import { AdminLayout } from "./pages/admin/AdminLayout";
@@ -163,6 +164,7 @@ export default function App() {
         <Route path="partners" element={<AdminPartnersPage />} />
         <Route path="users" element={<AdminUsersPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="promotions" element={<AdminPromotionsPage />} />
         <Route path="artists" element={<AdminArtistsPage />} />
         <Route path="reports" element={<Navigate to="/admin" replace />} />
       </Route>

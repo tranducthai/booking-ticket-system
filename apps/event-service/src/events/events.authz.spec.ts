@@ -18,7 +18,8 @@ describe("EventsService authorization rules", () => {
       seatMap: { findUnique: jest.fn(async () => null) },
     };
     const redis = { get: jest.fn(async () => null), set: jest.fn(async () => "OK"), del: jest.fn(async () => 1) };
-    service = new EventsService(prisma as any, redis as any, { publish: jest.fn() } as any);
+    const promotions = { withPromotions: jest.fn(async (e: unknown) => e), withBadges: jest.fn(async (l: unknown) => l) };
+    service = new EventsService(prisma as any, redis as any, { publish: jest.fn() } as any, promotions as any);
   });
 
   describe("findVisible (public GET /events/:id)", () => {

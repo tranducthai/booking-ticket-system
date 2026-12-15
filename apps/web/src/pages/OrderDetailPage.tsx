@@ -70,6 +70,12 @@ export function OrderDetailPage() {
             </div>
           ))}
         </div>
+        {Number(order.discountAmount ?? 0) > 0 && (
+          <div className="mt-3 flex justify-between gap-3 text-sm text-[#C2361E]">
+            <span>{order.discountCode ? tr("Khuyến mãi: {{v0}}", { v0: order.discountCode }) : tr("Khuyến mãi")}</span>
+            <span className="shrink-0 font-semibold">−{formatVnd(order.discountAmount)}</span>
+          </div>
+        )}
         {Number(order.memberDiscountAmount ?? 0) > 0 && (
           <div className="mt-3 flex justify-between text-sm text-emerald-700">
             <span>{tr("Ưu đãi thẻ thành viên")}</span>

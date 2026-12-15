@@ -12,6 +12,7 @@ import { Role } from "../auth/role";
 import { eventCacheKey, searchCacheKey, seatMapLayoutKey, seatMapStateKey } from "../common/redis-keys";
 import { SingleFlight } from "../common/single-flight";
 import { PrismaService } from "../prisma/prisma.service";
+import { PromotionsService } from "../promotions/promotions.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 import { RedisService } from "../redis/redis.service";
 import { CreateEventDto } from "./dto/create-event.dto";
@@ -60,7 +61,17 @@ export class EventsService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly rabbit: RabbitMqService,
+    private readonly promotions: PromotionsService,
   ) {}
+
+  /**
+   * Badges are attached after the cache: a promotion that starts, ends or is switched off shows
+   * up on the next request, not when the cached page expires.
+   */
+  async search(query: SearchEventsDto) {
+    const result = await this.searchCached(query);
+    return { ...result, data: await this.promotions.withBadges(result.data) };
+  }
 
   /**
    * docs/spec/04-deployment-design.md §2a: "Redis read-through cache module
@@ -70,7 +81,7 @@ export class EventsService {
    * documented tradeoff (a just-approved event can take up to 10s to show
    * up in someone's already-cached search results).
    */
-  async search(query: SearchEventsDto) {
+  private async searchCached(query: SearchEventsDto): Promise<{ data: Array<{ id: string } & Record<string, unknown>>; limit: number; nextCursor: string | null; hasMore: boolean }> {
     const cacheKey = searchCacheKey(this.stableQueryKey(query));
     const cached = await this.redis.get(cacheKey).catch(() => null);
     if (cached) return JSON.parse(cached);
@@ -159,8 +170,8 @@ export class EventsService {
     const newest = withOpening
       .filter((e) => e.opensAt <= now && !(e.event.salesEndTime && e.event.salesEndTime <= now))
       .sort((a, b) => b.opensAt.getTime() - a.opensAt.getTime());
-    const out = (list: typeof withOpening) => list.slice(0, limit).map((e) => ({ ...e.event, salesOpenAt: e.opensAt }));
-    return { upcoming: out(upcoming), newest: out(newest) };
+    const out = (list: typeof withOpening) => this.promotions.withBadges(list.slice(0, limit).map((e) => ({ ...e.event, salesOpenAt: e.opensAt })));
+    return { upcoming: await out(upcoming), newest: await out(newest) };
   }
 
   /**
@@ -303,12 +314,14 @@ export class EventsService {
     if (!isPublic && !isManager) {
       throw new NotFoundException("Event not found");
     }
+    // Promotions in force are attached after the cache (see search()).
+    const priced = await this.promotions.withPromotions(event);
     // Hidden tiers (TicketType.isHidden) stay in the shared cached body — only
     // the organizer/admin see them; everyone else gets them filtered out here.
-    if (!isManager && Array.isArray(event.ticketTypes)) {
-      return { ...event, ticketTypes: event.ticketTypes.filter((t: { isHidden?: boolean }) => !t.isHidden) };
+    if (!isManager && Array.isArray(priced.ticketTypes)) {
+      return { ...priced, ticketTypes: priced.ticketTypes.filter((t: { isHidden?: boolean }) => !t.isHidden) };
     }
-    return event;
+    return priced;
   }
 
   /** GET /events/:id/private-info — organizer (owner) or admin only; empty fields when nothing was saved yet. */

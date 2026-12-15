@@ -17,6 +17,8 @@ import {
 import { Badge } from "../components/ui/Badge";
 import { RecommendedEvents } from "../components/events/RecommendedEvents";
 import { ShowtimeSchedule } from "../components/events/ShowtimeSchedule";
+import { PromoBadge } from "../components/events/PromoBadge";
+import { unitPrice } from "../lib/promotions";
 import { TicketTierList, ZoneMap } from "../components/events/TicketTierList";
 import { isBuyable, tierSale } from "../lib/saleWindow";
 import { MemberBenefitsBox } from "../components/events/MemberBenefitsBox";
@@ -185,15 +187,21 @@ export function EventDetailPage() {
     return <WaitingRoomYourTurn turnEndsAt={room.turnEndsAt} now={now} onContinue={() => setTurnSeen(room.turnEndsAt!)} />;
   }
 
+  // List prices, and what the admin promotions in force take off them (event-service applies the same rule at hold time).
+  let promoDiscount = 0;
   const quantityTotal = Object.entries(quantities).reduce((sum, [ttId, q]) => {
     const tt = event.ticketTypes?.find((t: TicketType) => t.id === ttId);
-    return sum + Number(tt?.price ?? 0) * q;
+    const price = Number(tt?.price ?? 0);
+    promoDiscount += (price - unitPrice(event.promotions, { ticketTypeId: ttId, seatZoneId: tt?.seatZoneId }, price)) * q;
+    return sum + price * q;
   }, 0);
   const quantityCount = Object.values(quantities).reduce((a, b) => a + b, 0);
   const selectedTotal = isSeatMap
     ? [...selectedSeats.values()].reduce((sum, s) => {
         const zone = seatMap?.zones.find((z) => z.id === s.zoneId);
-        return sum + Number(zone?.price ?? 0);
+        const price = Number(zone?.price ?? 0);
+        promoDiscount += price - unitPrice(event.promotions, { seatZoneId: s.zoneId }, price);
+        return sum + price;
       }, 0) + quantityTotal
     : quantityTotal;
   const selectedCount = isSeatMap ? selectedSeats.size + quantityCount : quantityCount;
@@ -209,7 +217,8 @@ export function EventDetailPage() {
   const inPresale = !windows.some((w) => w.state === "open") && windows.some((w) => w.state === "presale");
   const salesStart = windows.map((w) => w.opensAt).filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
   const salesBlocked = salesClosed || (notOpenYet && !inPresale);
-  const memberDiscount = Math.floor((selectedTotal * (memberBenefits?.member?.discountPercent ?? 0)) / 100);
+  // Same order as booking-service: the promotion first, the membership discount on what's left.
+  const memberDiscount = Math.floor(((selectedTotal - promoDiscount) * (memberBenefits?.member?.discountPercent ?? 0)) / 100);
   const hasOrganizer = Boolean(event.organizerName || event.organizerDescription || event.organizerLogoUrl);
   const hasShowtimes = !isSeatMap && (event.showtimes?.length ?? 0) > 0;
   const sections = [
@@ -260,6 +269,12 @@ export function EventDetailPage() {
               )}
             </div>
             <h1 className="mt-3 text-3xl">{event.title}</h1>
+            {event.promotion && (
+              <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-[#C2361E]">
+                <PromoBadge badge={event.promotion} className="px-2 py-1 text-xs" />
+                {(event.promotions ?? []).map((p) => p.name).filter((n, i, all) => all.indexOf(n) === i).join(" · ")}
+              </p>
+            )}
 
             <div className="mt-5 space-y-3 text-sm">
               <InfoRow
@@ -381,6 +396,7 @@ export function EventDetailPage() {
                 seatMap ? (
                   <SeatMapView
                     seatMap={seatMap}
+                    promotions={event.promotions}
                     selectedSeatIds={new Set(selectedSeats.keys())}
                     onToggleSeat={toggleSeat}
                     standing={{
@@ -401,6 +417,7 @@ export function EventDetailPage() {
                     maxTicketsPerAccount={event.maxTicketsPerAccount}
                     sales={event}
                     presaleHours={presaleHours}
+                    promotions={event.promotions}
                     onBuy={submitHold}
                     buying={holdMutation.isPending}
                     error={error}
@@ -413,6 +430,7 @@ export function EventDetailPage() {
                     maxTicketsPerAccount={event.maxTicketsPerAccount}
                     sales={event}
                     presaleHours={presaleHours}
+                    promotions={event.promotions}
                   />
               )}
             </div>
@@ -459,6 +477,12 @@ export function EventDetailPage() {
               <span className="text-ink-500">{tr("Đã chọn")}</span>
               <span className="font-semibold">{selectedCount} {isSeatMap ? tr("ghế") : tr("vé")}</span>
             </div>
+            {promoDiscount > 0 && (
+              <div className="mt-2 flex items-center justify-between text-sm text-[#C2361E]">
+                <span>{tr("Khuyến mãi")}</span>
+                <span className="font-semibold">−{formatVnd(promoDiscount)}</span>
+              </div>
+            )}
             {memberDiscount > 0 && (
               <div className="mt-2 flex items-center justify-between text-sm text-emerald-600">
                 <span>{tr("Ưu đãi thành viên −")}{memberBenefits!.member!.discountPercent}%</span>
@@ -467,7 +491,7 @@ export function EventDetailPage() {
             )}
             <div className="mt-2 flex items-center justify-between text-base">
               <span className="font-bold text-ink-800">{tr("Tạm tính")}</span>
-              <span className="font-extrabold text-brand-600">{selectedCount > 0 && selectedTotal === 0 ? tr("Miễn phí") : formatVnd(selectedTotal - memberDiscount)}</span>
+              <span className="font-extrabold text-brand-600">{selectedCount > 0 && selectedTotal === 0 ? tr("Miễn phí") : formatVnd(selectedTotal - promoDiscount - memberDiscount)}</span>
             </div>
             {salesClosed ? (
               <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-sm text-ink-600">

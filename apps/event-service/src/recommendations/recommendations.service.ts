@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { EventStatus, Prisma } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
+import { PromotionsService } from "../promotions/promotions.service";
 import { RedisService } from "../redis/redis.service";
 import { cityOf, RecItem, recommend } from "./recommender";
 import { MIN_PRICE_INCLUDE, minPrice } from "../events/min-price";
@@ -37,9 +38,15 @@ export class RecommendationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly promotions: PromotionsService,
   ) {}
 
+  /** Badges go on after the cache (see EventsService.search). */
   async forEvent(eventId: string, limit: number) {
+    return this.promotions.withBadges(await this.forEventCached(eventId, limit));
+  }
+
+  private async forEventCached(eventId: string, limit: number): Promise<Array<{ id: string } & Record<string, unknown>>> {
     const cacheKey = `recs:${eventId}:${limit}`;
     const cached = await this.redis.get(cacheKey).catch(() => null);
     if (cached) return JSON.parse(cached);

@@ -863,5 +863,10 @@
   "Chuyển khoản ngân hàng (VietQR)": "银行转账（VietQR）",
   "Sửa": "修改",
   "và gửi tới email trên.": "中，并发送到上述邮箱。",
-  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "请在付款前确认收票人信息。"
+  "Vui lòng xác nhận thông tin người nhận vé trước khi thanh toán.": "请在付款前确认收票人信息。",
+  "Giảm {{v0}}": "减 {{v0}}",
+  "Khuyến mãi": "优惠",
+  "Khuyến mãi: {{v0}}": "优惠：{{v0}}",
+  "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "已使用优惠 {{v0}}，减 {{v1}}",
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "已使用优惠，减 {{v0}}"
 }

@@ -68,6 +68,9 @@ export class CartService {
     const orderId = randomUUID();
     const itemsData: { ticketTypeId?: string; seatId?: string; price: number; quantity: number }[] = [];
     let subtotal = 0;
+    // Admin promotions (event-service decides what applies and by how much, per ticket).
+    let promotionDiscount = 0;
+    const promotionNames = new Set<string>();
     const acquiredTicketTypes: Acquired[] = [];
 
     try {
@@ -79,6 +82,10 @@ export class CartService {
         for (const h of held) {
           itemsData.push({ seatId: h.seatId, price: h.price, quantity: 1 });
           subtotal += h.price;
+          if (h.discount) {
+            promotionDiscount += h.discount;
+            if (h.promotionName) promotionNames.add(h.promotionName);
+          }
         }
       }
 
@@ -93,6 +100,10 @@ export class CartService {
           itemsData.push({ ticketTypeId, price: reserved.price, quantity: 1 });
         }
         subtotal += reserved.price * quantity;
+        if (reserved.discount) {
+          promotionDiscount += reserved.discount * quantity;
+          if (reserved.promotionName) promotionNames.add(reserved.promotionName);
+        }
       }
     } catch (err) {
       await this.rollback(orderId, userId, seatIds, acquiredTicketTypes);
@@ -103,15 +114,20 @@ export class CartService {
       throw err;
     }
 
-    const memberDiscountAmount = Math.floor((subtotal * purchase.discountPercent) / 100);
+    // The promotion comes off first (it is per ticket); a membership discount then applies to what's left.
+    const discountAmount = Math.min(subtotal, promotionDiscount);
+    const memberDiscountAmount = Math.floor(((subtotal - discountAmount) * purchase.discountPercent) / 100);
     const order = await this.prisma.order.create({
       data: {
         id: orderId,
         userId,
         eventId: dto.eventId,
         subtotal,
+        // discountCode carries the promotion's name for the receipt (there are no typed codes).
+        discountAmount,
+        discountCode: promotionNames.size > 0 ? [...promotionNames].join(", ").slice(0, 200) : null,
         memberDiscountAmount,
-        totalAmount: subtotal - memberDiscountAmount,
+        totalAmount: subtotal - discountAmount - memberDiscountAmount,
         expiresAt: new Date(Date.now() + this.holdTtlSeconds * 1000),
         items: { create: itemsData },
       },
@@ -127,9 +143,10 @@ export class CartService {
       subjectUserId: userId,
       summary:
         `Giữ ${quantity} vé, tạm tính ${vnd(order.totalAmount)} (giao dịch #${order.id.slice(0, 8)})` +
+        (discountAmount > 0 ? ` — khuyến mãi ${order.discountCode} giảm ${vnd(discountAmount)}` : "") +
         (memberDiscountAmount > 0 ? ` — giảm ${vnd(memberDiscountAmount)} nhờ thẻ thành viên ${purchase.artistName}` : "") +
         (purchase.presale ? " — mua sớm dành cho thành viên" : ""),
-      metadata: { quantity, totalAmount: Number(order.totalAmount), memberDiscountAmount, presale: purchase.presale },
+      metadata: { quantity, totalAmount: Number(order.totalAmount), discountAmount, memberDiscountAmount, presale: purchase.presale },
     });
     if (viaWaitingRoom) {
       // The buyer's turn is over once they hold tickets — free their slot for the next person in line. Best effort:

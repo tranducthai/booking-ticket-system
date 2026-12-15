@@ -3,6 +3,8 @@ import { ConfigService } from "@nestjs/config";
 import { SeatStatus } from "../generated/prisma";
 import { userEventHoldsKey } from "../common/redis-keys";
 import { MetricsService } from "../metrics/metrics.service";
+import { bestDiscount } from "../promotions/promotion-pricing";
+import { PromotionsService } from "../promotions/promotions.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RedisService } from "../redis/redis.service";
 import { SeatMapGateway } from "../seat-map/seat-map.gateway";
@@ -31,6 +33,7 @@ export class HoldsService {
     private readonly redis: RedisService,
     private readonly metrics: MetricsService,
     config: ConfigService,
+    private readonly promotions: PromotionsService,
   ) {
     this.holdTtlSeconds = Number(config.get<string>("SEAT_HOLD_TTL_SECONDS") ?? 600);
     this.maxSeatsPerUserPerEvent = Number(config.get<string>("MAX_SEATS_PER_USER_PER_EVENT") ?? 8);
@@ -90,12 +93,20 @@ export class HoldsService {
     // price is each zone's price at hold time — Booking Service snapshots it
     // onto OrderItem.price right here so it never has to re-read it later
     // (docs/spec/07-database-schema.md §3 "never re-read from event-service").
-    return seats.map((seat) => ({
-      seatId: seat.id,
-      holdTtlSeconds: this.holdTtlSeconds,
-      expiresAt: new Date(Date.now() + this.holdTtlSeconds * 1000),
-      price: Number(seat.zone.price),
-    }));
+    // discount: what an admin promotion in force takes off that seat (promotions.service.ts).
+    const rules = (await this.promotions.activeByEvent([eventId])).get(eventId) ?? [];
+    return seats.map((seat) => {
+      const price = Number(seat.zone.price);
+      const { discount, rule } = bestDiscount(rules, { seatZoneId: seat.zoneId }, price);
+      return {
+        seatId: seat.id,
+        holdTtlSeconds: this.holdTtlSeconds,
+        expiresAt: new Date(Date.now() + this.holdTtlSeconds * 1000),
+        price,
+        discount,
+        promotionName: rule?.name ?? null,
+      };
+    });
   }
 
   /** docs/spec/12-resilience-and-failure-design.md "hold extension on payment start" — capped at one call by the caller tracking PAYMENT_IN_PROGRESS. */
@@ -193,7 +204,7 @@ export class HoldsService {
     // mutated by this flow (only quantitySold is), so there's no race here.
     const ticketType = await this.prisma.ticketType.findUnique({
       where: { id: ticketTypeId },
-      select: { price: true, isHidden: true, minPerOrder: true, maxPerOrder: true, showtime: { select: { endTime: true } } },
+      select: { eventId: true, seatZoneId: true, price: true, isHidden: true, minPerOrder: true, maxPerOrder: true, showtime: { select: { endTime: true } } },
     });
     if (!ticketType) {
       throw new NotFoundException("Ticket type not found");
@@ -221,7 +232,10 @@ export class HoldsService {
     if (affected === 0) {
       throw new ConflictException("Rất tiếc, vé đã hết");
     }
-    return { ticketTypeId, reserved: quantity, price: Number(ticketType.price) };
+    const price = Number(ticketType.price);
+    // What an admin promotion in force takes off each ticket — Booking Service snapshots it with the price.
+    const { discount, rule } = await this.promotions.discountFor(ticketType.eventId, { ticketTypeId, seatZoneId: ticketType.seatZoneId }, price);
+    return { ticketTypeId, reserved: quantity, price, discount, promotionName: rule?.name ?? null };
   }
 
   /**

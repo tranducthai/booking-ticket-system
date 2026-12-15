@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useMemo, useState } from "react";
-import type { Showtime, TicketType } from "../../api/types";
+import { unitPrice } from "../../lib/promotions";
+import type { PublicPromotion, Showtime, TicketType } from "../../api/types";
 import { formatVnd } from "../../lib/format";
 import type { SaleDates } from "../../lib/saleWindow";
 import { TicketTierList } from "./TicketTierList";
@@ -36,7 +37,9 @@ export function ShowtimeSchedule({
   onBuy,
   buying,
   error,
+  promotions,
 }: {
+  promotions?: PublicPromotion[];
   showtimes: Showtime[];
   tiers: TicketType[];
   quantities: Record<string, number>;
@@ -84,7 +87,10 @@ export function ShowtimeSchedule({
   };
   const picked = Object.entries(quantities).filter(([, q]) => q > 0);
   const pickedCount = picked.reduce((n, [, q]) => n + q, 0);
-  const pickedTotal = picked.reduce((sum, [id, q]) => sum + Number(tiers.find((t) => t.id === id)?.price ?? 0) * q, 0);
+  const pickedTotal = picked.reduce((sum, [id, q]) => {
+    const tier = tiers.find((t) => t.id === id);
+    return sum + unitPrice(promotions, { ticketTypeId: id, seatZoneId: tier?.seatZoneId }, Number(tier?.price ?? 0)) * q;
+  }, 0);
 
   const showtimeRow = (s: Showtime, showDate: boolean) => {
     const status = statusOf(s);
@@ -120,7 +126,7 @@ export function ShowtimeSchedule({
             {status === "ended" ? (
               <p className="text-sm text-ink-400">{tr("Buổi này đã kết thúc.")}</p>
             ) : (
-              <TicketTierList tiers={tiersOf(s.id)} quantities={quantities} onChange={setQty} maxTicketsPerAccount={maxTicketsPerAccount} sales={sales} presaleHours={presaleHours} />
+              <TicketTierList tiers={tiersOf(s.id)} quantities={quantities} onChange={setQty} maxTicketsPerAccount={maxTicketsPerAccount} sales={sales} presaleHours={presaleHours} promotions={promotions} />
             )}
           </div>
         )}

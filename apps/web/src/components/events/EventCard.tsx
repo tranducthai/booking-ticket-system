@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { EventItem } from "../../api/types";
 import { formatDayMonth, formatVnd } from "../../lib/format";
 import { tr, currentLocale } from "../../i18n";
+import { PromoBadge } from "./PromoBadge";
 
 export function EventCard({
   event,
@@ -44,6 +45,7 @@ export function EventCard({
               </span>
             </div>
           )}
+          {event.promotion && <PromoBadge badge={event.promotion} className="absolute left-3 top-3 px-2 py-1 text-xs shadow" />}
           {onToggleFavorite && (
             <button
               type="button"
