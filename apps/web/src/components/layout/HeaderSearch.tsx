@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 import { artistsApi } from "../../api/artists";
+import { notEndedFrom } from "../../lib/notEnded";
 import { tr, currentLocale } from "../../i18n";
 
 const SUGGEST_LIMIT = 5;
@@ -35,7 +36,9 @@ export function HeaderSearch() {
   const enabled = debounced.length >= 1;
   const { data: events, isFetching: loadingEvents } = useQuery({
     queryKey: ["suggest", "events", debounced],
-    queryFn: () => eventsApi.search({ keyword: debounced, limit: SUGGEST_LIMIT }),
+    // Same rule as the results page (EventsPage): ended events are not suggested — otherwise a
+    // suggestion leads to "Xem tất cả kết quả" with 0 results.
+    queryFn: () => eventsApi.search({ keyword: debounced, endDateFrom: notEndedFrom(), limit: SUGGEST_LIMIT }),
     enabled,
     staleTime: 30_000,
   });
