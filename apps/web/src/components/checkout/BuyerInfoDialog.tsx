@@ -21,12 +21,21 @@ export function BuyerInfoDialog({ me, onConfirmed, onClose }: { me: User; onConf
   const [error, setError] = useState<string | null>(null);
   const firstField = useRef<HTMLInputElement>(null);
 
+  // Focus the first field once, when the dialog opens. The checkout page re-renders every second (its
+  // payment countdown) with a new onClose each time, so this must not depend on onClose — it used to,
+  // and pulled the cursor back to "Họ và tên" every second.
   useEffect(() => {
     firstField.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose?.();
+  }, []);
+
+  // Esc closes; the latest onClose is read through a ref so the listener is attached only once.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current?.();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const save = useMutation({
     mutationFn: async () => {
