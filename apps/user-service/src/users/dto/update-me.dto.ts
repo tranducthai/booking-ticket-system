@@ -1,6 +1,6 @@
 import { Transform, Type } from "class-transformer";
-import { IsEnum, IsOptional, IsString, IsUrl, Length, Matches, MaxLength, ValidateIf, Validate, ValidatorConstraint, ValidatorConstraintInterface } from "class-validator";
-import { BIRTH_DATE_MESSAGE, isBirthDate, normalizePhone, normalizeText, PERSON_NAME, PERSON_NAME_MESSAGE, VN_PHONE, VN_PHONE_MESSAGE } from "../../common/validators";
+import { IsEnum, IsOptional, IsString, Length, Matches, MaxLength, ValidateIf, Validate, ValidatorConstraint, ValidatorConstraintInterface } from "class-validator";
+import { BIRTH_DATE_MESSAGE, isBirthDate, normalizePhone, normalizeText, PERSON_NAME, PERSON_NAME_MESSAGE, VN_PHONE, VN_PHONE_MESSAGE, IsImageUrl } from "../../common/validators";
 import { Gender } from "../../generated/prisma";
 
 @ValidatorConstraint({ name: "birthDate" })
@@ -24,7 +24,7 @@ export class UpdateMeDto {
   phone?: string;
 
   @IsOptional()
-  @IsUrl({ require_tld: false }) // require_tld: false so http://localhost:*/... image URLs still work in local dev
+  @IsImageUrl({ message: "Ảnh đại diện không hợp lệ" })
   avatarUrl?: string;
 
   /** "YYYY-MM-DD"; null clears it. */

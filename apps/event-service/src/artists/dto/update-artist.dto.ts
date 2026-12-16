@@ -1,6 +1,6 @@
 import { Transform } from "class-transformer";
-import { IsObject, IsOptional, IsString, IsUrl, Length, MaxLength } from "class-validator";
-import { trimString } from "../../common/validators";
+import { IsObject, IsOptional, IsString, Length, MaxLength } from "class-validator";
+import { trimString, IsImageUrl } from "../../common/validators";
 import { IsSocialLinks } from "./social-links.validator";
 
 export class UpdateArtistDto {
@@ -11,11 +11,11 @@ export class UpdateArtistDto {
   name?: string;
 
   @IsOptional()
-  @IsUrl({ require_tld: false }, { message: "Ảnh đại diện phải là URL hợp lệ" })
+  @IsImageUrl({ message: "Ảnh đại diện không hợp lệ" })
   avatarUrl?: string;
 
   @IsOptional()
-  @IsUrl({ require_tld: false }, { message: "Ảnh bìa phải là URL hợp lệ" })
+  @IsImageUrl({ message: "Ảnh bìa không hợp lệ" })
   coverUrl?: string;
 
   @IsOptional()
