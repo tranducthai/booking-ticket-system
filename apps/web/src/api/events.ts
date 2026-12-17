@@ -46,9 +46,15 @@ export interface RecommendedEvent {
   minPrice: number | null;
   promotion?: PromotionBadge | null;
   score: number;
-  /** Why it was suggested, e.g. "Cùng nghệ sĩ X" — null when no single reason stands out. */
-  reason: string | null;
+  /** Why it was suggested — the strongest signal that applies, worded by the web app; null when none stands out. */
+  reason: RecommendationReason | null;
 }
+
+export type RecommendationReason =
+  | { code: "artist"; artist: string }
+  | { code: "collab" }
+  | { code: "category"; category: string }
+  | { code: "city" };
 
 /** An event row in a back-office list: the event plus tickets sold / available (event-service withSalesTotals). */
 export type AdminEventRow = EventItem & { ticketsSold: number; ticketsTotal: number };

@@ -12,9 +12,27 @@ const CACHE_TTL_SECONDS = 600; // recommendations drift slowly; a new favorite s
 const EVENT_FOR_RECS = {
   category: true,
   ...MIN_PRICE_INCLUDE,
-  lineup: { select: { artist: { select: { name: true } } } },
+  lineup: { select: { artist: { select: { id: true, name: true } } } },
 } satisfies Prisma.EventInclude;
 type EventRow = Prisma.EventGetPayload<{ include: typeof EVENT_FOR_RECS }>;
+
+/** minPrice() for ranking: 0 when every visible tier/zone is free (minPrice() reports that as null, same as "not priced yet"). */
+function priceForRanking(e: EventRow): number | null {
+  const p = minPrice(e);
+  if (p !== null) return p;
+  const visible = [...e.ticketTypes.filter((t) => !t.isHidden), ...(e.seatMap?.zones ?? [])];
+  return visible.length > 0 ? 0 : null;
+}
+
+/**
+ * Why an event was suggested — the strongest signal that actually applies. A code plus the
+ * name it needs, so the web app words it in the buyer's language.
+ */
+export type RecReason =
+  | { code: "artist"; artist: string }
+  | { code: "collab" }
+  | { code: "category"; category: string }
+  | { code: "city" };
 
 function toRecItem(e: EventRow): RecItem {
   return {
@@ -23,9 +41,9 @@ function toRecItem(e: EventRow): RecItem {
     description: e.description,
     categorySlug: e.category?.slug ?? null,
     organizerId: e.organizerId,
-    artistNames: e.lineup.map((l) => l.artist.name),
+    artistIds: e.lineup.map((l) => l.artist.id),
     city: cityOf(e.venueAddress),
-    minPrice: minPrice(e),
+    minPrice: priceForRanking(e),
     startTime: e.startTime,
   };
 }
@@ -47,7 +65,8 @@ export class RecommendationsService {
   }
 
   private async forEventCached(eventId: string, limit: number): Promise<Array<{ id: string } & Record<string, unknown>>> {
-    const cacheKey = `recs:${eventId}:${limit}`;
+    // v2: reason became { code, … } (the web app words it) — old cached strings must not be served.
+    const cacheKey = `recs:v2:${eventId}:${limit}`;
     const cached = await this.redis.get(cacheKey).catch(() => null);
     if (cached) return JSON.parse(cached);
 
@@ -72,20 +91,19 @@ export class RecommendationsService {
     const anchor = toRecItem(anchorRow);
     const ranked = recommend(anchor, rows.map(toRecItem), fans, { limit });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    const anchorArtists = new Set(anchor.artistNames.map((a) => a.toLowerCase()));
+    const anchorArtistIds = new Set(anchor.artistIds);
 
     const result = ranked.map(({ id, score, parts }) => {
       const e = byId.get(id)!;
-      const sharedArtist = e.lineup.find((l) => anchorArtists.has(l.artist.name.toLowerCase()))?.artist.name;
-      // One human-readable "why" — the strongest signal that actually applies.
-      const reason = sharedArtist
-        ? `Cùng nghệ sĩ ${sharedArtist}`
+      const sharedArtist = e.lineup.find((l) => anchorArtistIds.has(l.artist.id))?.artist.name;
+      const reason: RecReason | null = sharedArtist
+        ? { code: "artist", artist: sharedArtist }
         : parts.collab >= 0.2
-          ? "Người thích sự kiện này cũng thích"
-          : e.category && e.category.slug === anchor.categorySlug
-            ? `Cùng thể loại ${e.category.name}`
+          ? { code: "collab" }
+          : parts.category && e.category
+            ? { code: "category", category: e.category.name }
             : parts.city
-              ? "Cùng thành phố"
+              ? { code: "city" }
               : null;
       return {
         id: e.id,

@@ -873,5 +873,9 @@
   "Nhập tên nhà tổ chức": "输入主办方名称",
   "Không tìm thấy nghệ sĩ phù hợp": "没有找到匹配的艺人",
   "Không tìm thấy nhà tổ chức phù hợp": "没有找到匹配的主办方",
-  "Thử tìm bằng tên khác.": "请尝试其他名称。"
+  "Thử tìm bằng tên khác.": "请尝试其他名称。",
+  "Cùng nghệ sĩ {{artist}}": "同样有 {{artist}} 参演",
+  "Người thích sự kiện này cũng thích": "喜欢此活动的人也喜欢",
+  "Cùng thể loại {{category}}": "同类：{{category}}",
+  "Cùng thành phố": "同一城市"
 }
