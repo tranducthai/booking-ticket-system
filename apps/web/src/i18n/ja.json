@@ -875,5 +875,9 @@
   "Không tìm thấy nhà tổ chức phù hợp": "一致する主催者が見つかりません",
   "Thử tìm bằng tên khác.": "別の名前で検索してみてください。",
   "Xem trước": "前へ",
-  "Xem tiếp": "次へ"
+  "Xem tiếp": "次へ",
+  "Cùng nghệ sĩ {{artist}}": "{{artist}} も出演",
+  "Người thích sự kiện này cũng thích": "このイベントのファンにも人気",
+  "Cùng thể loại {{category}}": "同じジャンル：{{category}}",
+  "Cùng thành phố": "同じ都市"
 }

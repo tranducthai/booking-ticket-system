@@ -53,7 +53,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 |---|---|---|---|
 | GET | `/events` | none | Search/filter published events (category, location, date range, price range, keyword) |
 | GET | `/events/:id` | none | Event details (incl. `showtimes` and their `ticketTypes`) |
-| GET | `/events/:id/recommendations` | none | "You may also like" — hybrid recommender: TF-IDF content similarity + item-item co-favorites + city/price/date signals, Redis-cached 10 min |
+| GET | `/events/:id/recommendations` | none | "You may also like" — hybrid recommender: shared artist (by id) and same category carry the score, then title/description TF-IDF, item-item co-favorites (damped while few users overlap), city/price/date; final list picked by Maximal Marginal Relevance so one organizer or one show's nights don't fill it. Each item has `reason: { code: "artist", artist } \| { code: "collab" } \| { code: "category", category } \| { code: "city" } \| null` (the web app words it per language). Redis-cached 10 min |
 | GET | `/media/config` | none | `{ uploadEnabled, maxBytes }` — whether Supabase Storage is configured (web hides the upload button otherwise) |
 | POST | `/media/images` | user | `multipart/form-data` `file` + `kind` (`banner`/`logo`/`zone-map`/`avatar`/`artist`/`content`) → `{ url }`. Content-sniffed JPG/PNG/WEBP/GIF, ≤5MB, stored in the public Supabase bucket `media` at `<kind>/<userId>/<uuid>.<ext>`. The returned CDN URL is then saved into `bannerUrl`/`avatarUrl`/... like a pasted link |
 | GET | `/events/admin` | admin | Every event, any status, filterable (`status`, `q`, `organizerId`), with tickets sold/total |

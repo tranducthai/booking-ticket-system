@@ -53,7 +53,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 |---|---|---|---|
 | GET | `/events` | none | Tìm kiếm/lọc sự kiện đã publish (danh mục, địa điểm, khoảng thời gian, khoảng giá, từ khóa) |
 | GET | `/events/:id` | none | Chi tiết sự kiện (kèm `showtimes` và `ticketTypes` của từng suất) |
-| GET | `/events/:id/recommendations` | none | "Có thể bạn cũng thích" — hệ gợi ý lai: tương đồng nội dung TF-IDF + đồng yêu thích item-item + tín hiệu thành phố/giá/ngày, cache Redis 10 phút |
+| GET | `/events/:id/recommendations` | none | "Có thể bạn cũng thích" — hệ gợi ý lai: cùng nghệ sĩ (theo id) và cùng danh mục quyết định điểm chính, sau đó là TF-IDF tiêu đề/mô tả, đồng yêu thích item-item (giảm trọng số khi còn ít người trùng), thành phố/giá/ngày; danh sách cuối chọn bằng Maximal Marginal Relevance để một nhà tổ chức hay nhiều đêm của cùng một show không chiếm hết. Mỗi mục có `reason: { code: "artist", artist } \| { code: "collab" } \| { code: "category", category } \| { code: "city" } \| null` (web tự dịch theo ngôn ngữ). Cache Redis 10 phút |
 | GET | `/media/config` | none | `{ uploadEnabled, maxBytes }` — Supabase Storage đã được cấu hình chưa (nếu chưa, web ẩn nút tải ảnh) |
 | POST | `/media/images` | user | `multipart/form-data` `file` + `kind` (`banner`/`logo`/`zone-map`/`avatar`/`artist`/`content`) → `{ url }`. Kiểm tra nội dung JPG/PNG/WEBP/GIF, ≤5MB, lưu vào bucket công khai `media` của Supabase tại `<kind>/<userId>/<uuid>.<ext>`. URL CDN trả về được lưu vào `bannerUrl`/`avatarUrl`/... như một link dán tay |
 | GET | `/events/admin` | admin | Mọi sự kiện, mọi trạng thái, lọc được (`status`, `q`, `organizerId`), kèm số vé đã bán/tổng |
