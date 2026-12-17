@@ -22,16 +22,22 @@ export function Header() {
         </Link>
 
         <HeaderSearch />
-        <NavLink
-          to="/artists"
-          className={({ isActive }) =>
-            `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
-              isActive ? "bg-brand-50 text-brand-700 ring-brand-200" : "text-ink-600 ring-transparent hover:bg-ink-900/5 hover:text-ink-900"
-            }`
-          }
-        >
-          {tr("Nghệ sĩ")}
-        </NavLink>
+        {[
+          { to: "/artists", label: tr("Nghệ sĩ") },
+          { to: "/organizers", label: tr("Nhà tổ chức") },
+        ].map((link) => (
+          <NavLink
+            key={link.to}
+            to={link.to}
+            className={({ isActive }) =>
+              `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
+                isActive ? "bg-brand-50 text-brand-700 ring-brand-200" : "text-ink-600 ring-transparent hover:bg-ink-900/5 hover:text-ink-900"
+              }`
+            }
+          >
+            {link.label}
+          </NavLink>
+        ))}
 
         <nav className="ml-auto flex items-center gap-2">
           <LanguageSwitch tone="light" />
@@ -79,6 +85,9 @@ export function Header() {
                   </Link>
                   <Link to="/artists" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
                     {tr("Nghệ sĩ")}
+                  </Link>
+                  <Link to="/organizers" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
+                    {tr("Nhà tổ chức")}
                   </Link>
                   <Link to="/profile" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
                     {tr("Hồ sơ")}

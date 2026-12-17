@@ -1,4 +1,5 @@
-import { Controller, Get, Param } from "@nestjs/common";
+import { Controller, Get, Param, Query } from "@nestjs/common";
+import { ListOrganizersQueryDto } from "./dto/list-organizers-query.dto";
 import { UsersService } from "./users.service";
 
 /**
@@ -8,6 +9,12 @@ import { UsersService } from "./users.service";
 @Controller("organizers")
 export class OrganizersController {
   constructor(private readonly usersService: UsersService) {}
+
+  /** The directory: verified organizers (same rule as the artists page), A→Z, with their description. */
+  @Get()
+  list(@Query() query: ListOrganizersQueryDto) {
+    return this.usersService.listPublicOrganizers(query);
+  }
 
   @Get(":id")
   findOne(@Param("id") id: string) {

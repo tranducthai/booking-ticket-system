@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import type { EventItem } from "../api/types";
 import { eventsApi } from "../api/events";
 import { artistsApi } from "../api/artists";
+import { organizersApi } from "../api/organizers";
 import { CategoryNavBar } from "../components/layout/CategoryNavBar";
 import { CategoryRow } from "../components/home/CategoryRow";
 import { HOME_EVENTS_ANCHOR, HomeHero } from "../components/home/HomeHero";
 import { FeaturedArtists } from "../components/home/FeaturedArtists";
 import { FeaturedEvents } from "../components/home/FeaturedEvents";
+import { FeaturedOrganizers } from "../components/home/FeaturedOrganizers";
 import { SaleTabs } from "../components/home/SaleTabs";
 import { notEndedFrom } from "../lib/notEnded";
 import { tr } from "../i18n";
@@ -46,6 +48,11 @@ export function HomePage() {
     queryFn: () => artistsApi.search({ verified: true, limit: 12 }),
   });
 
+  const { data: organizers } = useQuery({
+    queryKey: ["organizers", "featured"],
+    queryFn: () => organizersApi.list({ limit: 12 }),
+  });
+
   return (
     <div>
       <HomeHero events={allEvents} artistCount={artists?.total ?? 0} />
@@ -64,6 +71,7 @@ export function HomePage() {
           {categoryRows.map((row) => (
             <CategoryRow key={row.slug} name={row.name} slug={row.slug} events={row.events} />
           ))}
+          <FeaturedOrganizers organizers={organizers?.data ?? []} />
         </>
       )}
     </div>

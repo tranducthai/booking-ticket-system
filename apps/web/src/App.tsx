@@ -17,6 +17,7 @@ import { AdminPartnersPage } from "./pages/admin/AdminPartnersPage";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
 import { ArtistDetailPage } from "./pages/ArtistDetailPage";
 import { ArtistsPage } from "./pages/ArtistsPage";
+import { OrganizersPage } from "./pages/OrganizersPage";
 import { OrganizerDetailPage } from "./pages/OrganizerDetailPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { EventDetailPage } from "./pages/EventDetailPage";
@@ -62,6 +63,7 @@ export default function App() {
         <Route path="events/:id" element={<EventDetailPage />} />
         <Route path="artists" element={<ArtistsPage />} />
         <Route path="artists/:id" element={<ArtistDetailPage />} />
+        <Route path="organizers" element={<OrganizersPage />} />
         <Route path="organizers/:id" element={<OrganizerDetailPage />} />
         <Route path="change-email" element={<ChangeEmailPage />} />
         <Route path="faq" element={<FaqPage />} />
