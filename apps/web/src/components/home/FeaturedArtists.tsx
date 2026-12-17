@@ -1,15 +1,8 @@
 import { Link } from "react-router-dom";
 import type { FeaturedArtist } from "../../api/types";
-import { formatDayMonth } from "../../lib/format";
 import { tr } from "../../i18n";
 import { SectionTitle } from "../ui/SectionTitle";
 import { ScrollRow } from "../ui/ScrollRow";
-
-/** The artist's next show with tickets left, as "Diễn 20 Thg 12". */
-function nextShow(iso: string) {
-  const { day, month } = formatDayMonth(iso);
-  return tr("Diễn {{date}}", { date: `${day} ${month}` });
-}
 
 /** "Nghệ sĩ nổi bật" (artists with a show you can still buy, soonest first; then the most followed) — Ticketmaster calls these "Attractions" and gives each its own page listing upcoming shows (see ArtistDetailPage); this carousel is the homepage discovery entry point into that. */
 export function FeaturedArtists({ artists }: { artists: FeaturedArtist[] }) {
@@ -37,7 +30,6 @@ export function FeaturedArtists({ artists }: { artists: FeaturedArtist[] }) {
               )}
             </div>
             <p className="line-clamp-2 text-xs font-semibold text-ink-800">{a.name}</p>
-            {a.nextShowAt && <p className="-mt-1.5 text-[11px] font-semibold text-brand-600">{nextShow(a.nextShowAt)}</p>}
           </Link>
         ))}
       </ScrollRow>
