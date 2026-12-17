@@ -65,7 +65,7 @@ export function ScheduleRow({ event: e, past }: { event: EventItem; past?: boole
     <div className="flex items-center gap-4 py-4">
       {image && (
         <Link to={`/events/${e.id}`} className="shrink-0">
-          <img src={image} alt={e.title} className={`h-20 w-16 rounded-xl object-cover ${past ? "opacity-60 grayscale" : ""}`} />
+          <img src={image} alt={e.title} className="h-20 w-16 rounded-xl object-cover" />
         </Link>
       )}
       <div className="min-w-0 flex-1">
