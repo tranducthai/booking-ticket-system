@@ -19,10 +19,9 @@ export function Layout() {
     <div
       className="flex min-h-screen flex-col"
       style={{
-        // The photo is near-white at its left edge, so a soft blue wash on top keeps both margins tinted.
-        backgroundColor: "#dce9f7",
-        backgroundImage:
-          "linear-gradient(90deg, rgba(150,190,235,0.45) 0%, rgba(150,190,235,0.18) 22%, rgba(150,190,235,0) 45%), url(/ticket-bg.jpg)",
+        // Soft mint/aqua gradient photo; the color shows while it loads.
+        backgroundColor: "#d6f1e6",
+        backgroundImage: "url(/mint-bg.jpg)",
         backgroundSize: "cover",
         backgroundPosition: "center",
         backgroundAttachment: "fixed",

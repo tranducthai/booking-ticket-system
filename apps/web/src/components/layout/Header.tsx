@@ -13,10 +13,10 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-night-900">
+    <header className="sticky top-0 z-30 border-b border-white/70 bg-white/70 shadow-[0_1px_12px_-6px_rgba(9,58,53,.25)] backdrop-blur-md">
       <div className="container-page flex h-[68px] items-center gap-3">
         <Link to="/" className="flex shrink-0 items-center gap-2">
-          <span className="text-lg font-extrabold tracking-tight text-white">
+          <span className="text-lg font-extrabold tracking-tight text-ink-900">
             EventPass
           </span>
         </Link>
@@ -26,7 +26,7 @@ export function Header() {
           to="/artists"
           className={({ isActive }) =>
             `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
-              isActive ? "bg-white/10 text-white ring-white/15" : "text-white/80 ring-transparent hover:bg-white/10 hover:text-white hover:ring-white/15"
+              isActive ? "bg-brand-50 text-brand-700 ring-brand-200" : "text-ink-600 ring-transparent hover:bg-ink-900/5 hover:text-ink-900"
             }`
           }
         >
@@ -34,35 +34,35 @@ export function Header() {
         </NavLink>
 
         <nav className="ml-auto flex items-center gap-2">
-          <LanguageSwitch />
+          <LanguageSwitch tone="light" />
           {role === "ORGANIZER" && (
-            <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
+            <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-ink-600 ring-1 ring-transparent transition-all hover:bg-ink-900/5 hover:text-ink-900 md:block">
               {tr("Kênh tổ chức")}
             </Link>
           )}
           {role === "ADMIN" && (
-            <Link to="/admin" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
+            <Link to="/admin" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-ink-600 ring-1 ring-transparent transition-all hover:bg-ink-900/5 hover:text-ink-900 md:block">
               {tr("Quản trị")}
             </Link>
           )}
 
-          {isAuthenticated && <NotificationBell onDark />}
+          {isAuthenticated && <NotificationBell />}
 
           {isAuthenticated ? (
             <div className="relative">
               <button
                 onClick={() => setMenuOpen((v) => !v)}
                 onBlur={() => setTimeout(() => setMenuOpen(false), 150)}
-                className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-4 ring-1 ring-white/15 transition-all hover:bg-white/15"
+                className="flex items-center gap-2 rounded-full bg-white py-1 pl-1 pr-4 ring-1 ring-ink-200 transition-all hover:bg-ink-50"
               >
                 {profile.avatarUrl ? (
                   <img src={profile.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
                 ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-sm font-bold text-brand-600">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-sm font-bold text-white">
                     {profile.fullName[0]?.toUpperCase() ?? "U"}
                   </span>
                 )}
-                <span className="hidden max-w-[22rem] truncate text-sm font-semibold text-white sm:block">{profile.fullName}</span>
+                <span className="hidden max-w-[22rem] truncate text-sm font-semibold text-ink-800 sm:block">{profile.fullName}</span>
               </button>
               {menuOpen && (
                 <div className="absolute right-0 top-12 w-56 overflow-hidden rounded-xl border border-ink-100 bg-white py-1 shadow-card"
@@ -101,13 +101,13 @@ export function Header() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <Link to="/login" className="btn hidden whitespace-nowrap text-white/80 hover:bg-white/10 hover:text-white sm:inline-flex">
+              <Link to="/login" className="btn hidden whitespace-nowrap text-ink-700 hover:bg-ink-900/5 sm:inline-flex">
                 {tr("Đăng nhập")}
               </Link>
-              <Link to="/login" className="btn whitespace-nowrap bg-white px-4 text-night-900 hover:bg-ink-100 sm:hidden">
+              <Link to="/login" className="btn whitespace-nowrap bg-brand-500 px-4 text-white hover:bg-brand-600 sm:hidden">
                 {tr("Đăng nhập")}
               </Link>
-              <Link to="/register" className="btn hidden whitespace-nowrap bg-gold-400 text-night-900 hover:bg-gold-500 sm:inline-flex">
+              <Link to="/register" className="btn hidden whitespace-nowrap bg-brand-500 text-white hover:bg-brand-600 sm:inline-flex">
                 {tr("Đăng ký")}
               </Link>
             </div>

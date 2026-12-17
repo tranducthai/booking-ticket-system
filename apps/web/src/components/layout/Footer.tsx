@@ -5,20 +5,18 @@ import { ORGANIZATION_URL } from "../../lib/area";
 import { tr } from "../../i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
 
-const linkClass = "text-white/60 transition-colors hover:text-white";
+const linkClass = "text-ink-500 transition-colors hover:text-ink-900";
 
 /** `flush`: no gap above the footer (sign-in pages fill the screen down to it). */
 export function Footer({ flush = false }: { flush?: boolean }) {
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
 
   return (
-    <footer className={`${flush ? "" : "mt-24"} bg-night-900 text-white`}>
+    <footer className={`${flush ? "" : "mt-24"} border-t border-white/70 bg-white/60 text-ink-900 backdrop-blur-md`}>
       <div className="container-page grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <span className="text-lg font-extrabold">
-            Event<span className="text-gold-400">Pass</span>
-          </span>
-          <p className="mt-3 max-w-xs text-sm text-white/60">
+          <span className="text-lg font-extrabold">EventPass</span>
+          <p className="mt-3 max-w-xs text-sm text-ink-500">
             {tr("Nền tảng bán vé sự kiện trực tuyến — âm nhạc, sân khấu, thể thao, hội thảo. Đồ án minh họa kiến trúc microservices.")}
           </p>
         </div>
@@ -80,8 +78,8 @@ export function Footer({ flush = false }: { flush?: boolean }) {
           </ul>
         </div>
       </div>
-      <div className="flex flex-col items-center justify-center gap-3 border-t border-white/10 py-5 text-center text-xs text-white/40 sm:flex-row sm:gap-6">
-        <LanguageSwitch placement="up" />
+      <div className="flex flex-col items-center justify-center gap-3 border-t border-ink-900/10 py-5 text-center text-xs text-ink-400 sm:flex-row sm:gap-6">
+        <LanguageSwitch tone="light" placement="up" />
         <span>
           © {new Date().getFullYear()}{" "}{tr("EventPass — đồ án booking-ticket-system.")}
         </span>

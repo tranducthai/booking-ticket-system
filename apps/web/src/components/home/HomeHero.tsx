@@ -9,7 +9,7 @@ import { tr } from "../../i18n";
 export const HOME_EVENTS_ANCHOR = "upcoming-events";
 
 /**
- * Homepage hero: the same dark band as the header, one message on the left (searching is the header's job), and
+ * Homepage hero: open on the page background (no band of its own), one message on the left (searching is the header's job), and
  * the next three real events as landscape paper tickets stacked on the right (hidden on phones).
  */
 export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: number }) {
@@ -20,23 +20,23 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
   const fanned = events.filter((e) => e.bannerUrl || e.posterUrl).slice(0, 3);
 
   return (
-    <section className="relative overflow-hidden bg-night-900 text-white">
-      {/* two soft stage lights from above */}
-      <div aria-hidden className="pointer-events-none absolute -top-40 left-[55%] h-[520px] w-[520px] rounded-full bg-brand-500/25 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -top-56 right-[-8%] h-[420px] w-[420px] rounded-full bg-gold-400/10 blur-3xl" />
+    <section className="relative overflow-hidden text-ink-900">
+      {/* two soft lights on the mint page background */}
+      <div aria-hidden className="pointer-events-none absolute -top-40 left-[55%] h-[520px] w-[520px] rounded-full bg-white/50 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -top-56 right-[-8%] h-[420px] w-[420px] rounded-full bg-brand-200/40 blur-3xl" />
 
       <div className={`container-page relative grid items-center gap-12 py-12 sm:py-16 lg:min-h-[500px] ${fanned.length ? "lg:grid-cols-[1fr_minmax(0,520px)]" : ""}`}>
         <div className="max-w-xl">
-          <h1 className="text-[2.1rem] font-extrabold leading-[1.12] !text-white sm:text-5xl sm:leading-[1.08]">
+          <h1 className="text-[2.1rem] font-extrabold leading-[1.12] !text-ink-900 sm:text-5xl sm:leading-[1.08]">
             {tr("Tìm sự kiện, mua vé điện tử trong vài phút")}
           </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-white/70">
+          <p className="mt-4 max-w-md text-base leading-relaxed text-ink-600">
             {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.")}
           </p>
 
-          <p className="mt-8 text-sm text-white/60">
+          <p className="mt-8 text-sm text-ink-500">
             {tr("Bạn tổ chức sự kiện?")}{" "}
-            <Link to={createHref} className="font-semibold text-gold-400 underline-offset-4 hover:underline">
+            <Link to={createHref} className="font-semibold text-brand-700 underline-offset-4 hover:underline">
               {tr("Tạo sự kiện và bán vé")}
             </Link>
           </p>
@@ -57,19 +57,25 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
 /** A light stagger so the three tickets read as a stack of tickets, not a table: left / right / left. */
 const SLOTS = ["mr-12 -rotate-[1.5deg]", "ml-12 rotate-[1.5deg]", "mr-12 -rotate-1"];
 
+/**
+ * The two half-circle notches at the tear line (210px in, where the 16:9 banner ends), cut out with a mask so
+ * the page background shows through them whatever it is — painted circles only work on a flat color.
+ */
+const NOTCH = "radial-gradient(circle at 210px 0, transparent 8px, #000 8.5px), radial-gradient(circle at 210px 100%, transparent 8px, #000 8.5px)";
+const HERO_TICKET_NOTCHES = { WebkitMaskImage: NOTCH, WebkitMaskComposite: "source-in", maskImage: NOTCH, maskComposite: "intersect" } as const;
+
 /** One upcoming event as a landscape ticket: the banner on the left, a perforation, and the date + title stub on the right. */
 function HeroTicket({ event, slot }: { event: EventItem; slot: number }) {
   const { day, month } = formatDayMonth(event.startTime);
   return (
     <Link
       to={`/events/${event.id}`}
-      className={`group flex h-[118px] overflow-hidden rounded-2xl bg-white text-ink-900 shadow-2xl shadow-black/40 transition-transform duration-300 hover:-translate-y-1 hover:rotate-0 motion-reduce:transition-none ${SLOTS[slot] ?? ""}`}
+      style={HERO_TICKET_NOTCHES}
+      className={`group flex h-[118px] overflow-hidden rounded-2xl bg-white text-ink-900 shadow-xl shadow-brand-900/15 ring-1 ring-white transition-transform duration-300 hover:-translate-y-1 hover:rotate-0 motion-reduce:transition-none ${SLOTS[slot] ?? ""}`}
     >
-      <img src={event.bannerUrl || event.posterUrl!} alt="" className="aspect-[16/9] h-full shrink-0 object-cover" />
-      {/* perforation: notches top and bottom, dashed line between */}
+      <img src={event.bannerUrl || event.posterUrl!} alt="" className="h-full w-[210px] shrink-0 object-cover" />
+      {/* perforation: a dashed line; the notches at its ends are cut by HERO_TICKET_NOTCHES */}
       <div aria-hidden className="relative w-0">
-        <span className="absolute -left-2 -top-2 h-4 w-4 rounded-full bg-night-900" />
-        <span className="absolute -bottom-2 -left-2 h-4 w-4 rounded-full bg-night-900" />
         <span className="absolute inset-y-3 left-0 border-l border-dashed border-ink-200" />
       </div>
       <div className="flex min-w-0 flex-1 items-center gap-3 px-4">
