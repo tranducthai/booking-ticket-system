@@ -52,7 +52,22 @@ export function ScrollRow({ children, className = "gap-4", arrowTop = "top-1/2" 
   );
 }
 
-export function RowArrow({ side, disabled = false, top = "top-1/2", onClick, label }: { side: "left" | "right"; disabled?: boolean; top?: string; onClick: () => void; label?: string }) {
+export function RowArrow({
+  side,
+  disabled = false,
+  top = "top-1/2",
+  edge,
+  onClick,
+  label,
+}: {
+  side: "left" | "right";
+  disabled?: boolean;
+  top?: string;
+  /** Horizontal position; defaults to flush with the row's edge (left-0 / right-0). */
+  edge?: string;
+  onClick: () => void;
+  label?: string;
+}) {
   return (
     <button
       type="button"
@@ -60,7 +75,7 @@ export function RowArrow({ side, disabled = false, top = "top-1/2", onClick, lab
       disabled={disabled}
       aria-label={label ?? (side === "left" ? tr("Xem trước") : tr("Xem tiếp"))}
       className={`absolute z-10 hidden h-12 w-9 -translate-y-1/2 items-center justify-center rounded-md bg-night-900/90 text-white shadow-lg transition md:flex ${top} ${
-        side === "left" ? "left-0" : "right-0"
+        edge ?? (side === "left" ? "left-0" : "right-0")
       } ${disabled ? "pointer-events-none opacity-30" : "hover:bg-night-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"}`}
     >
       <svg viewBox="0 0 20 20" aria-hidden className={`h-5 w-5 ${side === "left" ? "" : "rotate-180"}`}>
