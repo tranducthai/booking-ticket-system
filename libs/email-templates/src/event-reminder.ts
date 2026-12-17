@@ -1,5 +1,5 @@
 import { escapeHtml } from "./escape-html";
-import { callout, detailsTable, emailButton, emailLayout, greeting, paragraph, signoff, subjectLine } from "./layout";
+import { BRAND_COLOR, callout, detailsTable, emailButton, emailLayout, greeting, paragraph, signoff, subjectLine } from "./layout";
 import { EmailContent } from "./types";
 
 export interface EventReminderEmailData {
@@ -31,7 +31,7 @@ export function eventReminderEmail({ fullName, eventTitle, when, venueName, even
         ]),
         callout("info", "Hãy chuẩn bị sẵn <strong>mã QR trong mục Vé của tôi</strong> và đến sớm để kịp làm thủ tục vào cửa."),
         ticketsUrl ? emailButton(ticketsUrl, "Mở vé của tôi") : "",
-        eventUrl ? paragraph(`Xem thêm thông tin sự kiện tại: <a href="${escapeHtml(eventUrl)}" style="color:#E8462A">${escapeHtml(eventUrl)}</a>`) : "",
+        eventUrl ? paragraph(`Xem thêm thông tin sự kiện tại: <a href="${escapeHtml(eventUrl)}" style="color:${BRAND_COLOR}">${escapeHtml(eventUrl)}</a>`) : "",
         paragraph("Chúc bạn có một buổi trải nghiệm trọn vẹn!"),
         signoff(),
       ].join("\n"),

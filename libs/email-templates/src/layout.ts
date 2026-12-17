@@ -1,7 +1,9 @@
 import { escapeHtml } from "./escape-html";
 
 export const BRAND_NAME = "EventPass";
-export const BRAND_COLOR = "#E8462A";
+// Teal of the website (apps/web tailwind brand-600); MINT is the logo's frame on it.
+export const BRAND_COLOR = "#0D7F72";
+const MINT = "#5FD3BF";
 const INK = "#1b1d2a";
 const MUTED = "#6b7080";
 
@@ -25,7 +27,7 @@ export function signoff(): string {
 
 type CalloutTone = "info" | "success" | "warning" | "danger";
 const CALLOUT: Record<CalloutTone, { border: string; bg: string }> = {
-  info: { border: "#3b82f6", bg: "#eff6ff" },
+  info: { border: BRAND_COLOR, bg: "#e8f6f2" },
   success: { border: "#2dc275", bg: "#f0fbf5" },
   warning: { border: "#f5a623", bg: "#fffaf0" },
   danger: { border: "#e5484d", bg: "#fff5f5" },
@@ -70,7 +72,18 @@ export interface LayoutOptions {
   body: string;
 }
 
-/** Shared frame: brand bar, white card with the title and body, and a footer explaining this is an automated message. */
+/**
+ * The website's logo ("event / pass" stacked in a ticket frame with a torn stub, apps/web BrandLogo, dark tone),
+ * rebuilt from table cells and borders — no image to block, renders in every client.
+ */
+function logo(): string {
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="border:2px solid ${MINT};border-radius:5px;border-collapse:separate"><tr>
+            <td style="width:13px;background:${MINT};border-right:2px dashed ${BRAND_COLOR};font-size:0;line-height:0">&nbsp;</td>
+            <td style="padding:4px 11px 6px 9px;color:#ffffff;font-size:19px;font-weight:800;line-height:18px;letter-spacing:0.2px">event<br/>pass</td>
+          </tr></table>`;
+}
+
+/** Shared frame: teal banner with the logo, white card with the title and body, and a footer explaining this is an automated message. */
 export function emailLayout({ preheader, title, body }: LayoutOptions): string {
   return `<!doctype html>
 <html lang="vi">
@@ -80,8 +93,10 @@ export function emailLayout({ preheader, title, body }: LayoutOptions): string {
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 12px">
     <tr><td align="center">
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px">
-        <tr><td style="padding:0 4px 16px;font-size:22px;font-weight:800;color:${INK}">Event<span style="color:${BRAND_COLOR}">Pass</span></td></tr>
-        <tr><td style="background:#ffffff;border-radius:12px;padding:32px 32px 28px;box-shadow:0 1px 3px rgba(20,22,40,0.08)">
+        <tr><td style="background:${BRAND_COLOR};border-radius:12px 12px 0 0;padding:22px 32px">
+          ${logo()}
+        </td></tr>
+        <tr><td style="background:#ffffff;border-radius:0 0 12px 12px;padding:32px 32px 28px;box-shadow:0 1px 3px rgba(20,22,40,0.08)">
           <h1 style="margin:0 0 20px;font-size:21px;line-height:1.3;color:${INK}">${escapeHtml(title)}</h1>
           ${body}
         </td></tr>
