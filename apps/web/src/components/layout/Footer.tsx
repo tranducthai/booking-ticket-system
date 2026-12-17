@@ -4,6 +4,7 @@ import { eventsApi } from "../../api/events";
 import { ORGANIZATION_URL } from "../../lib/area";
 import { tr } from "../../i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { BrandLogo } from "../ui/BrandLogo";
 
 const linkClass = "text-ink-500 transition-colors hover:text-ink-900";
 
@@ -15,7 +16,7 @@ export function Footer({ flush = false }: { flush?: boolean }) {
     <footer className={`${flush ? "" : "mt-24"} border-t border-white/70 bg-white/60 text-ink-900 backdrop-blur-md`}>
       <div className="container-page grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <span className="text-lg font-extrabold">EventPass</span>
+          <BrandLogo size={18} />
           <p className="mt-3 max-w-xs text-sm text-ink-500">
             {tr("Nền tảng bán vé sự kiện trực tuyến — âm nhạc, sân khấu, thể thao, hội thảo. Đồ án minh họa kiến trúc microservices.")}
           </p>
