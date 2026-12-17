@@ -9,6 +9,7 @@ import { SectionTitle } from "../components/ui/SectionTitle";
 import { DirectorySearch, useDirectoryQuery } from "../components/ui/DirectorySearch";
 import { VerifiedMark } from "../components/ui/VerifiedMark";
 import { plainText } from "../lib/plainText";
+import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { tr } from "../i18n";
 
 const PAGE_SIZE = 24;
@@ -28,7 +29,18 @@ export function OrganizersPage() {
 
   return (
     <div className="container-page py-10">
-      <SectionTitle as="h1">{tr("Nhà tổ chức")}</SectionTitle>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <SectionTitle as="h1">{tr("Nhà tổ chức")}</SectionTitle>
+        {/* Buyers' site only: an invitation to sell their own events, to the organizer site's sign-up (its own origin). */}
+        {AREA === "customer" && (
+          <a href={`${ORGANIZATION_URL}/register`} className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm">
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0">
+              <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" d="M12 5v14M5 12h14" />
+            </svg>
+            {tr("Trở thành nhà tổ chức và bán sự kiện của riêng bạn")}
+          </a>
+        )}
+      </div>
       <DirectorySearch
         value={q}
         onChange={(next) => {
