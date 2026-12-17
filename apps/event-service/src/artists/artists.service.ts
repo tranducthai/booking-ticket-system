@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { assertEditable, canManage, Manager } from "../auth/manager";
 import { ArtistStatus, EventStatus, Prisma, MembershipStatus } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
+import { searchWords, TYPO_SIMILARITY, useTrigram } from "../search/search-text";
 import { CreateArtistDto } from "./dto/create-artist.dto";
 import { ListArtistsDto } from "./dto/list-artists.dto";
 import { UpdateArtistDto } from "./dto/update-artist.dto";
@@ -77,11 +78,19 @@ export class ArtistsService {
     const manager = canManage("", actor ?? { userId: "" });
     const where: Prisma.ArtistWhereInput = manager ? {} : { status: ArtistStatus.APPROVED, isPaused: false };
     if (manager && query.status) where.status = query.status;
-    if (query.q) where.name = { contains: query.q, mode: "insensitive" };
     if (query.verified !== undefined) where.isVerified = query.verified === "true";
 
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+
+    if (query.q) {
+      // Best name matches first (see nameMatches); the other filters still apply.
+      const ranked = await this.nameMatches(query.q);
+      const rank = new Map(ranked.map((id, i) => [id, i]));
+      const all = await this.prisma.artist.findMany({ where: { ...where, id: { in: ranked } } });
+      all.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+      return { data: all.slice((page - 1) * limit, page * limit), page, limit, total: all.length };
+    }
     const [data, total] = await Promise.all([
       this.prisma.artist.findMany({
         where,
@@ -92,6 +101,24 @@ export class ArtistsService {
       this.prisma.artist.count({ where }),
     ]);
     return { data, page, limit, total };
+  }
+
+  /**
+   * Artist ids whose name matches, best first: accents optional ("den vau" → "Đen Vâu"), the query may be any part
+   * of the name, and from 4 characters small typos still match (pg_trgm word similarity). Ranked: name starts with
+   * the query, then contains it, then by similarity. searchName is kept by a trigger (migration 20261217150000_event_search).
+   */
+  private async nameMatches(q: string): Promise<string[]> {
+    const folded = searchWords(q).join(" ");
+    if (!folded) return [];
+    const typo = useTrigram(q);
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM ${this.prisma.table("Artist")}
+       WHERE "searchName" LIKE ${"%" + folded + "%"} ${typo ? Prisma.sql`OR word_similarity(${folded}, coalesce("searchName", '')) >= ${TYPO_SIMILARITY}` : Prisma.empty}
+       ORDER BY ("searchName" LIKE ${folded + "%"}) DESC, ("searchName" LIKE ${"%" + folded + "%"}) DESC,
+                word_similarity(${folded}, coalesce("searchName", '')) DESC, name
+       LIMIT 200`;
+    return rows.map((r) => r.id);
   }
 
   async findById(id: string, actor?: Manager) {

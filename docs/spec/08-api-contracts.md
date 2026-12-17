@@ -51,7 +51,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/events` | none | Search/filter published events (category, location, date range, price range, keyword) |
+| GET | `/events` | none | Search/filter published events (category, location, date range, price range, keyword). `keyword` is full-text over title (weighted highest), lineup artists and organizer name, venue/address/category, then description — accent-insensitive (`unaccent`), last word as a prefix, typo-tolerant from 4 characters (`pg_trgm` word similarity ≥ 0.5); columns kept by DB triggers. `sort=relevance` (with a keyword): best matches first, one page, no cursor — used by search-as-you-type; default stays soonest-first with cursor pagination |
 | GET | `/events/:id` | none | Event details (incl. `showtimes` and their `ticketTypes`) |
 | GET | `/events/:id/recommendations` | none | "You may also like" — hybrid recommender: shared artist (by id) and same category carry the score, then title/description TF-IDF, item-item co-favorites (damped while few users overlap), city/price/date; final list picked by Maximal Marginal Relevance so one organizer or one show's nights don't fill it. Each item has `reason: { code: "artist", artist } \| { code: "collab" } \| { code: "category", category } \| { code: "city" } \| null` (the web app words it per language). Redis-cached 10 min |
 | GET | `/media/config` | none | `{ uploadEnabled, maxBytes }` — whether Supabase Storage is configured (web hides the upload button otherwise) |

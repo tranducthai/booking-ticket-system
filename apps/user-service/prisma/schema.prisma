@@ -74,9 +74,14 @@ model User {
   oauthLoginCodes      OAuthLoginCode[]
   accountRestoreTokens AccountRestoreToken[]
 
+  // Accent-free fullName for the organizer search (GET /organizers?q=), kept by the trigger in migration
+  // 20261217150000_user_search_name — the app never writes it.
+  searchName           String?
+
   @@index([email])
   @@index([role])
   @@index([deletionScheduledFor])
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin)
 }
 
 /**

@@ -10,7 +10,8 @@ import { tr, currentLocale } from "../../i18n";
 const SUGGEST_LIMIT = 5;
 
 /**
- * Header search box with live suggestions: typing queries events (title keyword),
+ * Header search box with live suggestions: typing queries events (best keyword matches — title, artists,
+ * organizer, venue, description; event-service's full-text search),
  * artists and organizers (name) in parallel and lists them in that order —
  * events, artists, organizers; a group with no match isn't shown. Enter
  * (or "Xem tất cả kết quả") falls back to the full /events?keyword= results page.
@@ -40,7 +41,7 @@ export function HeaderSearch() {
     queryKey: ["suggest", "events", debounced],
     // Same rule as the results page (EventsPage): ended events are not suggested — otherwise a
     // suggestion leads to "Xem tất cả kết quả" with 0 results.
-    queryFn: () => eventsApi.search({ keyword: debounced, endDateFrom: notEndedFrom(), limit: SUGGEST_LIMIT }),
+    queryFn: () => eventsApi.search({ keyword: debounced, endDateFrom: notEndedFrom(), limit: SUGGEST_LIMIT, sort: "relevance" }),
     enabled,
     staleTime: 30_000,
   });

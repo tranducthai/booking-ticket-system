@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
 import { Prisma } from "../generated/prisma";
+import { searchWords, TYPO_SIMILARITY, useTrigram } from "../search/search-text";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { PiiCipher, toIsoDate } from "../crypto/pii-cipher";
 import { PrismaService } from "../prisma/prisma.service";
@@ -68,12 +69,20 @@ export class UsersService {
       isLocked: false,
       deletedAt: null,
       deletionRequestedAt: null,
-      ...(query.q ? { fullName: { contains: query.q, mode: "insensitive" } } : {}),
     };
+    const select = { id: true, fullName: true, avatarUrl: true, organizerDescription: true, isOrganizerVerified: true, createdAt: true } as const;
+    if (query.q) {
+      // Best name matches first (see organizerNameMatches), still only the organizers listed below.
+      const ranked = await this.organizerNameMatches(query.q);
+      const rank = new Map(ranked.map((id, i) => [id, i]));
+      const all = await this.prisma.user.findMany({ where: { ...where, id: { in: ranked } }, select });
+      all.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
+      return { data: all.slice((page - 1) * limit, page * limit), page, limit, total: all.length };
+    }
     const [data, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        select: { id: true, fullName: true, avatarUrl: true, organizerDescription: true, isOrganizerVerified: true, createdAt: true },
+        select,
         orderBy: [{ fullName: "asc" }, { id: "asc" }],
         skip: (page - 1) * limit,
         take: limit,
@@ -81,6 +90,25 @@ export class UsersService {
       this.prisma.user.count({ where }),
     ]);
     return { data, page, limit, total };
+  }
+
+  /**
+   * Organizer account ids whose name matches, best first: accents optional ("vnstage", "ha noi"), any part of the name,
+   * small typos tolerated from 4 characters (pg_trgm word similarity). Ranked: starts with the query, contains it, then
+   * by similarity. searchName is kept by a trigger (migration 20261217150000_user_search_name).
+   */
+  private async organizerNameMatches(q: string): Promise<string[]> {
+    const folded = searchWords(q).join(" ");
+    if (!folded) return [];
+    const typo = useTrigram(q);
+    const rows = await this.prisma.$queryRaw<Array<{ id: string }>>`
+      SELECT id FROM "User"
+       WHERE role = 'ORGANIZER'
+         AND ("searchName" LIKE ${"%" + folded + "%"} ${typo ? Prisma.sql`OR word_similarity(${folded}, coalesce("searchName", '')) >= ${TYPO_SIMILARITY}` : Prisma.empty})
+       ORDER BY ("searchName" LIKE ${folded + "%"}) DESC, ("searchName" LIKE ${"%" + folded + "%"}) DESC,
+                word_similarity(${folded}, coalesce("searchName", '')) DESC, "fullName"
+       LIMIT 200`;
+    return rows.map((r) => r.id);
   }
 
   async findPublicOrganizer(id: string) {
