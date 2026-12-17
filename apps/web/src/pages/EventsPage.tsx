@@ -95,21 +95,14 @@ export function EventsPage() {
       </form>
 
       {/* Categories on the left, the two filter blocks on the same line. */}
-      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="min-w-0">
+      <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+        <div className="min-w-0 lg:flex-1">
           <CategoryChips categories={categories ?? []} active={categorySlug} onSelect={selectCategory} />
         </div>
         <EventFilters value={filters} categories={categories ?? []} onApply={applyFilters} />
       </div>
 
-      <div className="mt-8 flex items-center justify-between">
-        <h2 className="text-lg font-bold text-ink-700">{title}</h2>
-        {data && (
-          <span className="text-sm text-ink-400">
-            {data.data.length}{" "}{tr("sự kiện")}{data.hasMore ? "+" : ""}
-          </span>
-        )}
-      </div>
+      <h2 className="mt-8 text-lg font-bold text-ink-700">{title}</h2>
 
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {isLoading
