@@ -92,11 +92,15 @@ export function EventCard({
             </div>
           </div>
           <div className="min-w-0 flex-1 border-l border-ink-100 pl-3">
-            <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-ink-900">
+            {/* Always two lines tall, so the venue sits at the same height on every card of a row. */}
+            <h3 className="line-clamp-2 min-h-[2.75em] text-[15px] font-bold leading-snug text-ink-900">
               {event.title}
             </h3>
-            <p className="mt-1 truncate text-xs text-ink-500">
-              {event.venueName}
+            <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-ink-500">
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-ink-400">
+                <path fill="currentColor" d="M12 2a7.5 7.5 0 0 0-7.5 7.5c0 5.4 6.6 11.8 6.9 12.1a.85.85 0 0 0 1.2 0c.3-.3 6.9-6.7 6.9-12.1A7.5 7.5 0 0 0 12 2Zm0 10.25a2.75 2.75 0 1 1 0-5.5 2.75 2.75 0 0 1 0 5.5Z" />
+              </svg>
+              <span className="truncate">{event.venueName}</span>
             </p>
             {event.ticketMode !== "FREE_ENTRY" && priceFrom && (
               <p className="mt-2 text-sm font-bold text-night-900">
