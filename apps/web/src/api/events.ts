@@ -33,6 +33,8 @@ export interface SearchEventsParams {
   limit?: number;
 }
 
+export type FeaturedEvent = EventItem & { featuredKind: "new" | "upcoming"; salesOpenAt: string };
+
 export interface RecommendedEvent {
   id: string;
   title: string;
@@ -121,8 +123,8 @@ export const eventsApi = {
   /** The home page tabs: events whose sales haven't opened yet, and the ones that opened most recently. */
   saleTabs: () => api.get<{ upcoming: EventItem[]; newest: EventItem[] }>("/event/events/sale-tabs").then((r) => r.data),
 
-  /** The 5 events with the most tickets bought in the last 10 days (booking-service). */
-  popular: () => api.get<{ eventIds: string[] }>("/booking/popular-events").then((r) => r.data),
+  /** "Sự kiện nổi bật": per category the newest sale with tickets left ("new"), then the sale opening soonest ("upcoming"). */
+  featured: () => api.get<FeaturedEvent[]>("/event/events/featured").then((r) => r.data),
 
   search: (params: SearchEventsParams) =>
     api.get<CursorPage<EventItem>>("/event/events", { params }).then((r) => r.data),

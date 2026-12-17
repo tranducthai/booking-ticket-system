@@ -25,6 +25,7 @@ import { sanitizeRichText } from "../common/rich-text-sanitizer";
 import { MAX_EVENT_DAYS } from "../common/validators";
 import { AdminListEventsDto } from "./dto/admin-list-events.dto";
 import { saleOpensAt } from "./sale-opening";
+import { selectFeatured } from "./featured";
 import { assertEditable, canManage, Manager } from "../auth/manager";
 
 const EVENT_CACHE_TTL_SECONDS = 20; // "event:{id} (TTL 15-30s)" — docs/spec/04-deployment-design.md §2a
@@ -172,6 +173,36 @@ export class EventsService {
       .sort((a, b) => b.opensAt.getTime() - a.opensAt.getTime());
     const out = (list: typeof withOpening) => this.promotions.withBadges(list.slice(0, limit).map((e) => ({ ...e.event, salesOpenAt: e.opensAt })));
     return { upcoming: await out(upcoming), newest: await out(newest) };
+  }
+
+  /**
+   * Home page "Sự kiện nổi bật" (featured.ts): per category, the newest sale with tickets left, then the sale opening
+   * soonest. "Tickets left": a visible ticket category with unsold tickets, an available seat, or free entry.
+   */
+  async featured() {
+    const now = new Date();
+    const events = await this.prisma.event.findMany({
+      where: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: now } },
+      include: {
+        category: true,
+        ticketTypes: { select: { salesStart: true, isHidden: true, quantityTotal: true, quantitySold: true } },
+        seatMap: { select: { zones: { select: { _count: { select: { seats: { where: { status: SeatStatus.AVAILABLE } } } } } } } },
+      },
+    });
+    const candidates = events.map(({ ticketTypes, seatMap, ...event }) => ({
+      ...event,
+      categorySlug: event.category?.slug ?? null,
+      opensAt: saleOpensAt({ ...event, ticketTypes }),
+      hasTicketsLeft:
+        event.ticketMode === "FREE_ENTRY" ||
+        ticketTypes.some((t) => !t.isHidden && t.quantitySold < t.quantityTotal) ||
+        (seatMap?.zones.some((z) => z._count.seats > 0) ?? false),
+    }));
+    const picked = selectFeatured(candidates, now);
+    const withBadges = await this.promotions.withBadges(
+      picked.map(({ event: { categorySlug: _c, opensAt, hasTicketsLeft: _h, ...event }, kind }) => ({ ...event, featuredKind: kind, salesOpenAt: opensAt })),
+    );
+    return withBadges;
   }
 
   /**
