@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -33,6 +33,16 @@ export function Header() {
         <HeaderSearch />
 
         <nav className="ml-auto flex items-center gap-2">
+          <NavLink
+            to="/artists"
+            className={({ isActive }) =>
+              `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
+                isActive ? "bg-white/10 text-white ring-white/15" : "text-white/80 ring-transparent hover:bg-white/10 hover:text-white hover:ring-white/15"
+              }`
+            }
+          >
+            {tr("Nghệ sĩ")}
+          </NavLink>
           <LanguageSwitch />
           {role === "ORGANIZER" && (
             <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
@@ -75,6 +85,9 @@ export function Header() {
                   </Link>
                   <Link to="/favorites" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
                     {tr("Sự kiện yêu thích")}
+                  </Link>
+                  <Link to="/artists" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
+                    {tr("Nghệ sĩ")}
                   </Link>
                   <Link to="/profile" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
                     {tr("Hồ sơ")}

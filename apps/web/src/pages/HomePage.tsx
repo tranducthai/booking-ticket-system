@@ -52,6 +52,7 @@ export function HomePage() {
       <CategoryNavBar />
       <div id={HOME_EVENTS_ANCHOR} className="scroll-mt-28" />
       <FeaturedEvents />
+      {!isLoading && <FeaturedArtists artists={artists?.data ?? []} />}
       <SaleTabs />
 
       {!isLoading && allEvents.length === 0 && (
@@ -60,7 +61,6 @@ export function HomePage() {
 
       {!isLoading && (
         <>
-          <FeaturedArtists artists={artists?.data ?? []} />
           {categoryRows.map((row) => (
             <CategoryRow key={row.slug} name={row.name} slug={row.slug} events={row.events} />
           ))}
