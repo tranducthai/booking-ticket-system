@@ -6,6 +6,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { Pagination } from "../components/ui/Pagination";
 import { tr } from "../i18n";
+import { SectionTitle } from "../components/ui/SectionTitle";
 
 const PAGE_SIZE = 24;
 
@@ -20,8 +21,7 @@ export function ArtistsPage() {
 
   return (
     <div className="container-page py-10">
-      <h1 className="text-3xl">{tr("Nghệ sĩ nổi bật")}</h1>
-      <p className="mt-1 text-sm text-ink-500">{tr("Các nghệ sĩ đã được xác minh trên EventPass.")}</p>
+      <SectionTitle as="h1">{tr("Nghệ sĩ nổi bật")}</SectionTitle>
 
       {isLoading ? (
         <PageSpinner />

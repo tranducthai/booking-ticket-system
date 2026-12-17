@@ -22,18 +22,18 @@ export function Header() {
         </Link>
 
         <HeaderSearch />
+        <NavLink
+          to="/artists"
+          className={({ isActive }) =>
+            `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
+              isActive ? "bg-white/10 text-white ring-white/15" : "text-white/80 ring-transparent hover:bg-white/10 hover:text-white hover:ring-white/15"
+            }`
+          }
+        >
+          {tr("Nghệ sĩ")}
+        </NavLink>
 
         <nav className="ml-auto flex items-center gap-2">
-          <NavLink
-            to="/artists"
-            className={({ isActive }) =>
-              `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
-                isActive ? "bg-white/10 text-white ring-white/15" : "text-white/80 ring-transparent hover:bg-white/10 hover:text-white hover:ring-white/15"
-              }`
-            }
-          >
-            {tr("Nghệ sĩ")}
-          </NavLink>
           <LanguageSwitch />
           {role === "ORGANIZER" && (
             <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
