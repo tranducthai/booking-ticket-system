@@ -22,6 +22,12 @@ export class ArtistsController {
     return this.artistsService.search(query, actor.userId ? { userId: actor.userId, role: actor.role } : undefined);
   }
 
+  /** Public — the home page's "Nghệ sĩ nổi bật" (featured-artists.ts). Before ":id". */
+  @Get("featured")
+  featured() {
+    return this.artistsService.featured();
+  }
+
   /** Admin: artists waiting for approval. Before ":id". */
   @Get("pending")
   @UseGuards(RequireAuthGuard, RolesGuard)

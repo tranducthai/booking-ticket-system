@@ -160,6 +160,9 @@ export interface AdminPromotion {
 
 export type ArtistStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+/** GET /event/artists/featured — an Artist plus its next show that still has tickets (null = none). */
+export type FeaturedArtist = Artist & { followers: number; nextShowAt: string | null; nextEventId: string | null };
+
 export interface Artist {
   id: string;
   name: string;

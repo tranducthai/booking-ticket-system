@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
-import type { Artist } from "../../api/types";
+import type { FeaturedArtist } from "../../api/types";
 import { tr } from "../../i18n";
 import { SectionTitle } from "../ui/SectionTitle";
 import { ScrollRow } from "../ui/ScrollRow";
 
-/** "Nghệ sĩ nổi bật" — Ticketmaster calls these "Attractions" and gives each its own page listing upcoming shows (see ArtistDetailPage); this carousel is the homepage discovery entry point into that. */
-export function FeaturedArtists({ artists }: { artists: Artist[] }) {
+/** "Nghệ sĩ nổi bật" (artists with a show you can still buy, soonest first; then the most followed) — Ticketmaster calls these "Attractions" and gives each its own page listing upcoming shows (see ArtistDetailPage); this carousel is the homepage discovery entry point into that. */
+export function FeaturedArtists({ artists }: { artists: FeaturedArtist[] }) {
   if (artists.length === 0) return null;
 
   return (

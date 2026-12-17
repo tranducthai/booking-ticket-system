@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { Artist, ArtistStatus, ArtistDetail, Membership, MembershipPlan, MyArtist, Paginated } from "./types";
+import type { Artist, ArtistStatus, FeaturedArtist, ArtistDetail, Membership, MembershipPlan, MyArtist, Paginated } from "./types";
 
 export const artistsApi = {
   /** Admin: artists waiting for approval; approve (lists + verifies) or reject with a reason. */
@@ -13,6 +13,9 @@ export const artistsApi = {
   /** Public. `verified: true` for the homepage carousel/directory; omitted + `q` for the organizer's lineup picker. */
   search: (params: { q?: string; verified?: boolean; status?: ArtistStatus; page?: number; limit?: number } = {}) =>
     api.get<Paginated<Artist>>("/event/artists", { params }).then((r) => r.data),
+
+  /** Home page "Nghệ sĩ nổi bật": artists with an upcoming show that has tickets (soonest first), then the most followed. */
+  featured: () => api.get<FeaturedArtist[]>("/event/artists/featured").then((r) => r.data),
 
   getById: (id: string) => api.get<ArtistDetail>(`/event/artists/${id}`).then((r) => r.data),
 
