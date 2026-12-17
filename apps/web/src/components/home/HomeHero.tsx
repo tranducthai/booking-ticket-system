@@ -6,6 +6,7 @@ import { ORGANIZATION_URL } from "../../lib/area";
 import { formatDayMonth } from "../../lib/format";
 import { tr } from "../../i18n";
 import { RowArrow } from "../ui/ScrollRow";
+import { useAutoAdvance } from "../../hooks/useAutoAdvance";
 
 /** id of the homepage section "Khám phá sự kiện" scrolls to (pages/HomePage.tsx). */
 export const HOME_EVENTS_ANCHOR = "upcoming-events";
@@ -15,7 +16,7 @@ export const HOME_EVENTS_ANCHOR = "upcoming-events";
  *  1. buyers — one message on the left (searching is the header's job) and the next three real events as landscape
  *     paper tickets stacked on the right (hidden on phones);
  *  2. organizers — what selling on EventPass involves, as three numbered ticket stubs, and the sign-up button.
- * No auto-advance: the slide only changes when someone asks for it.
+ * Moves on by itself every 5 s, except while the pointer or focus is on it (useAutoAdvance).
  */
 export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: number }) {
   const { role } = useAuth();
@@ -25,13 +26,16 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
   const [slide, setSlide] = useState(0);
   const SLIDES = 2;
   const go = (by: number) => setSlide((s) => (s + by + SLIDES) % SLIDES);
+  // Moves on to the next slide every 5 s (paused while hovered or focused, in a background tab, with reduced motion);
+  // a manual move restarts the 5 s.
+  const autoplay = useAutoAdvance(() => go(1), { resetKey: slide });
 
   const fanned = events.filter((e) => e.bannerUrl || e.posterUrl).slice(0, 3);
 
   return (
     // A frosted card on the mint background, so the hero reads as its own block above the category chips.
     <section className="container-page pt-6 text-ink-900" aria-roledescription="carousel" aria-label={tr("Giới thiệu EventPass")}>
-      <div className="relative overflow-hidden rounded-[28px] bg-white/45 shadow-[0_20px_60px_-30px_rgba(9,58,53,.35)] ring-1 ring-white/80 backdrop-blur-md">
+      <div className="relative overflow-hidden rounded-[28px] bg-white/45 shadow-[0_20px_60px_-30px_rgba(9,58,53,.35)] ring-1 ring-white/80 backdrop-blur-md" {...autoplay}>
         {/* two soft lights inside the card */}
         <div aria-hidden className="pointer-events-none absolute -top-40 left-[55%] h-[520px] w-[520px] rounded-full bg-white/50 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -top-56 right-[-8%] h-[420px] w-[420px] rounded-full bg-brand-200/40 blur-3xl" />

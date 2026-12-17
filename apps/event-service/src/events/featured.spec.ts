@@ -29,6 +29,21 @@ describe("selectFeatured", () => {
     expect(out.map((o) => `${o.kind}:${o.event.id}`)).toEqual(["new:music-new", "new:sport-new", "upcoming:music-soon", "upcoming:talk-soon"]);
   });
 
+  it("keeps at most 5: the newest sales first, then the soonest openings", () => {
+    const out = selectFeatured(
+      [
+        ev("music-new", "am-nhac", -1),
+        ev("sport-new", "the-thao", -1),
+        ev("stage-new", "san-khau-nghe-thuat", -1),
+        ev("talk-new", "hoi-thao-workshop", -1),
+        ev("music-soon", "am-nhac", 1),
+        ev("sport-soon", "the-thao", 2),
+      ],
+      now,
+    );
+    expect(out.map((o) => o.event.id)).toEqual(["music-new", "sport-new", "stage-new", "talk-new", "music-soon"]);
+  });
+
   it("skips sold-out, sales-closed and ended events", () => {
     const out = selectFeatured(
       [
