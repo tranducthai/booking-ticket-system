@@ -883,10 +883,10 @@
   "Mở bán vé": "Open ticket sales",
   "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "Sell, get paid and check tickets in one place. Sign up as an organizer to create your first event.",
   "Người mua thanh toán online và nhận vé có mã QR ngay.": "Buyers pay online and get a QR ticket right away.",
-  "Quét mã QR bằng điện thoại, xem doanh thu từng sự kiện.": "Scan QR codes with a phone and see each event's revenue.",
-  "Soát vé tại cổng": "Check tickets at the gate",
   "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "Add ticket tiers or a seat map, then submit it for review.",
   "Vào kênh tổ chức": "Go to the organizer portal",
   "Đăng ký làm nhà tổ chức": "Sign up as an organizer",
-  "Mở bán {{time}}": "On sale {{time}}"
+  "Mở bán {{time}}": "On sale {{time}}",
+  "Quản lý sự kiện và nghệ sĩ": "Manage events and artists",
+  "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng.": "Track ticket sales and revenue per event, and keep artists and their posts up to date."
 }
