@@ -8,7 +8,7 @@ import { tr } from "../../i18n";
  *
  * `arrowTop` places the arrows vertically — e.g. on the middle of the cards' picture rather than the whole card.
  */
-export function ScrollRow({ children, className = "gap-4", arrowTop = "top-1/2" }: { children: ReactNode; className?: string; arrowTop?: string }) {
+export function ScrollRow({ children, className = "gap-6", arrowTop = "top-1/2" }: { children: ReactNode; className?: string; arrowTop?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: true });
 
