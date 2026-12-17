@@ -436,7 +436,7 @@
   "Tên sự kiện, nghệ sĩ, địa điểm": "이벤트, 아티스트 또는 장소",
   "Tìm kiếm và mua vé điện tử nhanh chóng": "몇 분 만에 전자 티켓 찾고 구매하기",
   "Tìm sự kiện, mua vé điện tử trong vài phút": "몇 분 만에 이벤트를 찾고 전자 티켓 구매하기",
-  "Tìm sự kiện, nghệ sĩ, địa điểm...": "이벤트, 아티스트, 장소 검색...",
+  "Tìm sự kiện, nghệ sĩ, nhà tổ chức...": "이벤트, 아티스트, 주최사 검색...",
   "Tìm sự kiện...": "이벤트 검색...",
   "Tóm tắt": "요약",
   "Tôi có thể hoàn vé không?": "환불받을 수 있나요?",
@@ -867,5 +867,6 @@
   "Đã áp dụng khuyến mãi, giảm {{v0}}": "프로모션 적용, {{v0}} 할인",
   "Nhà tổ chức": "주최사",
   "Chưa có nhà tổ chức nào được xác minh": "아직 인증된 주최사가 없습니다",
-  "Nhà tổ chức chưa cập nhật giới thiệu.": "이 주최사는 아직 소개를 작성하지 않았습니다."
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "이 주최사는 아직 소개를 작성하지 않았습니다.",
+  "Danh mục": "카테고리"
 }
