@@ -864,5 +864,8 @@
   "Khuyến mãi": "프로모션",
   "Khuyến mãi: {{v0}}": "프로모션: {{v0}}",
   "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "프로모션 {{v0}} 적용, {{v1}} 할인",
-  "Đã áp dụng khuyến mãi, giảm {{v0}}": "프로모션 적용, {{v0}} 할인"
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "프로모션 적용, {{v0}} 할인",
+  "Nhà tổ chức": "주최사",
+  "Chưa có nhà tổ chức nào được xác minh": "아직 인증된 주최사가 없습니다",
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "이 주최사는 아직 소개를 작성하지 않았습니다."
 }

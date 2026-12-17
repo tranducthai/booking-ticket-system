@@ -864,5 +864,8 @@
   "Khuyến mãi": "キャンペーン",
   "Khuyến mãi: {{v0}}": "キャンペーン：{{v0}}",
   "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "キャンペーン「{{v0}}」適用：{{v1}}割引",
-  "Đã áp dụng khuyến mãi, giảm {{v0}}": "キャンペーン適用：{{v0}}割引"
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "キャンペーン適用：{{v0}}割引",
+  "Nhà tổ chức": "主催者",
+  "Chưa có nhà tổ chức nào được xác minh": "認証済みの主催者はまだいません",
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "この主催者はまだ紹介文を登録していません。"
 }

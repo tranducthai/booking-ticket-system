@@ -7,6 +7,7 @@ import { PageSpinner } from "../components/ui/Spinner";
 import { Pagination } from "../components/ui/Pagination";
 import { tr } from "../i18n";
 import { SectionTitle } from "../components/ui/SectionTitle";
+import { VerifiedMark } from "../components/ui/VerifiedMark";
 
 const PAGE_SIZE = 24;
 
@@ -49,12 +50,7 @@ export function ArtistsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-bold text-ink-900">
                     <span className="truncate">{a.name}</span>
-                    {a.isVerified && (
-                      <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-brand-500" aria-label={tr("Đã xác minh")} role="img">
-                        <circle cx="10" cy="10" r="10" fill="currentColor" />
-                        <path d="m6 10.2 2.6 2.6L14.2 7.4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    )}
+                    {a.isVerified && <VerifiedMark />}
                   </p>
                   <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-500">{a.bio?.trim() || tr("Nghệ sĩ chưa cập nhật giới thiệu.")}</p>
                 </div>

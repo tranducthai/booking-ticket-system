@@ -864,5 +864,8 @@
   "Khuyến mãi": "优惠",
   "Khuyến mãi: {{v0}}": "优惠：{{v0}}",
   "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "已使用优惠 {{v0}}，减 {{v1}}",
-  "Đã áp dụng khuyến mãi, giảm {{v0}}": "已使用优惠，减 {{v0}}"
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "已使用优惠，减 {{v0}}",
+  "Nhà tổ chức": "主办方",
+  "Chưa có nhà tổ chức nào được xác minh": "暂无已认证的主办方",
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "该主办方尚未填写简介。"
 }

@@ -1,0 +1,69 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { organizersApi } from "../api/organizers";
+import { EmptyState } from "../components/ui/EmptyState";
+import { PageSpinner } from "../components/ui/Spinner";
+import { Pagination } from "../components/ui/Pagination";
+import { SectionTitle } from "../components/ui/SectionTitle";
+import { VerifiedMark } from "../components/ui/VerifiedMark";
+import { plainText } from "../lib/plainText";
+import { tr } from "../i18n";
+
+const PAGE_SIZE = 24;
+
+/** Public organizer directory — same layout as the artists page (ArtistsPage); each card opens the organizer page. */
+export function OrganizersPage() {
+  const [page, setPage] = useState(1);
+  const { data, isLoading } = useQuery({
+    queryKey: ["organizers", "directory", page],
+    queryFn: () => organizersApi.list({ page, limit: PAGE_SIZE }),
+  });
+
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
+
+  return (
+    <div className="container-page py-10">
+      <SectionTitle as="h1">{tr("Nhà tổ chức")}</SectionTitle>
+
+      {isLoading ? (
+        <PageSpinner />
+      ) : !data || data.data.length === 0 ? (
+        <div className="mt-8">
+          <EmptyState title={tr("Chưa có nhà tổ chức nào được xác minh")} description={tr("Quay lại sau nhé.")} />
+        </div>
+      ) : (
+        <>
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            {data.data.map((o) => (
+              <Link
+                key={o.id}
+                to={`/organizers/${o.id}`}
+                className="group flex items-center gap-5 rounded-2xl bg-white p-4 ring-1 ring-ink-100 transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                {o.avatarUrl ? (
+                  <img src={o.avatarUrl} alt="" className="h-24 w-24 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-ink-800 text-3xl font-bold text-white">
+                    {o.fullName[0]?.toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-bold text-ink-900">
+                    <span className="truncate">{o.fullName}</span>
+                    {o.isOrganizerVerified && <VerifiedMark />}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-500">
+                    {plainText(o.organizerDescription) || tr("Nhà tổ chức chưa cập nhật giới thiệu.")}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          <Pagination page={page} pages={totalPages} onChange={setPage} className="mt-8" />
+        </>
+      )}
+    </div>
+  );
+}

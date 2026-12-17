@@ -861,5 +861,8 @@
   "Khuyến mãi": "Promotion",
   "Khuyến mãi: {{v0}}": "Promotion: {{v0}}",
   "Đã áp dụng khuyến mãi {{v0}}, giảm {{v1}}": "Promotion {{v0}} applied, {{v1}} off",
-  "Đã áp dụng khuyến mãi, giảm {{v0}}": "Promotion applied, {{v0}} off"
+  "Đã áp dụng khuyến mãi, giảm {{v0}}": "Promotion applied, {{v0}} off",
+  "Nhà tổ chức": "Organizers",
+  "Chưa có nhà tổ chức nào được xác minh": "No verified organizers yet",
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "This organizer hasn't added a description yet."
 }

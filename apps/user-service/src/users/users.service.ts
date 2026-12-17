@@ -7,6 +7,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { SessionService } from "../sessions/session.service";
 import { CreateCheckerDto } from "./dto/create-checker.dto";
 import { CreateAccountDto } from "./dto/create-account.dto";
+import { ListOrganizersQueryDto } from "./dto/list-organizers-query.dto";
 import { UpdateMeDto } from "./dto/update-me.dto";
 import { UpdatePartnerDto } from "./dto/update-partner.dto";
 
@@ -54,6 +55,34 @@ export class UsersService {
   }
 
   /** Public organizer page: an organizer account that is still usable (not locked, not deleted or pending deletion). */
+  /**
+   * Public organizer directory: verified, active organizer accounts — the same fields as the organizer page.
+   * Unverified, locked or deleting accounts never show.
+   */
+  async listPublicOrganizers(query: ListOrganizersQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 24;
+    const where: Prisma.UserWhereInput = {
+      role: "ORGANIZER",
+      isOrganizerVerified: true,
+      isLocked: false,
+      deletedAt: null,
+      deletionRequestedAt: null,
+      ...(query.q ? { fullName: { contains: query.q, mode: "insensitive" } } : {}),
+    };
+    const [data, total] = await Promise.all([
+      this.prisma.user.findMany({
+        where,
+        select: { id: true, fullName: true, avatarUrl: true, organizerDescription: true, isOrganizerVerified: true, createdAt: true },
+        orderBy: [{ fullName: "asc" }, { id: "asc" }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+    return { data, page, limit, total };
+  }
+
   async findPublicOrganizer(id: string) {
     const user = await this.prisma.user.findFirst({
       where: { id, role: "ORGANIZER", isLocked: false, deletedAt: null, deletionRequestedAt: null },
