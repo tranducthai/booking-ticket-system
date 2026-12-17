@@ -6,6 +6,7 @@ import type { EventItem } from "../../api/types";
 import { formatDateTime } from "../../lib/format";
 import { tr } from "../../i18n";
 import { SectionTitle } from "../ui/SectionTitle";
+import { RowArrow } from "../ui/ScrollRow";
 
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
 const DRAG_THRESHOLD = 6;
@@ -112,8 +113,8 @@ export function FeaturedEvents() {
 
         {events.length > 2 && (
           <>
-            <Arrow side="left" onClick={() => step(-1)} />
-            <Arrow side="right" onClick={() => step(1)} />
+            <RowArrow side="left" onClick={() => step(-1)} label={tr("Sự kiện trước")} />
+            <RowArrow side="right" onClick={() => step(1)} label={tr("Sự kiện sau")} />
           </>
         )}
       </div>
@@ -129,17 +130,3 @@ export function FeaturedEvents() {
   );
 }
 
-function Arrow({ side, onClick }: { side: "left" | "right"; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={side === "left" ? tr("Sự kiện trước") : tr("Sự kiện sau")}
-      className={`absolute top-1/2 hidden h-10 w-10 md:flex -translate-y-1/2 items-center justify-center rounded-full bg-white text-2xl leading-none text-night-900 shadow-card transition hover:bg-ink-100 ${
-        side === "left" ? "left-3" : "right-3"
-      }`}
-    >
-      {side === "left" ? "‹" : "›"}
-    </button>
-  );
-}

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { eventsApi } from "../../api/events";
 import { EventCard } from "../events/EventCard";
 import { tr } from "../../i18n";
+import { ScrollRow } from "../ui/ScrollRow";
 
 type Tab = "upcoming" | "newest";
 
@@ -51,14 +52,14 @@ export function SaleTabs() {
       {events.length === 0 ? (
         <p className="py-10 text-center text-sm text-ink-400">{tr(TABS.find((t) => t.value === tab)!.empty)}</p>
       ) : (
-        <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none]">
-          {/* Same cards, same widths as the category rows below. */}
+        // Same cards, same widths (and arrows) as the category rows below.
+        <ScrollRow key={tab} arrowTop="top-[84px]">
           {events.map((e) => (
             <div key={e.id} className="w-[80vw] shrink-0 snap-start sm:w-[300px]">
               <EventCard event={e} />
             </div>
           ))}
-        </div>
+        </ScrollRow>
       )}
     </section>
   );
