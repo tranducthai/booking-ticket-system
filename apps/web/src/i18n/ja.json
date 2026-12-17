@@ -879,5 +879,17 @@
   "Cùng nghệ sĩ {{artist}}": "{{artist}} も出演",
   "Người thích sự kiện này cũng thích": "このイベントのファンにも人気",
   "Cùng thể loại {{category}}": "同じジャンル：{{category}}",
-  "Cùng thành phố": "同じ都市"
+  "Cùng thành phố": "同じ都市",
+  "Bán vé cho sự kiện của bạn trên EventPass": "EventPassであなたのイベントのチケットを販売",
+  "Dành cho người mua vé": "チケット購入者向け",
+  "Dành cho nhà tổ chức": "主催者向け",
+  "Giới thiệu EventPass": "EventPassについて",
+  "Mở bán vé": "チケットを販売",
+  "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "販売、決済、入場チェックをひとつの場所で。主催者アカウントを登録して最初のイベントを作成しましょう。",
+  "Người mua thanh toán online và nhận vé có mã QR ngay.": "購入者はオンラインで支払い、すぐにQRチケットを受け取れます。",
+  "Quét mã QR bằng điện thoại, xem doanh thu từng sự kiện.": "スマホでQRコードを読み取り、イベントごとの売上を確認。",
+  "Soát vé tại cổng": "入口でチケット確認",
+  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "チケット区分または座席表を追加し、審査に提出します。",
+  "Vào kênh tổ chức": "主催者ポータルへ",
+  "Đăng ký làm nhà tổ chức": "主催者として登録"
 }

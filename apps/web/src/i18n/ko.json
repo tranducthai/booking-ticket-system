@@ -879,5 +879,17 @@
   "Cùng nghệ sĩ {{artist}}": "{{artist}} 출연",
   "Người thích sự kiện này cũng thích": "이 이벤트를 좋아한 사람들이 좋아함",
   "Cùng thể loại {{category}}": "같은 장르: {{category}}",
-  "Cùng thành phố": "같은 도시"
+  "Cùng thành phố": "같은 도시",
+  "Bán vé cho sự kiện của bạn trên EventPass": "EventPass에서 이벤트 티켓을 판매하세요",
+  "Dành cho người mua vé": "티켓 구매자용",
+  "Dành cho nhà tổ chức": "주최사용",
+  "Giới thiệu EventPass": "EventPass 소개",
+  "Mở bán vé": "티켓 판매 시작",
+  "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "판매, 결제, 입장 확인을 한곳에서. 주최사 계정을 등록하고 첫 이벤트를 만드세요.",
+  "Người mua thanh toán online và nhận vé có mã QR ngay.": "구매자는 온라인으로 결제하고 바로 QR 티켓을 받습니다.",
+  "Quét mã QR bằng điện thoại, xem doanh thu từng sự kiện.": "휴대폰으로 QR을 스캔하고 이벤트별 매출을 확인하세요.",
+  "Soát vé tại cổng": "입구에서 티켓 확인",
+  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "티켓 등급이나 좌석 배치도를 추가한 뒤 검토를 요청하세요.",
+  "Vào kênh tổ chức": "주최사 포털로 이동",
+  "Đăng ký làm nhà tổ chức": "주최사로 가입"
 }
