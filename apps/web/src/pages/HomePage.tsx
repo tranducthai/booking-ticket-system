@@ -9,6 +9,7 @@ import { CategoryRow } from "../components/home/CategoryRow";
 import { HOME_EVENTS_ANCHOR, HomeHero } from "../components/home/HomeHero";
 import { FeaturedArtists } from "../components/home/FeaturedArtists";
 import { FeaturedEvents } from "../components/home/FeaturedEvents";
+import { Destinations } from "../components/home/Destinations";
 import { FeaturedOrganizers } from "../components/home/FeaturedOrganizers";
 import { SaleTabs } from "../components/home/SaleTabs";
 import { notEndedFrom } from "../lib/notEnded";
@@ -71,6 +72,7 @@ export function HomePage() {
           {categoryRows.map((row) => (
             <CategoryRow key={row.slug} name={row.name} slug={row.slug} events={row.events} />
           ))}
+          <Destinations />
           <FeaturedOrganizers organizers={organizers?.data ?? []} />
         </>
       )}
