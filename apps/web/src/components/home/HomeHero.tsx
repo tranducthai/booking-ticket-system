@@ -133,7 +133,7 @@ function Slide({ active, label, children }: { active: boolean; label: string; ch
 const ORGANIZER_STEPS = [
   { title: "Tạo sự kiện", text: "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt." },
   { title: "Mở bán vé", text: "Người mua thanh toán online và nhận vé có mã QR ngay." },
-  { title: "Soát vé tại cổng", text: "Quét mã QR bằng điện thoại, xem doanh thu từng sự kiện." },
+  { title: "Quản lý sự kiện và nghệ sĩ", text: "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng." },
 ] as const;
 
 /** Same paper-ticket shape as HeroTicket: a numbered stub on the left instead of a banner. */

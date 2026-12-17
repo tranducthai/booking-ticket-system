@@ -886,10 +886,10 @@
   "Mở bán vé": "开售门票",
   "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "在一个平台完成售票、收款和检票。注册主办方账户，创建您的第一个活动。",
   "Người mua thanh toán online và nhận vé có mã QR ngay.": "购票者在线支付，立即获得二维码门票。",
-  "Quét mã QR bằng điện thoại, xem doanh thu từng sự kiện.": "用手机扫描二维码，查看每场活动的收入。",
-  "Soát vé tại cổng": "入口检票",
   "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "添加票档或座位图，然后提交审核。",
   "Vào kênh tổ chức": "进入主办方后台",
   "Đăng ký làm nhà tổ chức": "注册成为主办方",
-  "Mở bán {{time}}": "{{time}} 开售"
+  "Mở bán {{time}}": "{{time}} 开售",
+  "Quản lý sự kiện và nghệ sĩ": "管理活动和艺人",
+  "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng.": "查看每场活动的售票和收入，更新艺人及动态。"
 }
