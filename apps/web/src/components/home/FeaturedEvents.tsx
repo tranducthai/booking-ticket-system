@@ -5,6 +5,7 @@ import { eventsApi } from "../../api/events";
 import type { EventItem } from "../../api/types";
 import { formatDateTime } from "../../lib/format";
 import { tr } from "../../i18n";
+import { SectionTitle } from "../ui/SectionTitle";
 
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
 const DRAG_THRESHOLD = 6;
@@ -66,7 +67,9 @@ export function FeaturedEvents() {
 
   return (
     <section className="container-page py-8">
-      <h2 className="mb-5 text-2xl">{tr("Sự kiện nổi bật")}</h2>
+      <div className="mb-5">
+        <SectionTitle>{tr("Sự kiện nổi bật")}</SectionTitle>
+      </div>
       <div className="group/featured relative">
         <div
           ref={(el) => {
