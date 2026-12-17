@@ -9,6 +9,7 @@ import { PendingDeletionNotice } from "../components/auth/PendingDeletionNotice"
 import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA, ORGANIZATION_URL } from "../lib/area";
 import { roleHomePath } from "../lib/roleHome";
+import { rememberReturnTo, takeReturnTo } from "../lib/returnTo";
 import type { LoginNotice } from "./VerifyEmailPage";
 import { rules } from "../lib/validation";
 import { tr } from "../i18n";
@@ -34,7 +35,7 @@ function pendingDeletionOf(err: unknown): { deletionScheduledFor: string | null 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation() as { state?: { from?: { pathname: string } } & Partial<LoginNotice> };
+  const location = useLocation() as { state?: { from?: { pathname: string; search?: string; hash?: string } } & Partial<LoginNotice> };
   const [searchParams] = useSearchParams();
   // Arriving from a confirmed sign-up (VerifyEmailPage): their email is filled in and a success note shown.
   const notice = location.state?.notice ?? null;
@@ -53,6 +54,8 @@ export function LoginPage() {
 
   // Read in the initializer, cleared here — StrictMode runs initializers twice.
   useEffect(() => clearAuthFlash(), []);
+  // The page that sent the buyer here (event page, header link, a guarded route) is where they land after signing in.
+  useEffect(() => rememberReturnTo(location.state?.from), [location.state?.from]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -63,7 +66,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       const role = await login(email.trim(), password);
-      navigate(location.state?.from?.pathname ?? roleHomePath(role), { replace: true });
+      navigate(takeReturnTo() ?? roleHomePath(role), { replace: true });
     } catch (err) {
       const waiting = pendingDeletionOf(err);
       if (waiting) setPending(waiting);

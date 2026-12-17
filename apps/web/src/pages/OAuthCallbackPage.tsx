@@ -4,6 +4,7 @@ import { authApi } from "../api/auth";
 import { apiErrorMessage, saveAuth } from "../api/client";
 import { PageSpinner } from "../components/ui/Spinner";
 import { roleHomePath } from "../lib/roleHome";
+import { takeReturnTo } from "../lib/returnTo";
 import { tr } from "../i18n";
 
 /**
@@ -44,7 +45,7 @@ export function OAuthCallbackPage() {
         .supabaseLogin(accessToken, state)
         .then((res) => {
           saveAuth(res);
-          navigate(roleHomePath(res.user.role), { replace: true });
+          navigate(takeReturnTo() ?? roleHomePath(res.user.role), { replace: true });
         })
         .catch((err) => {
           const reason = apiErrorMessage(err, "oauth");
@@ -62,7 +63,7 @@ export function OAuthCallbackPage() {
       .oauthExchange(code)
       .then((res) => {
         saveAuth(res);
-        navigate(roleHomePath(res.user.role), { replace: true });
+        navigate(takeReturnTo() ?? roleHomePath(res.user.role), { replace: true });
       })
       .catch((err) => setError(apiErrorMessage(err, tr("Không thể hoàn tất đăng nhập — vui lòng thử lại."))));
   }, [params, navigate]);

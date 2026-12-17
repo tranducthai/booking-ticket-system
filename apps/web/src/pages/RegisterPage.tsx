@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { authApi, type AccountType, type SignupData } from "../api/auth";
 import { apiErrorMessage } from "../api/client";
 import { AuthCard } from "../components/auth/AuthCard";
 import { OAuthButtons } from "../components/auth/OAuthButtons";
 import { PasswordInput } from "../components/auth/PasswordInput";
 import { AREA } from "../lib/area";
+import { rememberReturnTo } from "../lib/returnTo";
 import { check, digitsOnly, normalizePhone, rules } from "../lib/validation";
 import { tr } from "../i18n";
 
@@ -18,6 +19,9 @@ const RESEND_COOLDOWN_S = 60;
  * link is opened (VerifyEmailPage), which then sends the user to log in.
  */
 export function RegisterPage() {
+  // Arriving from the header's "Đăng ký" on some page: signing in after confirming the email comes back there.
+  const location = useLocation() as { state?: { from?: { pathname: string; search?: string; hash?: string } } };
+  useEffect(() => rememberReturnTo(location.state?.from), [location.state?.from]);
   const [search] = useSearchParams();
   // /register?type=organizer opens straight on the organizer option (e.g. from a "Tạo sự kiện" link).
   const [accountType, setAccountType] = useState<AccountType>(AREA === "organization" || search.get("type") === "organizer" ? "ORGANIZER" : "CUSTOMER");

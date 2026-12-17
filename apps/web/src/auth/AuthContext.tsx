@@ -9,7 +9,8 @@ interface AuthContextValue {
   role: Role | null;
   isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<Role>;
-  logout: () => void;
+  /** `reload`: reload the current page signed out (the header's "Đăng xuất"), so nothing of the account stays on screen. */
+  logout: (opts?: { reload?: boolean }) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -45,11 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Signs out locally right away (no waiting on a possibly cold backend);
   // the server-side revocation goes out in the background.
-  const logout = () => {
+  const logout = (opts?: { reload?: boolean }) => {
     const current = loadAuth();
     saveAuth(null);
     setAuth(null);
+    // keepalive: the revocation still goes out while the page reloads.
     if (current?.refreshToken) void authApi.logout(current.refreshToken);
+    // A page that needs an account (RequireAuth) then sends them to the login page, which brings them back here.
+    if (opts?.reload) window.location.reload();
   };
 
   return (
