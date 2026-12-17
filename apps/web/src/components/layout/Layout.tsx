@@ -15,6 +15,8 @@ export function Layout() {
   );
   // The events list has its own category chips (with "Tất cả"), so the global bar would just repeat them.
   const isEventsList = pathname === "/events";
+  // The artist and organizer pages (directories and profiles) are about people, not categories — no category bar there.
+  const isPeople = ["/artists", "/organizers"].some((base) => pathname === base || pathname.startsWith(`${base}/`));
   return (
     <div
       className="flex min-h-screen flex-col"
@@ -28,7 +30,7 @@ export function Layout() {
       }}
     >
       <Header />
-      {!isHome && !isAuth && !isAccount && !isEventsList && <CategoryNavBar />}
+      {!isHome && !isAuth && !isAccount && !isEventsList && !isPeople && <CategoryNavBar />}
       <main className="flex-1">
         <Outlet />
       </main>

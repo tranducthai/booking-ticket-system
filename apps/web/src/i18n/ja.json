@@ -436,7 +436,7 @@
   "Tên sự kiện, nghệ sĩ, địa điểm": "イベント、アーティスト、会場",
   "Tìm kiếm và mua vé điện tử nhanh chóng": "数分で電子チケットを探して購入",
   "Tìm sự kiện, mua vé điện tử trong vài phút": "数分でイベントを探して電子チケットを購入",
-  "Tìm sự kiện, nghệ sĩ, địa điểm...": "イベント、アーティスト、会場を検索...",
+  "Tìm sự kiện, nghệ sĩ, nhà tổ chức...": "イベント、アーティスト、主催者を検索...",
   "Tìm sự kiện...": "イベントを検索...",
   "Tóm tắt": "概要",
   "Tôi có thể hoàn vé không?": "返金してもらえますか？",
@@ -867,5 +867,11 @@
   "Đã áp dụng khuyến mãi, giảm {{v0}}": "キャンペーン適用：{{v0}}割引",
   "Nhà tổ chức": "主催者",
   "Chưa có nhà tổ chức nào được xác minh": "認証済みの主催者はまだいません",
-  "Nhà tổ chức chưa cập nhật giới thiệu.": "この主催者はまだ紹介文を登録していません。"
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "この主催者はまだ紹介文を登録していません。",
+  "Danh mục": "カテゴリー",
+  "Nhập tên nghệ sĩ": "アーティスト名を入力",
+  "Nhập tên nhà tổ chức": "主催者名を入力",
+  "Không tìm thấy nghệ sĩ phù hợp": "一致するアーティストが見つかりません",
+  "Không tìm thấy nhà tổ chức phù hợp": "一致する主催者が見つかりません",
+  "Thử tìm bằng tên khác.": "別の名前で検索してみてください。"
 }

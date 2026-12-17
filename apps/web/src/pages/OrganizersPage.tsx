@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { organizersApi } from "../api/organizers";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { Pagination } from "../components/ui/Pagination";
 import { SectionTitle } from "../components/ui/SectionTitle";
+import { DirectorySearch, useDirectoryQuery } from "../components/ui/DirectorySearch";
 import { VerifiedMark } from "../components/ui/VerifiedMark";
 import { plainText } from "../lib/plainText";
 import { tr } from "../i18n";
@@ -14,10 +15,13 @@ const PAGE_SIZE = 24;
 
 /** Public organizer directory — same layout as the artists page (ArtistsPage); each card opens the organizer page. */
 export function OrganizersPage() {
+  const [q, setQ] = useDirectoryQuery();
   const [page, setPage] = useState(1);
   const { data, isLoading } = useQuery({
-    queryKey: ["organizers", "directory", page],
-    queryFn: () => organizersApi.list({ page, limit: PAGE_SIZE }),
+    queryKey: ["organizers", "directory", q, page],
+    queryFn: () => organizersApi.list({ q: q || undefined, page, limit: PAGE_SIZE }),
+    // Keep the current cards while a new name is typed, instead of flashing the spinner.
+    placeholderData: keepPreviousData,
   });
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
@@ -25,12 +29,24 @@ export function OrganizersPage() {
   return (
     <div className="container-page py-10">
       <SectionTitle as="h1">{tr("Nhà tổ chức")}</SectionTitle>
+      <DirectorySearch
+        value={q}
+        onChange={(next) => {
+          setQ(next);
+          setPage(1);
+        }}
+        placeholder={tr("Nhập tên nhà tổ chức")}
+      />
 
       {isLoading ? (
         <PageSpinner />
       ) : !data || data.data.length === 0 ? (
         <div className="mt-8">
-          <EmptyState title={tr("Chưa có nhà tổ chức nào được xác minh")} description={tr("Quay lại sau nhé.")} />
+          {q ? (
+            <EmptyState title={tr("Không tìm thấy nhà tổ chức phù hợp")} description={tr("Thử tìm bằng tên khác.")} />
+          ) : (
+            <EmptyState title={tr("Chưa có nhà tổ chức nào được xác minh")} description={tr("Quay lại sau nhé.")} />
+          )}
         </div>
       ) : (
         <>

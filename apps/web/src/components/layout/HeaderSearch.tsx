@@ -3,14 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { eventsApi } from "../../api/events";
 import { artistsApi } from "../../api/artists";
+import { organizersApi } from "../../api/organizers";
+import { fold } from "../../lib/fold";
 import { notEndedFrom } from "../../lib/notEnded";
 import { tr, currentLocale } from "../../i18n";
 
 const SUGGEST_LIMIT = 5;
 
 /**
- * Header search box with live suggestions: typing queries events (title keyword)
- * and artists (name) in parallel and lists matches to click through to; Enter
+ * Header search box with live suggestions: typing queries events (title keyword),
+ * artists and organizers (name) in parallel, and matches categories by name
+ * (accents optional) from the cached category list; Enter
  * (or "Xem tất cả kết quả") falls back to the full /events?keyword= results page.
  */
 export function HeaderSearch() {
@@ -49,9 +52,24 @@ export function HeaderSearch() {
     staleTime: 30_000,
   });
 
+  const { data: organizers, isFetching: loadingOrganizers } = useQuery({
+    queryKey: ["suggest", "organizers", debounced],
+    queryFn: () => organizersApi.list({ q: debounced, limit: SUGGEST_LIMIT }),
+    enabled,
+    staleTime: 30_000,
+  });
+  // Same cached list the category bar uses — filtered here, no extra request per keystroke.
+  const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories, staleTime: 5 * 60_000 });
+
   const eventList = events?.data ?? [];
   const artistList = artists?.data ?? [];
-  const loading = loadingEvents || loadingArtists || debounced !== keyword.trim();
+  const organizerList = organizers?.data ?? [];
+  const needle = fold(debounced);
+  const categoryList = enabled
+    ? (categories ?? []).filter((c) => fold(c.name).includes(needle) || fold(tr(c.name)).includes(needle))
+    : [];
+  const nothing = eventList.length === 0 && artistList.length === 0 && organizerList.length === 0 && categoryList.length === 0;
+  const loading = loadingEvents || loadingArtists || loadingOrganizers || debounced !== keyword.trim();
   const showPanel = open && keyword.trim().length > 0;
 
   function close() {
@@ -80,7 +98,7 @@ export function HeaderSearch() {
             }}
             onFocus={() => setOpen(true)}
             onKeyDown={(e) => e.key === "Escape" && close()}
-            placeholder={tr("Tìm sự kiện, nghệ sĩ, địa điểm...")}
+            placeholder={tr("Tìm sự kiện, nghệ sĩ, nhà tổ chức...")}
             className="input rounded-full bg-white pl-10 shadow-sm ring-ink-200"
             autoComplete="off"
           />
@@ -89,12 +107,29 @@ export function HeaderSearch() {
 
       {showPanel && (
         <div className="absolute left-0 right-0 top-12 z-40 max-h-[70vh] overflow-y-auto rounded-2xl border border-ink-100 bg-white p-2 shadow-card">
-          {loading && eventList.length === 0 && artistList.length === 0 ? (
+          {loading && nothing ? (
             <p className="px-3 py-3 text-sm text-ink-500">{tr("Đang tìm…")}</p>
-          ) : eventList.length === 0 && artistList.length === 0 ? (
+          ) : nothing ? (
             <p className="px-3 py-3 text-sm text-ink-500">{tr("Không tìm thấy kết quả cho “")}{debounced}”.</p>
           ) : (
             <>
+              {categoryList.length > 0 && (
+                <section>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">{tr("Danh mục")}</p>
+                  <div className="flex flex-wrap gap-2 px-3 py-1.5">
+                    {categoryList.map((c) => (
+                      <Link
+                        key={c.id}
+                        to={`/events?category=${c.slug}`}
+                        onClick={close}
+                        className="rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-ink-700 ring-1 ring-inset ring-ink-200 hover:text-night-900 hover:ring-ink-400"
+                      >
+                        {tr(c.name)}
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
               {artistList.length > 0 && (
                 <section>
                   <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">{tr("Nghệ sĩ")}</p>
@@ -113,6 +148,28 @@ export function HeaderSearch() {
                         </span>
                       )}
                       <span className="truncate text-sm font-semibold text-ink-800">{a.name}</span>
+                    </Link>
+                  ))}
+                </section>
+              )}
+              {organizerList.length > 0 && (
+                <section>
+                  <p className="px-3 pb-1 pt-2 text-xs font-bold uppercase tracking-wide text-ink-400">{tr("Nhà tổ chức")}</p>
+                  {organizerList.map((o) => (
+                    <Link
+                      key={o.id}
+                      to={`/organizers/${o.id}`}
+                      onClick={close}
+                      className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-ink-50"
+                    >
+                      {o.avatarUrl ? (
+                        <img src={o.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                      ) : (
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-800 text-sm font-bold text-white">
+                          {o.fullName[0]?.toUpperCase()}
+                        </span>
+                      )}
+                      <span className="truncate text-sm font-semibold text-ink-800">{o.fullName}</span>
                     </Link>
                   ))}
                 </section>

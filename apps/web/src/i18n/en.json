@@ -434,7 +434,7 @@
   "Tên sự kiện, nghệ sĩ, địa điểm": "Event, artist or venue",
   "Tìm kiếm và mua vé điện tử nhanh chóng": "Find and buy e-tickets in minutes",
   "Tìm sự kiện, mua vé điện tử trong vài phút": "Find events and buy e‑tickets in minutes",
-  "Tìm sự kiện, nghệ sĩ, địa điểm...": "Search events, artists, venues...",
+  "Tìm sự kiện, nghệ sĩ, nhà tổ chức...": "Search events, artists, organizers...",
   "Tìm sự kiện...": "Search events...",
   "Tóm tắt": "Summary",
   "Tôi có thể hoàn vé không?": "Can I get a refund?",
@@ -864,5 +864,11 @@
   "Đã áp dụng khuyến mãi, giảm {{v0}}": "Promotion applied, {{v0}} off",
   "Nhà tổ chức": "Organizers",
   "Chưa có nhà tổ chức nào được xác minh": "No verified organizers yet",
-  "Nhà tổ chức chưa cập nhật giới thiệu.": "This organizer hasn't added a description yet."
+  "Nhà tổ chức chưa cập nhật giới thiệu.": "This organizer hasn't added a description yet.",
+  "Danh mục": "Categories",
+  "Nhập tên nghệ sĩ": "Enter an artist name",
+  "Nhập tên nhà tổ chức": "Enter an organizer name",
+  "Không tìm thấy nghệ sĩ phù hợp": "No matching artists",
+  "Không tìm thấy nhà tổ chức phù hợp": "No matching organizers",
+  "Thử tìm bằng tên khác.": "Try a different name."
 }
