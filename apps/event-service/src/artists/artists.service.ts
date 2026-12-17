@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { assertEditable, canManage, Manager } from "../auth/manager";
 import { ArtistStatus, EventStatus, Prisma, MembershipStatus } from "../generated/prisma";
 import { PrismaService } from "../prisma/prisma.service";
+import { rankFeaturedArtists } from "./featured-artists";
 import { CreateArtistDto } from "./dto/create-artist.dto";
 import { ListArtistsDto } from "./dto/list-artists.dto";
 import { UpdateArtistDto } from "./dto/update-artist.dto";
@@ -92,6 +93,52 @@ export class ArtistsService {
       this.prisma.artist.count({ where }),
     ]);
     return { data, page, limit, total };
+  }
+
+  /**
+   * Home page "Nghệ sĩ nổi bật" (featured-artists.ts): verified, active artists — those with a public upcoming show that
+   * still has tickets first (soonest first), then the most followed. Each comes with that next show's id and start.
+   */
+  async featured(limit = 12) {
+    const now = new Date();
+    const artists = await this.prisma.artist.findMany({
+      where: { status: ArtistStatus.APPROVED, isVerified: true, isPaused: false },
+      include: {
+        _count: { select: { follows: true } },
+        events: {
+          where: { event: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: now } } },
+          select: {
+            event: {
+              select: {
+                id: true,
+                startTime: true,
+                ticketMode: true,
+                salesEndTime: true,
+                ticketTypes: { select: { isHidden: true, quantityTotal: true, quantitySold: true } },
+                seatMap: { select: { zones: { select: { _count: { select: { seats: { where: { status: "AVAILABLE" } } } } } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+    const ranked = rankFeaturedArtists(
+      artists.map(({ events, _count, ...artist }) => {
+        const buyable = events
+          .map((l) => l.event)
+          .filter(
+            (e) =>
+              !(e.salesEndTime && e.salesEndTime <= now) &&
+              (e.ticketMode === "FREE_ENTRY" ||
+                e.ticketTypes.some((t) => !t.isHidden && t.quantitySold < t.quantityTotal) ||
+                (e.seatMap?.zones.some((z) => z._count.seats > 0) ?? false)),
+          )
+          .sort((x, y) => x.startTime.getTime() - y.startTime.getTime());
+        return { ...artist, followers: _count.follows, nextShowAt: buyable[0]?.startTime ?? null, nextEventId: buyable[0]?.id ?? null };
+      }),
+      limit,
+    );
+    return ranked;
   }
 
   async findById(id: string, actor?: Manager) {

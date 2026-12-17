@@ -45,7 +45,7 @@ export function HomePage() {
 
   const { data: artists } = useQuery({
     queryKey: ["artists", "featured"],
-    queryFn: () => artistsApi.search({ verified: true, limit: 12 }),
+    queryFn: artistsApi.featured,
   });
 
   const { data: organizers } = useQuery({
@@ -55,11 +55,11 @@ export function HomePage() {
 
   return (
     <div>
-      <HomeHero events={allEvents} artistCount={artists?.total ?? 0} />
+      <HomeHero events={allEvents} />
       <CategoryNavBar className="pt-6" />
       <div id={HOME_EVENTS_ANCHOR} className="scroll-mt-28" />
       <FeaturedEvents />
-      {!isLoading && <FeaturedArtists artists={artists?.data ?? []} />}
+      {!isLoading && <FeaturedArtists artists={artists ?? []} />}
       <SaleTabs />
 
       {!isLoading && allEvents.length === 0 && (
