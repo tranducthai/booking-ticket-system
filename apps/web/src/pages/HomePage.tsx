@@ -17,7 +17,7 @@ import { tr } from "../i18n";
 const HOME_POOL_LIMIT = 60;
 
 // Order of the per-category rows on the homepage; a category not listed here goes after these.
-const CATEGORY_ORDER = ["am-nhac", "the-thao", "hoi-thao-workshop", "gia-dinh-thieu-nhi"];
+const CATEGORY_ORDER = ["am-nhac", "the-thao", "hoi-thao-workshop", "tham-quan-trai-nghiem"];
 const categoryRank = (slug: string) => {
   const i = CATEGORY_ORDER.indexOf(slug);
   return i === -1 ? CATEGORY_ORDER.length : i;

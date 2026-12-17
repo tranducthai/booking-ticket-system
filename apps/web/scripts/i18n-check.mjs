@@ -31,7 +31,7 @@ const VI = /[\u00C0-\u1EF9]/;
  * Keys the scan can't see: text without accents passed to tr() by variable ("Nam" in ProfilePage's
  * GENDERS), and category names, which come from event-service and are shown through tr(category.name).
  */
-const EXTRA_KEYS = ["Nam", "Âm nhạc", "Thể thao", "Hội thảo & Workshop", "Gia đình & Thiếu nhi", "Sân khấu & Nghệ thuật"];
+const EXTRA_KEYS = ["Nam", "Âm nhạc", "Thể thao", "Hội thảo & Workshop", "Tham quan & Trải nghiệm", "Sân khấu & Nghệ thuật"];
 
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
