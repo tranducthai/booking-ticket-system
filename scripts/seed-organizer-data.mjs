@@ -75,7 +75,7 @@ const EVENTS = [
   { title: "VNStage Comedy Night", cat: "san-khau-nghe-thuat", venue: "Cung Văn hoá Hữu nghị", days: 18, tiers: [["Vé thường", 250000, 400], ["Ghế đầu", 450000, 80]] },
   { title: "VNStage Workshop: Sản Xuất Âm Nhạc", cat: "hoi-thao-workshop", venue: "Gem Center", days: 40, tiers: [["Học viên", 300000, 120], ["Premium", 800000, 40]] },
   { title: "VNStage Summer Fest 2027", cat: "am-nhac", venue: "Sân vận động Phú Thọ", days: 150, tiers: [["Phổ thông", 650000, 3000], ["Fanzone", 1400000, 600], ["VIP", 2800000, 200]] },
-  { title: "VNStage Family Day", cat: "gia-dinh-thieu-nhi", venue: "Dinh Độc Lập", days: 75, tiers: [["Trẻ em", 100000, 600], ["Người lớn", 180000, 600], ["Gia đình 4 người", 450000, 200]] },
+  { title: "VNStage Family Day", cat: "tham-quan-trai-nghiem", venue: "Dinh Độc Lập", days: 75, tiers: [["Trẻ em", 100000, 600], ["Người lớn", 180000, 600], ["Gia đình 4 người", 450000, 200]] },
 ];
 
 function seatMap(basePrice) {

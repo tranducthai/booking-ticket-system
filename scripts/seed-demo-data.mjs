@@ -158,7 +158,7 @@ async function main() {
     ["Sân khấu & Nghệ thuật", "san-khau-nghe-thuat"],
     ["Thể thao", "the-thao"],
     ["Hội thảo & Workshop", "hoi-thao-workshop"],
-    ["Gia đình & Thiếu nhi", "gia-dinh-thieu-nhi"],
+    ["Tham quan & Trải nghiệm", "tham-quan-trai-nghiem"],
   ];
   const categories = {};
   for (const [name, slug] of categoryDefs) {

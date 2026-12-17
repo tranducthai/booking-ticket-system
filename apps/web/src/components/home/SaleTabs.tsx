@@ -43,7 +43,7 @@ export function SaleTabs() {
         <div className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none]">
           {/* Same cards, same widths as the category rows below. */}
           {events.map((e) => (
-            <div key={e.id} className="w-[58vw] shrink-0 snap-start sm:w-[220px]">
+            <div key={e.id} className="w-[80vw] shrink-0 snap-start sm:w-[300px]">
               <EventCard event={e} />
             </div>
           ))}

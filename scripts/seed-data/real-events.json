@@ -1035,7 +1035,7 @@
       },
       "seed": {
         "organizerAccount": "vnstage",
-        "category": "gia-dinh-thieu-nhi",
+        "category": "tham-quan-trai-nghiem",
         "ticketMode": "GENERAL",
         "status": "PUBLISHED",
         "end": "2026-11-07T22:00:00+07:00",
@@ -1270,7 +1270,7 @@
       "basis": "Không gian phố đi bộ Hồ Gươm mở tối Thứ Sáu – Chủ nhật hằng tuần, miễn phí — kiến thức chung, CHƯA crawl nguồn chính thức cho tháng 11/2026.",
       "seed": {
         "organizerAccount": "vnstage",
-        "category": "gia-dinh-thieu-nhi",
+        "category": "tham-quan-trai-nghiem",
         "ticketMode": "FREE_ENTRY",
         "status": "PUBLISHED",
         "title": "Không gian văn hoá phố đi bộ Hồ Gươm cuối tuần",
@@ -1331,7 +1331,7 @@
       "basis": "Mẫu hồ sơ bị từ chối để demo luồng duyệt của admin.",
       "seed": {
         "organizerAccount": "artspace",
-        "category": "gia-dinh-thieu-nhi",
+        "category": "tham-quan-trai-nghiem",
         "ticketMode": "GENERAL",
         "status": "REJECTED",
         "rejectReason": "Thiếu giấy phép tổ chức sự kiện ngoài trời — vui lòng bổ sung và nộp lại.",

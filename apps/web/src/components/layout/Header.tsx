@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -16,23 +16,24 @@ export function Header() {
     <header className="sticky top-0 z-30 border-b border-white/10 bg-night-900">
       <div className="container-page flex h-[68px] items-center gap-3">
         <Link to="/" className="flex shrink-0 items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold-400 text-night-900">
-            <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5">
-              <path
-                d="M4 9a2.5 2.5 0 000 5v3a1.5 1.5 0 001.5 1.5h13A1.5 1.5 0 0020 16v-3a2.5 2.5 0 000-5V5.5A1.5 1.5 0 0018.5 4h-13A1.5 1.5 0 004 5.5V9Z"
-                fill="currentColor"
-              />
-              <path d="M11.5 6v1.5M11.5 16.5V18M11.5 10.75v2.5" stroke="#FFC94A" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          </span>
           <span className="text-lg font-extrabold tracking-tight text-white">
-            Event<span className="text-gold-400">Pass</span>
+            EventPass
           </span>
         </Link>
 
         <HeaderSearch />
 
         <nav className="ml-auto flex items-center gap-2">
+          <NavLink
+            to="/artists"
+            className={({ isActive }) =>
+              `hidden whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold ring-1 transition-all md:block ${
+                isActive ? "bg-white/10 text-white ring-white/15" : "text-white/80 ring-transparent hover:bg-white/10 hover:text-white hover:ring-white/15"
+              }`
+            }
+          >
+            {tr("Nghệ sĩ")}
+          </NavLink>
           <LanguageSwitch />
           {role === "ORGANIZER" && (
             <Link to="/organization" className="hidden rounded-full px-4 py-2 text-sm font-semibold text-white/80 ring-1 ring-transparent transition-all hover:bg-white/10 hover:text-white hover:ring-white/15 md:block">
@@ -75,6 +76,9 @@ export function Header() {
                   </Link>
                   <Link to="/favorites" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
                     {tr("Sự kiện yêu thích")}
+                  </Link>
+                  <Link to="/artists" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50 md:hidden">
+                    {tr("Nghệ sĩ")}
                   </Link>
                   <Link to="/profile" className="block px-4 py-2.5 text-sm text-ink-700 hover:bg-ink-50">
                     {tr("Hồ sơ")}

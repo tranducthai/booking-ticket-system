@@ -27,12 +27,12 @@ async function api(method, path, { token, body } = {}) {
 
 const PENDING = [
   { title: "Đêm Nhạc Trịnh: Hạ Trắng", cat: "am-nhac", venue: "Nhà hát Thành phố", days: 40, price: 400000 },
-  { title: "Hội Chợ Sách Cuối Năm 2026", cat: "gia-dinh-thieu-nhi", venue: "Công viên Lê Văn Tám", days: 25, price: 50000 },
+  { title: "Hội Chợ Sách Cuối Năm 2026", cat: "tham-quan-trai-nghiem", venue: "Công viên Lê Văn Tám", days: 25, price: 50000 },
   { title: "Workshop Cắm Hoa Ngày Tết", cat: "hoi-thao-workshop", venue: "Không gian Sáng tạo", days: 55, price: 350000 },
   { title: "Giải Bóng Rổ 3x3 Mùa Xuân", cat: "the-thao", venue: "Nhà thi đấu Phú Thọ", days: 65, price: 150000 },
 ];
 const REJECTED = [
-  { title: "Lễ Hội Pháo Hoa Tự Phát 2027", cat: "gia-dinh-thieu-nhi", venue: "Bãi đất trống Quận 2", days: 30, price: 100000, reason: "Chưa có giấy phép tổ chức bắn pháo hoa của cơ quan có thẩm quyền." },
+  { title: "Lễ Hội Pháo Hoa Tự Phát 2027", cat: "tham-quan-trai-nghiem", venue: "Bãi đất trống Quận 2", days: 30, price: 100000, reason: "Chưa có giấy phép tổ chức bắn pháo hoa của cơ quan có thẩm quyền." },
   { title: "Đại Nhạc Hội Chưa Rõ Địa Điểm", cat: "am-nhac", venue: "Đang cập nhật", days: 45, price: 800000, reason: "Địa điểm tổ chức chưa rõ ràng, vui lòng bổ sung địa chỉ cụ thể." },
   { title: "Khoá Học Làm Giàu Cấp Tốc", cat: "hoi-thao-workshop", venue: "Khách sạn Trung Tâm", days: 20, price: 990000, reason: "Nội dung giới thiệu có cam kết lợi nhuận không kiểm chứng được." },
 ];
