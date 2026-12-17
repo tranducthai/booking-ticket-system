@@ -12,6 +12,12 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
    */
   private readonly schema = schemaFromUrl(process.env.DATABASE_URL);
 
+  constructor() {
+    // Search columns are kept by database triggers for keyword search only (migration
+    // 20261217150000_event_search) — never part of an API response.
+    super({ omit: { event: { searchText: true }, artist: { searchName: true } } });
+  }
+
   async onModuleInit() {
     await this.$connect();
   }

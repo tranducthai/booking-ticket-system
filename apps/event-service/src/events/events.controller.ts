@@ -54,6 +54,12 @@ export class EventsController {
     return this.eventsService.saleTabs();
   }
 
+  /** Public, before ":id": the home page's "Sự kiện nổi bật" — see featured.ts. */
+  @Get("featured")
+  featured() {
+    return this.eventsService.featured();
+  }
+
   /** Must be registered before ":id" — admin queue of organizer cancellation requests. */
   @Get("cancel-requests")
   @UseGuards(RequireAuthGuard, RolesGuard)

@@ -6,7 +6,8 @@ import { PrismaClient } from "../generated/prisma";
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor(cipher: PiiCipher) {
-    super();
+    // searchName is kept by a database trigger for the organizer search only — never part of a response.
+    super({ omit: { user: { searchName: true } } });
     // Returning from a constructor replaces `this`: what Nest injects everywhere is the
     // extended client — same API, with phone / CCCD / date of birth encrypted on write and
     // decrypted on read (crypto/pii.prisma-extension.ts). The extension's proxy still

@@ -51,7 +51,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 
 | Method | Path | Auth | Mô tả |
 |---|---|---|---|
-| GET | `/events` | none | Tìm kiếm/lọc sự kiện đã publish (danh mục, địa điểm, khoảng thời gian, khoảng giá, từ khóa) |
+| GET | `/events` | none | Tìm kiếm/lọc sự kiện đã publish (danh mục, địa điểm, khoảng thời gian, khoảng giá, từ khóa). `keyword` tìm toàn văn trên tiêu đề (trọng số cao nhất), nghệ sĩ trong lineup và tên nhà tổ chức, địa điểm/địa chỉ/danh mục, rồi đến mô tả — không phân biệt dấu (`unaccent`), từ cuối khớp theo tiền tố, chịu lỗi gõ từ 4 ký tự (`pg_trgm` word similarity ≥ 0,5); các cột do trigger DB cập nhật. `sort=relevance` (khi có từ khóa): khớp nhất lên đầu, một trang, không cursor — dùng cho gợi ý khi đang gõ; mặc định vẫn theo ngày gần nhất với phân trang cursor |
 | GET | `/events/:id` | none | Chi tiết sự kiện (kèm `showtimes` và `ticketTypes` của từng suất) |
 | GET | `/events/:id/recommendations` | none | "Có thể bạn cũng thích" — hệ gợi ý lai: cùng nghệ sĩ (theo id) và cùng danh mục quyết định điểm chính, sau đó là TF-IDF tiêu đề/mô tả, đồng yêu thích item-item (giảm trọng số khi còn ít người trùng), thành phố/giá/ngày; danh sách cuối chọn bằng Maximal Marginal Relevance để một nhà tổ chức hay nhiều đêm của cùng một show không chiếm hết. Mỗi mục có `reason: { code: "artist", artist } \| { code: "collab" } \| { code: "category", category } \| { code: "city" } \| null` (web tự dịch theo ngôn ngữ). Cache Redis 10 phút |
 | GET | `/media/config` | none | `{ uploadEnabled, maxBytes }` — Supabase Storage đã được cấu hình chưa (nếu chưa, web ẩn nút tải ảnh) |

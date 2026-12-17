@@ -11,6 +11,7 @@ import { EventStatus, Prisma, SeatStatus } from "../generated/prisma";
 import { Role } from "../auth/role";
 import { eventCacheKey, searchCacheKey, seatMapLayoutKey, seatMapStateKey } from "../common/redis-keys";
 import { SingleFlight } from "../common/single-flight";
+import { prefixTsQuery, searchWords, TYPO_SIMILARITY, useTrigram } from "../search/search-text";
 import { PrismaService } from "../prisma/prisma.service";
 import { PromotionsService } from "../promotions/promotions.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
@@ -25,6 +26,7 @@ import { sanitizeRichText } from "../common/rich-text-sanitizer";
 import { MAX_EVENT_DAYS } from "../common/validators";
 import { AdminListEventsDto } from "./dto/admin-list-events.dto";
 import { saleOpensAt } from "./sale-opening";
+import { selectFeatured } from "./featured";
 import { assertEditable, canManage, Manager } from "../auth/manager";
 
 const EVENT_CACHE_TTL_SECONDS = 20; // "event:{id} (TTL 15-30s)" — docs/spec/04-deployment-design.md §2a
@@ -91,7 +93,9 @@ export class EventsService {
 
     const filters: Prisma.EventWhereInput[] = [{ status: EventStatus.PUBLISHED, isPublic: true }];
     if (query.categoryId) filters.push({ categoryId: query.categoryId });
-    if (query.keyword) filters.push({ title: { contains: query.keyword, mode: "insensitive" } });
+    const matches = query.keyword ? await this.keywordMatches(query.keyword) : null;
+    if (matches) filters.push({ id: { in: [...matches.keys()] } });
+    const byRelevance = !!matches && query.sort === "relevance";
     if (query.location) {
       filters.push({
         OR: [
@@ -128,7 +132,7 @@ export class EventsService {
     // sorts by, so this is a plain indexed range scan, not an OFFSET the
     // database has to walk past every time. See decodeSearchCursor's doc
     // comment for why (startTime, id) specifically.
-    if (cursor) {
+    if (cursor && !byRelevance) {
       filters.push({
         OR: [{ startTime: { gt: cursor.startTime } }, { startTime: cursor.startTime, id: { gt: cursor.id } }],
       });
@@ -137,6 +141,15 @@ export class EventsService {
     // docs/spec/12-resilience-and-failure-design.md "events.search: drop
     // COUNT(*)" — no total count query. Fetch one extra row to know
     // whether there's a next page without a second round trip.
+    if (byRelevance) {
+      // Every match passing the filters (keywordMatches caps them), best first; ties go to the sooner show.
+      const all = await this.prisma.event.findMany({ where: { AND: filters }, include: { category: true } });
+      all.sort((a, b) => matches!.get(b.id)! - matches!.get(a.id)! || a.startTime.getTime() - b.startTime.getTime());
+      const result = { data: all.slice(0, limit), limit, nextCursor: null, hasMore: false };
+      await this.redis.set(cacheKey, JSON.stringify(result), "EX", SEARCH_CACHE_TTL_SECONDS).catch(() => undefined);
+      return result;
+    }
+
     const rows = await this.prisma.event.findMany({
       where: { AND: filters },
       include: { category: true },
@@ -172,6 +185,36 @@ export class EventsService {
       .sort((a, b) => b.opensAt.getTime() - a.opensAt.getTime());
     const out = (list: typeof withOpening) => this.promotions.withBadges(list.slice(0, limit).map((e) => ({ ...e.event, salesOpenAt: e.opensAt })));
     return { upcoming: await out(upcoming), newest: await out(newest) };
+  }
+
+  /**
+   * Home page "Sự kiện nổi bật" (featured.ts): per category, the newest sale with tickets left, then the sale opening
+   * soonest. "Tickets left": a visible ticket category with unsold tickets, an available seat, or free entry.
+   */
+  async featured() {
+    const now = new Date();
+    const events = await this.prisma.event.findMany({
+      where: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: now } },
+      include: {
+        category: true,
+        ticketTypes: { select: { salesStart: true, isHidden: true, quantityTotal: true, quantitySold: true } },
+        seatMap: { select: { zones: { select: { _count: { select: { seats: { where: { status: SeatStatus.AVAILABLE } } } } } } } },
+      },
+    });
+    const candidates = events.map(({ ticketTypes, seatMap, ...event }) => ({
+      ...event,
+      categorySlug: event.category?.slug ?? null,
+      opensAt: saleOpensAt({ ...event, ticketTypes }),
+      hasTicketsLeft:
+        event.ticketMode === "FREE_ENTRY" ||
+        ticketTypes.some((t) => !t.isHidden && t.quantitySold < t.quantityTotal) ||
+        (seatMap?.zones.some((z) => z._count.seats > 0) ?? false),
+    }));
+    const picked = selectFeatured(candidates, now);
+    const withBadges = await this.promotions.withBadges(
+      picked.map(({ event: { categorySlug: _c, opensAt, hasTicketsLeft: _h, ...event }, kind }) => ({ ...event, featuredKind: kind, salesOpenAt: opensAt })),
+    );
+    return withBadges;
   }
 
   /**
@@ -692,6 +735,30 @@ export class EventsService {
     await this.redis.del(eventCacheKey(id)).catch((err) => {
       this.logger.warn(`Failed to bust event cache for ${id}: ${(err as Error).message}`);
     });
+  }
+
+  /**
+   * Public events matching a keyword, with a relevance score (higher = better). Two ways to match, in one query:
+   *  - full text: every word of the query, the last one as a prefix, against the weighted searchVector
+   *    (title > artists/organizer > venue/category > description); scored by ts_rank_cd, normalized to 0..1;
+   *  - typos: from 4 characters, the folded query's word similarity to the title/artists/organizer text (pg_trgm),
+   *    so "marathom" or "tuan hung" still find something. Adds half its similarity to the score.
+   * Both columns are kept by database triggers (migration 20261217150000_event_search). Capped at 500 matches.
+   */
+  private async keywordMatches(keyword: string): Promise<Map<string, number>> {
+    const tsq = prefixTsQuery(keyword);
+    if (!tsq) return new Map();
+    const folded = searchWords(keyword).join(" ");
+    const trigram = useTrigram(keyword);
+    const rows = await this.prisma.$queryRaw<Array<{ id: string; rank: number }>>`
+      SELECT e.id,
+             (ts_rank_cd(e."searchVector", q, 32) + ${trigram ? Prisma.sql`0.5 * word_similarity(${folded}, coalesce(e."searchText", ''))` : Prisma.sql`0`})::float8 AS rank
+        FROM ${this.prisma.table("Event")} e, to_tsquery('simple', ${tsq}) q
+       WHERE e.status = 'PUBLISHED' AND e."isPublic"
+         AND (e."searchVector" @@ q ${trigram ? Prisma.sql`OR word_similarity(${folded}, coalesce(e."searchText", '')) >= ${TYPO_SIMILARITY}` : Prisma.empty})
+       ORDER BY rank DESC
+       LIMIT 500`;
+    return new Map(rows.map((r) => [r.id, Number(r.rank)]));
   }
 
   private stableQueryKey(query: SearchEventsDto): string {
