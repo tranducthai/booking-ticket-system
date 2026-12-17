@@ -20,35 +20,38 @@ export function HomeHero({ events = [] }: { events?: EventItem[]; artistCount?: 
   const fanned = events.filter((e) => e.bannerUrl || e.posterUrl).slice(0, 3);
 
   return (
-    <section className="relative overflow-hidden text-ink-900">
-      {/* two soft lights on the mint page background */}
-      <div aria-hidden className="pointer-events-none absolute -top-40 left-[55%] h-[520px] w-[520px] rounded-full bg-white/50 blur-3xl" />
-      <div aria-hidden className="pointer-events-none absolute -top-56 right-[-8%] h-[420px] w-[420px] rounded-full bg-brand-200/40 blur-3xl" />
+    // A frosted card on the mint background, so the hero reads as its own block above the category chips.
+    <section className="container-page pt-6 text-ink-900">
+      <div className="relative overflow-hidden rounded-[28px] bg-white/45 shadow-[0_20px_60px_-30px_rgba(9,58,53,.35)] ring-1 ring-white/80 backdrop-blur-md">
+        {/* two soft lights inside the card */}
+        <div aria-hidden className="pointer-events-none absolute -top-40 left-[55%] h-[520px] w-[520px] rounded-full bg-white/50 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -top-56 right-[-8%] h-[420px] w-[420px] rounded-full bg-brand-200/40 blur-3xl" />
 
-      <div className={`container-page relative grid items-center gap-12 py-12 sm:py-16 lg:min-h-[500px] ${fanned.length ? "lg:grid-cols-[1fr_minmax(0,520px)]" : ""}`}>
-        <div className="max-w-xl">
-          <h1 className="text-[2.1rem] font-extrabold leading-[1.12] !text-ink-900 sm:text-5xl sm:leading-[1.08]">
-            {tr("Tìm sự kiện, mua vé điện tử trong vài phút")}
-          </h1>
-          <p className="mt-4 max-w-md text-base leading-relaxed text-ink-600">
-            {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.")}
-          </p>
+        <div className={`relative grid items-center gap-12 px-6 py-12 sm:px-12 sm:py-14 lg:min-h-[460px] ${fanned.length ? "lg:grid-cols-[1fr_minmax(0,520px)]" : ""}`}>
+          <div className="max-w-xl">
+            <h1 className="text-[2.1rem] font-extrabold leading-[1.12] !text-ink-900 sm:text-5xl sm:leading-[1.08]">
+              {tr("Tìm sự kiện, mua vé điện tử trong vài phút")}
+            </h1>
+            <p className="mt-4 max-w-md text-base leading-relaxed text-ink-600">
+              {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.")}
+            </p>
 
-          <p className="mt-8 text-sm text-ink-500">
-            {tr("Bạn tổ chức sự kiện?")}{" "}
-            <Link to={createHref} className="font-semibold text-brand-700 underline-offset-4 hover:underline">
-              {tr("Tạo sự kiện và bán vé")}
-            </Link>
-          </p>
-        </div>
-
-        {fanned.length > 0 && (
-          <div className="hidden flex-col gap-4 lg:flex" aria-label={tr("Sự kiện sắp diễn ra")}>
-            {fanned.map((event, i) => (
-              <HeroTicket key={event.id} event={event} slot={i} />
-            ))}
+            <p className="mt-8 text-sm text-ink-500">
+              {tr("Bạn tổ chức sự kiện?")}{" "}
+              <Link to={createHref} className="font-semibold text-brand-700 underline-offset-4 hover:underline">
+                {tr("Tạo sự kiện và bán vé")}
+              </Link>
+            </p>
           </div>
-        )}
+
+          {fanned.length > 0 && (
+            <div className="hidden flex-col gap-4 lg:flex" aria-label={tr("Sự kiện sắp diễn ra")}>
+              {fanned.map((event, i) => (
+                <HeroTicket key={event.id} event={event} slot={i} />
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

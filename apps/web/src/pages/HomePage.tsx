@@ -49,7 +49,7 @@ export function HomePage() {
   return (
     <div>
       <HomeHero events={allEvents} artistCount={artists?.total ?? 0} />
-      <CategoryNavBar />
+      <CategoryNavBar className="pt-6" />
       <div id={HOME_EVENTS_ANCHOR} className="scroll-mt-28" />
       <FeaturedEvents />
       {!isLoading && <FeaturedArtists artists={artists?.data ?? []} />}
