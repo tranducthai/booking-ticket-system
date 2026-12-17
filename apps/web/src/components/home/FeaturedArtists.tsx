@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { Artist } from "../../api/types";
 import { tr } from "../../i18n";
+import { SectionTitle } from "../ui/SectionTitle";
 
 /** "Nghệ sĩ nổi bật" — Ticketmaster calls these "Attractions" and gives each its own page listing upcoming shows (see ArtistDetailPage); this carousel is the homepage discovery entry point into that. */
 export function FeaturedArtists({ artists }: { artists: Artist[] }) {
@@ -8,8 +9,8 @@ export function FeaturedArtists({ artists }: { artists: Artist[] }) {
 
   return (
     <section className="container-page py-8">
-      <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-2xl">{tr("Nghệ sĩ nổi bật")}</h2>
+      <div className="mb-5 flex items-end justify-between gap-4">
+        <SectionTitle>{tr("Nghệ sĩ nổi bật")}</SectionTitle>
         <Link to="/artists" className="text-sm font-semibold text-brand-600 underline-offset-4 hover:underline">
           {tr("Xem tất cả")}
         </Link>

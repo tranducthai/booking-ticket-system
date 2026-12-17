@@ -6,6 +6,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { PageSpinner } from "../components/ui/Spinner";
 import { Pagination } from "../components/ui/Pagination";
 import { tr } from "../i18n";
+import { SectionTitle } from "../components/ui/SectionTitle";
 
 const PAGE_SIZE = 24;
 
@@ -20,8 +21,7 @@ export function ArtistsPage() {
 
   return (
     <div className="container-page py-10">
-      <h1 className="text-3xl">{tr("Nghệ sĩ nổi bật")}</h1>
-      <p className="mt-1 text-sm text-ink-500">{tr("Các nghệ sĩ đã được xác minh trên EventPass.")}</p>
+      <SectionTitle as="h1">{tr("Nghệ sĩ nổi bật")}</SectionTitle>
 
       {isLoading ? (
         <PageSpinner />
@@ -31,19 +31,36 @@ export function ArtistsPage() {
         </div>
       ) : (
         <>
-          <div className="mt-8 grid grid-cols-3 gap-6 sm:grid-cols-4 lg:grid-cols-6">
+          {/* Two columns of artist cards: avatar on the left, name + verified mark + bio beside it. */}
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
             {data?.data.map((a) => (
-              <Link key={a.id} to={`/artists/${a.id}`} className="flex flex-col items-center gap-2 text-center">
-                <div className="relative">
-                  {a.avatarUrl ? (
-                    <img src={a.avatarUrl} alt={a.name} className="h-20 w-20 rounded-full object-cover ring-2 ring-brand-300" />
-                  ) : (
-                    <div className="flex h-20 w-20 items-center justify-center rounded-full bg-ink-800 text-2xl font-bold text-white ring-2 ring-brand-300">
-                      {a.name[0]?.toUpperCase()}
-                    </div>
-                  )}
+              <Link
+                key={a.id}
+                to={`/artists/${a.id}`}
+                className="group flex items-center gap-5 rounded-2xl bg-white p-4 ring-1 ring-ink-100 transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              >
+                {a.avatarUrl ? (
+                  <img src={a.avatarUrl} alt="" className="h-24 w-24 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <div aria-hidden className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-ink-800 text-3xl font-bold text-white">
+                    {a.name[0]?.toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-bold text-ink-900">
+                    <span className="truncate">{a.name}</span>
+                    {a.isVerified && (
+                      <svg viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-brand-500" aria-label={tr("Đã xác minh")} role="img">
+                        <circle cx="10" cy="10" r="10" fill="currentColor" />
+                        <path d="m6 10.2 2.6 2.6L14.2 7.4" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-500">{a.bio?.trim() || tr("Nghệ sĩ chưa cập nhật giới thiệu.")}</p>
+                  <span className="mt-3 inline-flex rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors group-hover:bg-brand-100">
+                    {tr("Xem sự kiện")}
+                  </span>
                 </div>
-                <p className="line-clamp-2 text-sm font-semibold text-ink-800">{a.name}</p>
               </Link>
             ))}
           </div>
