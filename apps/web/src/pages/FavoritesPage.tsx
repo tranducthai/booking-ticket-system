@@ -17,7 +17,7 @@ export function FavoritesPage() {
     <AccountLayout title={tr("Sự kiện yêu thích")} crumbs={[{ label: tr("Sự kiện yêu thích") }]}>
 
       {isLoading ? (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <EventCardSkeleton key={i} />
           ))}
@@ -27,7 +27,7 @@ export function FavoritesPage() {
           <EmptyState title={tr("Chưa lưu sự kiện nào")} />
         </div>
       ) : (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data?.data.map((e) => (
             <EventCard key={e.id} event={e} favorited={favorites.isFavorited(e.id)} onToggleFavorite={() => favorites.toggle(e.id)} />
           ))}

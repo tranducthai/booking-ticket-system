@@ -23,24 +23,25 @@ export function EventCard({
     { weekday: "short" },
   );
   return (
-    // The wrapper is the size container the notch mask measures against (125cqw = the 4:5 poster's height).
+    // The wrapper is the size container the notch mask measures against (56.25cqw = the 16:9 banner's height).
     <div className="h-full [container-type:inline-size]">
       <Link
         to={`/events/${event.id}`}
         style={TICKET_NOTCHES}
         className="group flex h-full flex-col overflow-hidden rounded-2xl bg-white ring-1 ring-ink-100 transition-shadow hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
       >
-        <div className="relative aspect-[4/5] w-full overflow-hidden bg-night-800">
-          {event.posterUrl || event.bannerUrl ? (
+        <div className="relative aspect-video w-full overflow-hidden bg-night-800">
+          {/* Landscape card: the banner first, the poster only when there is no banner. */}
+          {event.bannerUrl || event.posterUrl ? (
             <img
-              src={event.posterUrl || event.bannerUrl!}
+              src={event.bannerUrl || event.posterUrl!}
               alt={event.title}
               loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center p-4 text-center">
-              <span className="line-clamp-4 text-sm font-bold text-white/90">
+              <span className="line-clamp-3 text-sm font-bold text-white/90">
                 {event.title}
               </span>
             </div>
@@ -117,7 +118,7 @@ export function EventCard({
  * ignore the mask and show the card without notches.
  */
 const NOTCH =
-  "radial-gradient(circle at {x} 125cqw, transparent 8px, #000 8.5px)";
+  "radial-gradient(circle at {x} 56.25cqw, transparent 8px, #000 8.5px)";
 const TICKET_NOTCHES: CSSProperties = {
   maskImage: `${NOTCH.replace("{x}", "0")}, ${NOTCH.replace("{x}", "100%")}`,
   WebkitMaskImage: `${NOTCH.replace("{x}", "0")}, ${NOTCH.replace("{x}", "100%")}`,
@@ -128,7 +129,7 @@ const TICKET_NOTCHES: CSSProperties = {
 export function EventCardSkeleton() {
   return (
     <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-ink-100">
-      <div className="aspect-[4/5] animate-pulse bg-ink-100" />
+      <div className="aspect-video animate-pulse bg-ink-100" />
       <div className="space-y-2 p-4">
         <div className="h-4 w-4/5 animate-pulse rounded bg-ink-100" />
         <div className="h-3 w-3/5 animate-pulse rounded bg-ink-100" />
