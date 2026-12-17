@@ -9,14 +9,15 @@ import { tr } from "../../i18n";
  * (those are page-local and reflect the active filter; this is just quick
  * navigation into a category from anywhere on the site).
  */
-export function CategoryNavBar() {
+/** `className` sets the spacing above the chips (the homepage leaves more room under its hero card). */
+export function CategoryNavBar({ className = "pt-4" }: { className?: string }) {
   const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: eventsApi.categories });
   const { pathname, search } = useLocation();
   if (!categories || categories.length === 0) return null;
   const active = pathname === "/events" ? new URLSearchParams(search).get("category") : null;
 
   return (
-    <div className="container-page pt-4">
+    <div className={`container-page ${className}`}>
       <nav className="flex items-center gap-2 overflow-x-auto py-1.5 text-sm font-semibold [scrollbar-width:none]">
         {[...categories].reverse().map((c) => {
           const isActive = active === c.slug;
