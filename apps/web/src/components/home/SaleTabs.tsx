@@ -22,19 +22,30 @@ export function SaleTabs() {
 
   return (
     <section className="container-page py-8">
-      <div className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            onClick={() => setPicked(t.value)}
-            className={`rounded-full px-4 py-2 text-lg font-bold transition-colors ${
-              tab === t.value ? "bg-night-900 text-white" : "text-ink-500 hover:bg-white hover:text-ink-900"
-            }`}
-          >
-            {tr(t.label)}
-          </button>
-        ))}
+      {/* Two section titles side by side (same look as SectionTitle); the picked one has the bar and the dark text. */}
+      <div role="tablist" className="mb-5 flex flex-wrap gap-x-8 gap-y-2">
+        {TABS.map((t) => {
+          const active = tab === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setPicked(t.value)}
+              className="group text-left focus-visible:outline-none"
+            >
+              <span aria-hidden className={`block h-1 w-8 rounded-full transition-colors ${active ? "bg-ink-900" : "bg-transparent group-hover:bg-ink-300"}`} />
+              <span
+                className={`mt-2.5 block text-xl font-extrabold uppercase tracking-wide transition-colors group-focus-visible:underline ${
+                  active ? "text-ink-900" : "text-ink-400 group-hover:text-ink-700"
+                }`}
+              >
+                {tr(t.label)}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {events.length === 0 ? (
