@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
@@ -9,6 +9,8 @@ import { LanguageSwitch } from "./LanguageSwitch";
 
 export function Header() {
   const { isAuthenticated, role, logout } = useAuth();
+  // Login / sign-up links carry this page, so signing in comes back here (lib/returnTo.ts).
+  const location = useLocation();
   const profile = useProfile();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -102,7 +104,7 @@ export function Header() {
                       {tr("Quản trị")}
                     </Link>
                   )}
-                  <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
+                  <button onClick={() => logout({ reload: true })} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
                     {tr("Đăng xuất")}
                   </button>
                 </div>
@@ -110,13 +112,13 @@ export function Header() {
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <Link to="/login" className="btn hidden whitespace-nowrap text-ink-700 hover:bg-ink-900/5 sm:inline-flex">
+              <Link to="/login" state={{ from: location }} className="btn hidden whitespace-nowrap text-ink-700 hover:bg-ink-900/5 sm:inline-flex">
                 {tr("Đăng nhập")}
               </Link>
-              <Link to="/login" className="btn whitespace-nowrap bg-brand-500 px-4 text-white hover:bg-brand-600 sm:hidden">
+              <Link to="/login" state={{ from: location }} className="btn whitespace-nowrap bg-brand-500 px-4 text-white hover:bg-brand-600 sm:hidden">
                 {tr("Đăng nhập")}
               </Link>
-              <Link to="/register" className="btn hidden whitespace-nowrap bg-brand-500 text-white hover:bg-brand-600 sm:inline-flex">
+              <Link to="/register" state={{ from: location }} className="btn hidden whitespace-nowrap bg-brand-500 text-white hover:bg-brand-600 sm:inline-flex">
                 {tr("Đăng ký")}
               </Link>
             </div>

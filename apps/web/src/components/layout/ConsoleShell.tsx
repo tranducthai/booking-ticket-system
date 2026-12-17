@@ -84,7 +84,7 @@ export function ConsoleShell({ homeTo, sections }: { homeTo: string; sections: C
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => setMenuOpen(false)}
                 >
-                  <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
+                  <button onClick={() => logout({ reload: true })} className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50">
                     {tr("Đăng xuất")}
                   </button>
                 </div>

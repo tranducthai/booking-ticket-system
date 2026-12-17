@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { apiErrorMessage } from "../api/client";
 import { eventsApi } from "../api/events";
 import { bookingApi, type HoldCartItem } from "../api/booking";
@@ -31,7 +31,11 @@ import { useSeatMapLive } from "../hooks/useSeatMapLive";
 import { useNow, useWaitingRoom } from "../hooks/useWaitingRoom";
 import { ImageGallery } from "../components/ui/ImageGallery";
 import { formatDateTime, formatDateTimeRange, formatVnd } from "../lib/format";
+import { saveTicketDraft, takeTicketDraft } from "../lib/ticketDraft";
 import { tr } from "../i18n";
+
+/** id of the ticket section — where "Mua vé" brings a buyer back after signing in. */
+const TICKETS_SECTION = "thong-tin-ve";
 
 export function EventDetailPage() {
   const { id = "" } = useParams();
@@ -99,6 +103,30 @@ export function EventDetailPage() {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
 
+  // Back from signing in (lib/returnTo.ts → /events/:id#thong-tin-ve): put back the tickets they had picked
+  // (lib/ticketDraft.ts) and bring the ticket section into view. Seats come back once the seat map has loaded,
+  // and only those still free.
+  const { hash } = useLocation();
+  const [draftSeatIds, setDraftSeatIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!event || !isAuthenticated) return;
+    const draft = takeTicketDraft(event.id);
+    if (draft) {
+      const tiers = new Set((event.ticketTypes ?? []).map((t: TicketType) => t.id));
+      setQuantities(Object.fromEntries(Object.entries(draft.quantities).filter(([ttId]) => tiers.has(ttId))));
+      setDraftSeatIds(draft.seatIds);
+    }
+    if (hash === `#${TICKETS_SECTION}`) document.getElementById(TICKETS_SECTION)?.scrollIntoView();
+    // Once per loaded event and sign-in, not on every change of the hash.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [event?.id, isAuthenticated]);
+  useEffect(() => {
+    if (draftSeatIds.length === 0 || !seatMap) return;
+    const free = seatMap.zones.flatMap((z) => z.seats).filter((s) => draftSeatIds.includes(s.id) && s.status === "AVAILABLE");
+    setSelectedSeats(new Map(free.map((s) => [s.id, s])));
+    setDraftSeatIds([]);
+  }, [draftSeatIds, seatMap]);
+
   const holdMutation = useMutation({
     // A free registration (0đ) is confirmed right away — there's nothing to pay.
     mutationFn: async (items: HoldCartItem[]) => {
@@ -125,7 +153,8 @@ export function EventDetailPage() {
   function submitHold() {
     setError(null);
     if (!isAuthenticated) {
-      navigate("/login", { state: { from: { pathname: `/events/${id}` } } });
+      saveTicketDraft(id, { quantities, seatIds: [...selectedSeats.keys()] });
+      navigate("/login", { state: { from: { pathname: `/events/${id}`, hash: `#${TICKETS_SECTION}` } } });
       return;
     }
     // A seat-map event can mix picked seats with standing-zone tickets (by quantity, via their ticket types).
@@ -143,7 +172,7 @@ export function EventDetailPage() {
   function joinWaitingRoom() {
     setJoinError(null);
     if (!isAuthenticated) {
-      navigate("/login", { state: { from: { pathname: `/events/${id}` } } });
+      navigate("/login", { state: { from: { pathname: `/events/${id}`, hash: `#${TICKETS_SECTION}` } } });
       return;
     }
     waitingRoom.join.mutate(undefined, {
@@ -376,7 +405,7 @@ export function EventDetailPage() {
           </section>
 
           {!isFreeEntry && (
-          <section id="thong-tin-ve" className="card mt-6 scroll-mt-32 p-6 sm:p-8">
+          <section id={TICKETS_SECTION} className="card mt-6 scroll-mt-32 p-6 sm:p-8">
             <h2 className="text-xl">{isSeatMap ? tr("Chọn ghế") : tr("Thông tin vé")}</h2>
             {event.maxTicketsPerAccount != null && (
               <p className="mt-1 text-sm text-ink-500">{tr("Mỗi tài khoản tối đa")}{" "}{event.maxTicketsPerAccount}{" "}{tr("vé cho sự kiện này.")}</p>
