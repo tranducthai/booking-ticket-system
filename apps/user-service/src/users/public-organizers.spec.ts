@@ -20,9 +20,23 @@ describe("UsersService.listPublicOrganizers (GET /organizers)", () => {
     expect(Object.keys(args.select).sort()).toEqual(["avatarUrl", "createdAt", "fullName", "id", "isOrganizerVerified", "organizerDescription"]);
   });
 
-  it("filters by name, case-insensitive", async () => {
-    await service.listPublicOrganizers({ q: "vnstage" });
-    expect(prisma.user.findMany.mock.calls[0][0].where.fullName).toEqual({ contains: "vnstage", mode: "insensitive" });
-    expect(prisma.user.count.mock.calls[0][0].where.fullName).toEqual({ contains: "vnstage", mode: "insensitive" });
+  it("searches by name through the accent-free index, best match first, still only listable organizers", async () => {
+    const vn = { ...rows[0], id: "o1" };
+    const sw = { ...rows[0], id: "o2", fullName: "SoundWave Concerts" };
+    prisma.$queryRaw = jest.fn(async () => [{ id: "o2" }, { id: "o1" }]);
+    prisma.user.findMany = jest.fn(async () => [vn, sw]);
+    const out = await service.listPublicOrganizers({ q: "Sóund" });
+    expect(out.data.map((o: { id: string }) => o.id)).toEqual(["o2", "o1"]); // the raw query's order
+    expect(out.total).toBe(2);
+    const sql = prisma.$queryRaw.mock.calls[0];
+    expect(sql.slice(1)).toContain("%sound%"); // folded, accents dropped
+    expect(prisma.user.findMany.mock.calls[0][0].where).toMatchObject({ role: "ORGANIZER", isOrganizerVerified: true, isLocked: false, id: { in: ["o2", "o1"] } });
+  });
+
+  it("a query with no letters or digits matches nothing", async () => {
+    prisma.$queryRaw = jest.fn();
+    prisma.user.findMany = jest.fn(async () => []);
+    expect((await service.listPublicOrganizers({ q: "!!" })).total).toBe(0);
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });

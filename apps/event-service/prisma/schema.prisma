@@ -139,9 +139,18 @@ model Event {
   lineup        EventArtist[]
   privateInfo   EventPrivateInfo?
 
+  // Search (EventsService.search keyword), maintained by the trigger in migration 20261217150000_event_search —
+  // the app never writes these. searchVector: weighted full-text (A title, B artists + organizer name,
+  // C venue/address/category, D description), accent-free, 'simple' config. searchText: accent-free
+  // title + artists + organizer name, for typo-tolerant trigram matching.
+  searchVector         Unsupported("tsvector")?
+  searchText           String?
+
   @@index([startTime])
   @@index([organizerId])
   @@index([status])
+  @@index([searchVector], type: Gin)
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin)
 }
 
 /**
@@ -200,9 +209,13 @@ model Artist {
   follows        ArtistFollow[]
   posts          ArtistPost[]
 
+  // Accent-free name for the artist search (migration 20261217150000_event_search keeps it in sync).
+  searchName     String?
+
   @@index([name])
   @@index([createdById])
   @@index([status])
+  @@index([searchName(ops: raw("gin_trgm_ops"))], type: Gin)
 }
 
 /**

@@ -1,10 +1,23 @@
 import { Type } from "class-transformer";
-import { IsDateString, IsInt, IsOptional, IsString, Min } from "class-validator";
+import { IsDateString, IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from "class-validator";
 
 export class SearchEventsDto {
+  /**
+   * Matched against the title, lineup artists, organizer name, venue/address, category and description —
+   * accents optional, the last word may be unfinished, small typos tolerated (EventsService.keywordMatches).
+   */
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   keyword?: string;
+
+  /**
+   * With a keyword: "relevance" = best matches first, one page only (no cursor) — for search-as-you-type.
+   * Default "date": soonest first with cursor pagination, the same as without a keyword.
+   */
+  @IsOptional()
+  @IsIn(["date", "relevance"])
+  sort?: "date" | "relevance";
 
   @IsOptional()
   @IsString()

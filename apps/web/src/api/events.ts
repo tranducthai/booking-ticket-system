@@ -22,7 +22,10 @@ export interface SearchEventsParams {
   location?: string;
   /** Province/city name as in lib/vnAdminUnits (e.g. "Thành phố Hà Nội"). */
   province?: string;
+  /** Title, artists, organizer, venue, category and description; accents optional, small typos tolerated. */
   keyword?: string;
+  /** With a keyword: "relevance" = best matches first, one page (search-as-you-type); default soonest first. */
+  sort?: "date" | "relevance";
   minPrice?: number;
   maxPrice?: number;
   startDateFrom?: string;
