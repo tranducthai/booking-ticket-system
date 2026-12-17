@@ -870,5 +870,7 @@
   "Nhập tên nhà tổ chức": "Enter an organizer name",
   "Không tìm thấy nghệ sĩ phù hợp": "No matching artists",
   "Không tìm thấy nhà tổ chức phù hợp": "No matching organizers",
-  "Thử tìm bằng tên khác.": "Try a different name."
+  "Thử tìm bằng tên khác.": "Try a different name.",
+  "Xem trước": "Scroll back",
+  "Xem tiếp": "Scroll forward"
 }
