@@ -65,11 +65,6 @@ export function EventsPage() {
     setParams(url);
   }
 
-  const title = useMemo(() => {
-    if (keyword) return tr("Kết quả cho \"{{keyword}}\"", { keyword: keyword });
-    if (activeCategory) return activeCategory.name;
-    return tr("Tất cả sự kiện");
-  }, [keyword, activeCategory]);
 
   function selectCategory(slug?: string) {
     const next = new URLSearchParams(params);
@@ -102,9 +97,10 @@ export function EventsPage() {
         <EventFilters value={filters} categories={categories ?? []} onApply={applyFilters} />
       </div>
 
-      <h2 className="mt-8 text-lg font-bold text-ink-700">{title}</h2>
+      {/* Only a keyword search gets a heading — the highlighted chip already says which category (or "Tất cả") is shown. */}
+      {keyword && <h2 className="mt-8 text-lg font-bold text-ink-700">{tr("Kết quả cho \"{{keyword}}\"", { keyword })}</h2>}
 
-      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className={`${keyword ? "mt-4" : "mt-8"} grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`}>
         {isLoading
           ? Array.from({ length: 8 }).map((_, i) => <EventCardSkeleton key={i} />)
           : data?.data.map((e) => (
