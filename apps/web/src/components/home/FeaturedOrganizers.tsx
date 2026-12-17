@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { PublicOrganizer } from "../../api/types";
 import { tr } from "../../i18n";
 import { SectionTitle } from "../ui/SectionTitle";
+import { ScrollRow } from "../ui/ScrollRow";
 
 /** "Nhà tổ chức" — the last homepage section, same avatar strip as FeaturedArtists; "Xem tất cả" opens the directory. */
 export function FeaturedOrganizers({ organizers }: { organizers: PublicOrganizer[] }) {
@@ -15,7 +16,8 @@ export function FeaturedOrganizers({ organizers }: { organizers: PublicOrganizer
           {tr("Xem tất cả")}
         </Link>
       </div>
-      <div className="flex gap-5 overflow-x-auto pb-2 [scrollbar-width:none]">
+      {/* Arrows on the middle of the avatars (80px on desktop). */}
+      <ScrollRow className="gap-5" arrowTop="top-10">
         {organizers.map((o) => (
           <Link key={o.id} to={`/organizers/${o.id}`} className="flex w-20 shrink-0 flex-col items-center gap-2 text-center sm:w-24">
             {o.avatarUrl ? (
@@ -28,7 +30,7 @@ export function FeaturedOrganizers({ organizers }: { organizers: PublicOrganizer
             <p className="line-clamp-2 text-xs font-semibold text-ink-800">{o.fullName}</p>
           </Link>
         ))}
-      </div>
+      </ScrollRow>
     </section>
   );
 }

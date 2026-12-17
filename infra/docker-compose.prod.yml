@@ -44,6 +44,20 @@ x-public-urls: &public-urls
 
 x-web-origins: &web-origins https://${DOMAIN},https://www.${DOMAIN},https://org.${DOMAIN},https://admin.${DOMAIN},https://checker.${DOMAIN}
 
+# Healthchecks for the app containers. scripts/deploy-server.sh starts each new version NEXT TO the old
+# container and only removes the old one once the new one reports healthy (same idea as the Swarm stack's
+# `order: start-first` in docs/spec/swarm/docker-stack.yml) — so a deploy never leaves a service down.
+# Backend: node (always in the image) hits /health/live. Web: busybox wget fetches index.html from nginx.
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  retries: 3
+  start_period: 60s
+
+x-web-health: &web-health
+  <<: *health
+  test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+
 x-web-args: &web-args
   VITE_NOTIFICATION_WS_URL: https://ws-notify.${DOMAIN}
   VITE_EVENT_WS_URL: https://ws-event.${DOMAIN}
@@ -67,6 +81,9 @@ services:
 
   user-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-user-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3001/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
     environment:
       <<: *public-urls
@@ -77,6 +94,9 @@ services:
 
   event-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-event-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3002/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
     environment:
       # Uploaded images go to this server's disk (apps/event-service/uploads,
@@ -89,10 +109,16 @@ services:
 
   booking-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-booking-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3003/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
 
   payment-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-payment-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3004/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
     environment:
       FRONTEND_URL: https://${DOMAIN}
@@ -106,10 +132,16 @@ services:
 
   ticket-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-ticket-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3005/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
 
   notification-service:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-notification-service:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3006/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
     environment:
       <<: *public-urls
@@ -122,6 +154,9 @@ services:
 
   api-gateway:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-api-gateway:${IMAGE_TAG:-latest}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
     ports: !reset []
     environment:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in infra/.env}
@@ -129,21 +164,25 @@ services:
 
   web:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web:${IMAGE_TAG:-latest}
+    healthcheck: *web-health
     ports: !reset []
     build:
       args: *web-args
   web-organization:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-organization:${IMAGE_TAG:-latest}
+    healthcheck: *web-health
     ports: !reset []
     build:
       args: *web-args
   web-admin:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-admin:${IMAGE_TAG:-latest}
+    healthcheck: *web-health
     ports: !reset []
     build:
       args: *web-args
   web-checker:
     image: ${IMAGE_PREFIX:-ghcr.io/tranducthai/booking-ticket-system}-web-checker:${IMAGE_TAG:-latest}
+    healthcheck: *web-health
     ports: !reset []
     build:
       args: *web-args
