@@ -31,7 +31,7 @@ export function ArtistsPage() {
         </div>
       ) : (
         <>
-          {/* Two columns of artist cards: avatar on the left, name + verified mark + bio beside it. */}
+          {/* Two columns of artist cards: avatar on the left, name + verified mark + bio beside it; the whole card opens the artist page. */}
           <div className="mt-8 grid gap-4 md:grid-cols-2">
             {data?.data.map((a) => (
               <Link
@@ -57,9 +57,6 @@ export function ArtistsPage() {
                     )}
                   </p>
                   <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-ink-500">{a.bio?.trim() || tr("Nghệ sĩ chưa cập nhật giới thiệu.")}</p>
-                  <span className="mt-3 inline-flex rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition-colors group-hover:bg-brand-100">
-                    {tr("Xem sự kiện")}
-                  </span>
                 </div>
               </Link>
             ))}

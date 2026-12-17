@@ -15,17 +15,18 @@ export default {
         "4.5": "1.125rem",
       },
       colors: {
+        // Teal, to sit on the mint page background (white text on 500 is 5:1).
         brand: {
-          50: "#EFF6FF",
-          100: "#DBEAFE",
-          200: "#BFDBFE",
-          300: "#93C5FD",
-          400: "#60A5FA",
-          500: "#2563EB", // primary
-          600: "#1D4ED8",
-          700: "#1E40AF",
-          800: "#1E3A8A",
-          900: "#172554",
+          50: "#ECFBF7",
+          100: "#D1F5EC",
+          200: "#A6EBDB",
+          300: "#6FD9C3",
+          400: "#2FBFA7",
+          500: "#0D7F72", // primary
+          600: "#0B6B61",
+          700: "#0A584F",
+          800: "#0B4740",
+          900: "#093A35",
         },
         ink: {
           50: "#F5F6FA",
@@ -56,7 +57,7 @@ export default {
       },
       boxShadow: {
         card: "0 1px 2px rgba(17,18,29,.04), 0 8px 24px -12px rgba(17,18,29,.16)",
-        pop: "0 4px 12px -2px rgba(37,99,235,.35)",
+        pop: "0 4px 12px -2px rgba(13,127,114,.35)",
       },
       // Tighter than Tailwind's defaults (md 6, lg 8, xl 12, 2xl 16, 3xl 24 px):
       // the whole UI's corners come from this scale, so it's tuned here once
