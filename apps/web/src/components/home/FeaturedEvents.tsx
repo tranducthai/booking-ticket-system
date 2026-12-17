@@ -5,6 +5,7 @@ import { eventsApi } from "../../api/events";
 import { formatDateTime } from "../../lib/format";
 import { tr } from "../../i18n";
 import { SectionTitle } from "../ui/SectionTitle";
+import { useAutoAdvance } from "../../hooks/useAutoAdvance";
 import { RowArrow } from "../ui/ScrollRow";
 
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
@@ -13,7 +14,7 @@ const DRAG_THRESHOLD = 6;
 /**
  * "Sự kiện nổi bật": what can be bought now or very soon — per category the newest sale that still has tickets, then
  * the sale opening soonest (event-service featured.ts) — as cover banners with a "Mới mở bán" / "Mở bán …" tag; two
- * side by side (one on a phone), moved by dragging, swiping, the arrows or the dots.
+ * side by side (one on a phone), moved by dragging, swiping, the arrows or the dots, and by itself one banner every 5 s.
  */
 export function FeaturedEvents() {
   const { data } = useQuery({ queryKey: ["events", "featured"], queryFn: eventsApi.featured, staleTime: 60_000 });
@@ -24,6 +25,20 @@ export function FeaturedEvents() {
   const [dragging, setDragging] = useState(false);
   const [page, setPage] = useState(0);
   const [pages, setPages] = useState(1);
+
+  // Every 5 s it moves on by one banner, back to the first after the last; paused while hovered, focused,
+  // dragged, in a background tab or with reduced motion (useAutoAdvance).
+  const autoplay = useAutoAdvance(
+    () => {
+      const el = scroller.current;
+      const first = el?.firstElementChild as HTMLElement | null;
+      if (!el || !first) return;
+      const end = el.scrollWidth - el.clientWidth;
+      const next = el.scrollLeft >= end - 4 ? 0 : Math.min(end, el.scrollLeft + first.offsetWidth + 12); // 12 = gap-3
+      el.scrollTo({ left: next, behavior: "smooth" });
+    },
+    { enabled: events.length > 1 && !dragging },
+  );
 
   if (events.length === 0) return null;
 
@@ -68,7 +83,7 @@ export function FeaturedEvents() {
       <div className="mb-5">
         <SectionTitle>{tr("Sự kiện nổi bật")}</SectionTitle>
       </div>
-      <div className="group/featured relative">
+      <div className="group/featured relative" {...autoplay}>
         <div
           ref={(el) => {
             (scroller as { current: HTMLDivElement | null }).current = el;
