@@ -6,6 +6,7 @@ import { NotificationBell } from "../notifications/NotificationBell";
 import { HeaderSearch } from "./HeaderSearch";
 import { tr } from "../../i18n";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { BrandLogo } from "../ui/BrandLogo";
 
 export function Header() {
   const { isAuthenticated, role, logout } = useAuth();
@@ -17,10 +18,8 @@ export function Header() {
   return (
     <header className="sticky top-0 z-30 border-b border-white/70 bg-white/70 shadow-[0_1px_12px_-6px_rgba(9,58,53,.25)] backdrop-blur-md">
       <div className="container-page flex h-[68px] items-center gap-3">
-        <Link to="/" className="flex shrink-0 items-center gap-2">
-          <span className="text-lg font-extrabold tracking-tight text-ink-900">
-            EventPass
-          </span>
+        <Link to="/" className="flex shrink-0 items-center">
+          <BrandLogo size={17} />
         </Link>
 
         <HeaderSearch />

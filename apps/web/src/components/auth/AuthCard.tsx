@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 
 import { AREA } from "../../lib/area";
 import { tr } from "../../i18n";
+import { BrandLogo } from "../ui/BrandLogo";
 
 // Each site speaks to its own kind of account: buyers hear about buying, organizers about running events.
 const PERKS_BY_AREA = {
@@ -24,16 +25,8 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-gold-400/20" />
 
-        <Link to="/" className="relative flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-brand-600">
-            <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden>
-              <path
-                d="M4 9a2.5 2.5 0 000 5v3a1.5 1.5 0 001.5 1.5h13A1.5 1.5 0 0020 16v-3a2.5 2.5 0 000-5V5.5A1.5 1.5 0 0018.5 4h-13A1.5 1.5 0 004 5.5V9Z"
-                fill="currentColor"
-              />
-            </svg>
-          </span>
-          <span className="text-xl font-extrabold">EventPass</span>
+        <Link to="/" className="relative flex items-center">
+          <BrandLogo size={20} tone="dark" />
         </Link>
 
         <div className="relative">
@@ -57,18 +50,8 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
 
       <main className="flex items-center justify-center px-6 py-12 sm:px-10">
         <div className="w-full max-w-[420px]">
-          <Link to="/" className="mb-8 flex items-center gap-2 lg:hidden">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-white">
-              <svg viewBox="0 0 24 24" fill="none" className="h-4.5 w-4.5" aria-hidden>
-                <path
-                  d="M4 9a2.5 2.5 0 000 5v3a1.5 1.5 0 001.5 1.5h13A1.5 1.5 0 0020 16v-3a2.5 2.5 0 000-5V5.5A1.5 1.5 0 0018.5 4h-13A1.5 1.5 0 004 5.5V9Z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
-            <span className="text-lg font-extrabold text-ink-900">
-              Event<span className="text-brand-500">Pass</span>
-            </span>
+          <Link to="/" className="mb-8 flex items-center lg:hidden">
+            <BrandLogo size={17} />
           </Link>
           <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
           {subtitle && <p className="mt-2 text-sm text-ink-500">{subtitle}</p>}

@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../auth/useProfile";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { tr } from "../../i18n";
+import { BrandLogo } from "../ui/BrandLogo";
 
 export interface ConsoleNavItem {
   to: string;
@@ -34,11 +35,8 @@ export function ConsoleShell({ homeTo, sections }: { homeTo: string; sections: C
   return (
     <div className="flex min-h-screen bg-ink-50">
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-gradient-to-b from-[#0b2559] to-[#133b8c] text-white lg:flex">
-        <Link to={homeTo} className="flex h-16 shrink-0 items-center gap-2 px-6">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-500 text-sm font-black">T</span>
-          <span className="text-lg font-extrabold">
-            Event<span className="text-brand-400">Pass</span>
-          </span>
+        <Link to={homeTo} className="flex h-16 shrink-0 items-center px-6">
+          <BrandLogo size={16} tone="dark" />
         </Link>
         <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
           {sections.map((section, i) => (
@@ -57,8 +55,8 @@ export function ConsoleShell({ homeTo, sections }: { homeTo: string; sections: C
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-ink-100 bg-white px-4 sm:px-6">
-          <Link to={homeTo} className="font-extrabold text-ink-900 lg:hidden">
-            Event<span className="text-brand-500">Pass</span>
+          <Link to={homeTo} className="lg:hidden">
+            <BrandLogo size={15} />
           </Link>
           <div className="ml-auto flex items-center gap-2">
             <NotificationBell />
