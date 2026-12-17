@@ -868,5 +868,10 @@
   "Nhà tổ chức": "主办方",
   "Chưa có nhà tổ chức nào được xác minh": "暂无已认证的主办方",
   "Nhà tổ chức chưa cập nhật giới thiệu.": "该主办方尚未填写简介。",
-  "Danh mục": "分类"
+  "Danh mục": "分类",
+  "Nhập tên nghệ sĩ": "输入艺人名称",
+  "Nhập tên nhà tổ chức": "输入主办方名称",
+  "Không tìm thấy nghệ sĩ phù hợp": "没有找到匹配的艺人",
+  "Không tìm thấy nhà tổ chức phù hợp": "没有找到匹配的主办方",
+  "Thử tìm bằng tên khác.": "请尝试其他名称。"
 }

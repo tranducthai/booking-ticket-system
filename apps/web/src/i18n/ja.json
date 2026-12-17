@@ -868,5 +868,10 @@
   "Nhà tổ chức": "主催者",
   "Chưa có nhà tổ chức nào được xác minh": "認証済みの主催者はまだいません",
   "Nhà tổ chức chưa cập nhật giới thiệu.": "この主催者はまだ紹介文を登録していません。",
-  "Danh mục": "カテゴリー"
+  "Danh mục": "カテゴリー",
+  "Nhập tên nghệ sĩ": "アーティスト名を入力",
+  "Nhập tên nhà tổ chức": "主催者名を入力",
+  "Không tìm thấy nghệ sĩ phù hợp": "一致するアーティストが見つかりません",
+  "Không tìm thấy nhà tổ chức phù hợp": "一致する主催者が見つかりません",
+  "Thử tìm bằng tên khác.": "別の名前で検索してみてください。"
 }
