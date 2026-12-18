@@ -13,8 +13,11 @@ type Item = EventBuyerOrder["items"][number];
 type CheckIn = "checked" | "waiting" | "void" | "issuing";
 type Row = { order: EventBuyerOrder; item: Item; ticket: Ticket | undefined; check: CheckIn; label: string };
 
-/** Booking's view of the ticket: canceled / refunded / resold kill it, whatever ticket-service still says. */
-const voidReason = (i: Item): string | null => (i.canceledAt ? "Đã hủy" : i.refundedAt ? "Đã hoàn tiền" : i.transferredAt ? "Đã bán lại" : null);
+/** Booking's view of the ticket, whatever ticket-service still says: a canceled ticket (a paid one is canceled only once its money was refunded) reads "Đã hủy". */
+const voidReason = (i: Item): string | null => (i.canceledAt || i.refundedAt ? "Đã hủy" : i.transferredAt ? "Đã bán lại" : null);
+
+/** Still valid, but its holder asked to cancel and get the money back — an admin hasn't decided yet. */
+const cancelRequested = (r: Row) => r.check !== "void" && !!r.item.refundRequestedAt;
 
 function checkStateOf(item: Item, ticket: Ticket | undefined): CheckIn {
   if (voidReason(item) || ticket?.status === "CANCELED") return "void";
@@ -24,10 +27,11 @@ function checkStateOf(item: Item, ticket: Ticket | undefined): CheckIn {
   return "waiting";
 }
 
-const FILTERS: { value: "all" | "checked" | "waiting"; label: string }[] = [
+const FILTERS: { value: "all" | "checked" | "waiting" | "requested"; label: string }[] = [
   { value: "all", label: "Tất cả vé" },
   { value: "checked", label: "Đã check-in" },
   { value: "waiting", label: "Chưa check-in" },
+  { value: "requested", label: "Đang yêu cầu hủy" },
 ];
 
 /** "A1B2C3D4" — enough of the ticket id to match it to the holder's ticket page. */
@@ -81,6 +85,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
     return rows.filter((r) => {
       if (filter === "checked" && r.check !== "checked") return false;
       if (filter === "waiting" && r.check !== "waiting" && r.check !== "issuing") return false;
+      if (filter === "requested" && !cancelRequested(r)) return false;
       if (!needle) return true;
       return [r.order.fullName, r.order.email, r.order.phone, r.order.orderId, r.label, ticketCode(r.ticket)].some((v) => v?.toLowerCase().includes(needle));
     });
@@ -91,7 +96,8 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
   const live = rows.filter((r) => r.check !== "void");
   const checked = live.filter((r) => r.check === "checked").length;
   const voided = rows.length - live.length;
-  const counts = { all: rows.length, checked, waiting: live.length - checked };
+  const requested = rows.filter(cancelRequested).length;
+  const counts = { all: rows.length, checked, waiting: live.length - checked, requested };
   const pct = live.length ? Math.round((checked / live.length) * 100) : 0;
 
   const exportCsv = () => {
@@ -105,7 +111,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
       r.order.orderId,
       csvDate(r.order.createdAt),
       ...(showMoney ? [r.item.price] : []),
-      voidReason(r.item) ?? (r.ticket?.status === "CANCELED" ? "Đã hủy" : r.check === "issuing" ? "Đang xuất vé" : "Hợp lệ"),
+      voidReason(r.item) ?? (r.ticket?.status === "CANCELED" ? "Đã hủy" : r.check === "issuing" ? "Đang xuất vé" : cancelRequested(r) ? "Hợp lệ · đang yêu cầu hủy" : "Hợp lệ"),
       r.ticket?.checkedInAt ? csvDate(r.ticket.checkedInAt) : "",
     ]);
     downloadCsv(`ve-da-mua-${event.id.slice(0, 8)}`, header, lines);
@@ -118,6 +124,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
           <h3 className="text-base font-bold text-ink-800">Danh sách vé đã mua</h3>
           <p className="mt-1 text-sm text-ink-500">
             {live.length} vé hợp lệ · <span className="font-semibold text-emerald-700">{checked} đã check-in</span> · {live.length - checked} chưa check-in
+            {requested > 0 && <span className="text-amber-700"> · {requested} đang yêu cầu hủy</span>}
             {voided > 0 && <span className="text-red-600"> · {voided} vé đã hủy</span>}
           </p>
         </div>
@@ -137,7 +144,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
 
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="segmented shrink-0">
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => f.value !== "requested" || requested > 0 || filter === "requested").map((f) => (
             <button key={f.value} type="button" onClick={() => setFilter(f.value)} className={clsx("segment", filter === f.value && "segment-active")} aria-pressed={filter === f.value}>
               {f.label} <span className="ml-1 tabular-nums text-ink-400">{counts[f.value]}</span>
             </button>
@@ -198,6 +205,17 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
                     ) : (
                       <span className="text-xs font-semibold text-red-600">{voidReason(r.item) ?? "Đã hủy"}</span>
                     )}
+                    {cancelRequested(r) && (
+                      <p className="mt-1">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800"
+                          title={`Gửi lúc ${formatDateTime(r.item.refundRequestedAt!)} · vé vẫn dùng được tới khi yêu cầu được duyệt`}
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden />
+                          Đang yêu cầu hủy
+                        </span>
+                      </p>
+                    )}
                   </td>
                 </tr>
               );
@@ -205,7 +223,13 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
             {filtered.length === 0 && (
               <tr>
                 <td colSpan={showMoney ? 6 : 5} className="px-3 py-8 text-center text-ink-500">
-                  {q.trim() ? "Không có vé nào khớp từ khóa" : filter === "checked" ? "Chưa có vé nào check-in" : "Không còn vé nào chưa check-in"}
+                  {q.trim()
+                    ? "Không có vé nào khớp từ khóa"
+                    : filter === "checked"
+                      ? "Chưa có vé nào check-in"
+                      : filter === "requested"
+                        ? "Không có vé nào đang yêu cầu hủy"
+                        : "Không còn vé nào chưa check-in"}
                 </td>
               </tr>
             )}

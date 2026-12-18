@@ -575,5 +575,7 @@ export interface EventBuyerOrder {
     canceledAt: string | null;
     refundedAt: string | null;
     transferredAt: string | null;
+    /** The holder asked to cancel this ticket and an admin hasn't decided yet — the ticket is still valid. */
+    refundRequestedAt: string | null;
   }>;
 }

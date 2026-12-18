@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { EXCHANGES, OrderCanceledPayload, ROUTING_KEYS } from "@booking-ticket-system/event-contracts";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { vnd } from "../activity-log/format";
-import { Prisma, OrderKind, OrderStatus } from "../generated/prisma";
+import { Prisma, OrderKind, OrderStatus, RefundRequestStatus } from "../generated/prisma";
 import { Role } from "../auth/role";
 import { EventServiceClient } from "../event-client/event-service.client";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
@@ -47,6 +47,12 @@ export class OrdersService {
       orderBy: { createdAt: "desc" },
     });
     const contacts = await this.users.contacts([...new Set(orders.map((o) => o.userId))]);
+    // Tickets whose holder asked to cancel and is waiting for an admin (refund-requests.service.ts) — still valid.
+    const pendingRefunds = await this.prisma.refundRequest.findMany({
+      where: { eventId, status: RefundRequestStatus.PENDING },
+      select: { orderItemId: true, createdAt: true },
+    });
+    const refundRequestedAt = new Map(pendingRefunds.map((r) => [r.orderItemId, r.createdAt]));
     return orders.map((o) => {
       const c = contacts.get(o.userId);
       return {
@@ -68,6 +74,7 @@ export class OrdersService {
           canceledAt: i.canceledAt,
           refundedAt: i.refundedAt,
           transferredAt: i.transferredAt,
+          refundRequestedAt: refundRequestedAt.get(i.id) ?? null,
         })),
       };
     });
