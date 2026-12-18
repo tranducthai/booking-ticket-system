@@ -1,5 +1,6 @@
 import { ConflictException, UnauthorizedException } from "@nestjs/common";
 import * as bcrypt from "bcrypt";
+import { createHash } from "crypto";
 import { PiiCipher } from "../crypto/pii-cipher";
 import { AuthService } from "./auth.service";
 import { OAuthLoginError } from "./oauth/oauth-errors";
@@ -144,6 +145,23 @@ describe("AuthService", () => {
   });
 
   describe("exchangeOAuthCode", () => {
+    it("ties a mobile app's code to the verifier it was started with", async () => {
+      const verifier = "v".repeat(43);
+      const challenge = createHash("sha256").update(verifier).digest("base64url");
+      prisma.oAuthLoginCode.create.mockResolvedValue({});
+      const code = await service.createOAuthLoginCode("u1", "google", challenge);
+      const stored = prisma.oAuthLoginCode.create.mock.calls[0][0].data.codeHash;
+      prisma.oAuthLoginCode.findUnique.mockResolvedValue(null);
+
+      const lookedUp = async (v?: string) => {
+        await expect(service.exchangeOAuthCode(code, v)).rejects.toBeInstanceOf(UnauthorizedException);
+        return prisma.oAuthLoginCode.findUnique.mock.lastCall![0].where.codeHash;
+      };
+      expect(await lookedUp(verifier)).toBe(stored);
+      expect(await lookedUp("x".repeat(43))).not.toBe(stored);
+      expect(await lookedUp()).not.toBe(stored);
+    });
+
     const user = { id: "u1", email: "a@test.com", fullName: "A", role: "CUSTOMER", isLocked: false };
 
     it("burns the code and starts a session with the provider as method", async () => {

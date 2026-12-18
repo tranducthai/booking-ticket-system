@@ -50,6 +50,9 @@ export const authApi = {
   /** Supabase-brokered Google sign-in: trade the Supabase access token (URL fragment) for this system's own session. */
   supabaseLogin: (accessToken: string, state: string) =>
     axios.post<AuthResponse>(`${baseURL}/user/auth/oauth/supabase`, { accessToken, state }, { withCredentials: true }).then((r) => r.data),
+  /** The same for a sign-in the mobile app started: answers a one-time code for the app instead of a session. */
+  supabaseAppCode: (accessToken: string, state: string) =>
+    axios.post<{ code: string }>(`${baseURL}/user/auth/oauth/supabase/app`, { accessToken, state }, { withCredentials: true }).then((r) => r.data),
 
   /** Always resolves the same way whether or not the email has an account. */
   forgotPassword: (email: string) => api.post<{ ok: true }>("/user/auth/forgot-password", { email }).then((r) => r.data),

@@ -17,11 +17,15 @@ import { tr } from "../i18n";
  * Supabase-brokered Google sign-in (user-service SupabaseAuthService) lands
  * here instead with ?s=<state> and #access_token=... (or #error=...), which
  * POST /user/auth/oauth/supabase trades for the same AuthResponse.
+ *
+ * With &app=1 the sign-in was started by the mobile app in a browser tab: the token becomes a one-time code that is
+ * handed back to the app (eventpass://oauth?code=…), and nobody is signed in on this site.
  */
 export function OAuthCallbackPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  const [appUrl, setAppUrl] = useState<string | null>(null);
   const ran = useRef(false);
 
   useEffect(() => {
@@ -37,6 +41,22 @@ export function OAuthCallbackPage() {
     if (state) {
       const providerError = fragment.get("error") ?? params.get("error");
       const accessToken = fragment.get("access_token");
+      if (params.get("app")) {
+        const backToApp = (query: string) => {
+          const url = `eventpass://oauth?${query}`;
+          setAppUrl(url); // some browsers only follow an app link when it is tapped
+          window.location.href = url;
+        };
+        if (providerError || !accessToken) return backToApp(`loi=${providerError === "access_denied" ? "oauth_huy" : "oauth"}`);
+        authApi
+          .supabaseAppCode(accessToken, state)
+          .then(({ code }) => backToApp(`code=${code}`))
+          .catch((err) => {
+            const reason = apiErrorMessage(err, "oauth");
+            backToApp(`loi=${/^oauth[a-z_]*$/.test(reason) ? reason : "oauth"}`);
+          });
+        return;
+      }
       if (providerError || !accessToken) {
         navigate(`/login?loi=${providerError === "access_denied" ? "oauth_huy" : "oauth"}`, { replace: true });
         return;
@@ -67,6 +87,16 @@ export function OAuthCallbackPage() {
       })
       .catch((err) => setError(apiErrorMessage(err, tr("Không thể hoàn tất đăng nhập — vui lòng thử lại."))));
   }, [params, navigate]);
+
+  if (appUrl) {
+    return (
+      <div className="container-page flex min-h-[60vh] flex-col items-center justify-center text-center">
+        <a href={appUrl} className="btn-primary">
+          {tr("Quay lại ứng dụng EventPass")}
+        </a>
+      </div>
+    );
+  }
 
   if (error) {
     return (

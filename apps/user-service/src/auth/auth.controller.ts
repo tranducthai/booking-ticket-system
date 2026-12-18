@@ -79,7 +79,7 @@ export class AuthController {
   @Post("oauth/exchange")
   @HttpCode(HttpStatus.OK)
   oauthExchange(@Body() dto: OAuthExchangeDto) {
-    return this.authService.exchangeOAuthCode(dto.code);
+    return this.authService.exchangeOAuthCode(dto.code, dto.verifier);
   }
 
   /** Always 200 { ok: true } — never reveals whether the email has an account. */

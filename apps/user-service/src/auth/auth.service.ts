@@ -268,18 +268,23 @@ export class AuthService {
   }
 
   /** Only the SHA-256 is stored — the plaintext code exists only in the redirect URL. */
-  async createOAuthLoginCode(userId: string, provider: "google"): Promise<string> {
+  /**
+   * With `challenge` (mobile app) the code only works together with the matching verifier: the code travels through
+   * a custom URL scheme, which another app on the phone could also have registered.
+   */
+  async createOAuthLoginCode(userId: string, provider: "google", challenge?: string): Promise<string> {
     const code = randomBytes(32).toString("hex");
     await this.prisma.oAuthLoginCode.create({
-      data: { userId, codeHash: sha256(code), method: provider, expiresAt: new Date(Date.now() + OAUTH_CODE_TTL_MS) },
+      data: { userId, codeHash: sha256(challenge ? `${code}.${challenge}` : code), method: provider, expiresAt: new Date(Date.now() + OAUTH_CODE_TTL_MS) },
     });
     return code;
   }
 
   /** POST /auth/oauth/exchange — burns the code (single use, even under a race) and starts the session. */
-  async exchangeOAuthCode(code: string) {
+  async exchangeOAuthCode(code: string, verifier?: string) {
     const invalid = () => new UnauthorizedException("Mã đăng nhập không hợp lệ hoặc đã hết hạn — vui lòng thử lại.");
-    const row = await this.prisma.oAuthLoginCode.findUnique({ where: { codeHash: sha256(code) }, include: { user: true } });
+    const codeHash = sha256(verifier ? `${code}.${createHash("sha256").update(verifier).digest("base64url")}` : code);
+    const row = await this.prisma.oAuthLoginCode.findUnique({ where: { codeHash }, include: { user: true } });
     if (!row || row.usedAt || row.expiresAt <= new Date()) throw invalid();
     const burned = await this.prisma.oAuthLoginCode.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: new Date() } });
     if (burned.count === 0) throw invalid();
