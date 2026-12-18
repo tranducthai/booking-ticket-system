@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from "crypto";
 import type { Request, Response } from "express";
 
 const COOKIE = "tb_oauth_state";
+const APP_COOKIE = "tb_oauth_app";
 const MAX_AGE_MS = 10 * 60_000;
 
 /**
@@ -33,7 +34,27 @@ export function consumeOAuthState(req: Request, res: Response, provider: string,
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// No cookie-parser in this service — this is the only cookie it ever reads.
+/**
+ * Marks a sign-in started by the mobile app, and keeps the app's PKCE-style challenge until the provider comes
+ * back: the result then goes to the app instead of the website. `null` forgets an earlier, abandoned app attempt.
+ */
+export function setAppChallenge(res: Response, challenge: string | null, secure: boolean): void {
+  const options = { httpOnly: true, sameSite: "lax" as const, secure, path: "/" };
+  if (challenge) res.cookie(APP_COOKIE, challenge, { ...options, maxAge: MAX_AGE_MS });
+  else res.clearCookie(APP_COOKIE, options);
+}
+
+/** Single use, like the state. */
+export function consumeAppChallenge(req: Request, res: Response, secure: boolean): string | undefined {
+  const challenge = readCookie(req, APP_COOKIE);
+  setAppChallenge(res, null, secure);
+  return isAppChallenge(challenge) ? challenge : undefined;
+}
+
+/** base64url(SHA-256(verifier)) is always 43 characters. */
+export const isAppChallenge = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{43}$/.test(v);
+
+// No cookie-parser in this service — these are the only cookies it ever reads.
 function readCookie(req: Request, name: string): string | undefined {
   for (const part of (req.headers.cookie ?? "").split(";")) {
     const eq = part.indexOf("=");

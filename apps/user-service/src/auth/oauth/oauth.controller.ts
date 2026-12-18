@@ -1,17 +1,20 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Query, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import type { Request, Response } from "express";
 import { AuthService } from "../auth.service";
 import { SupabaseLoginDto } from "../dto/supabase-login.dto";
 import { GoogleOAuthService } from "./google-oauth.service";
 import { OAuthErrorCode, OAuthLoginError } from "./oauth-errors";
-import { consumeOAuthState, issueOAuthState } from "./oauth-state";
+import { consumeAppChallenge, consumeOAuthState, isAppChallenge, issueOAuthState, setAppChallenge } from "./oauth-state";
 import { SupabaseAuthService } from "./supabase-auth.service";
 
 type Provider = "google";
 
 /** Own state-cookie namespace, so a direct-Google state can't be replayed on the Supabase leg or vice versa. */
 const SUPABASE_STATE = "google-supabase";
+
+/** Where the mobile app (repo eventpass_app) waits for the result of a sign-in. */
+const APP_CALLBACK = "eventpass://oauth";
 
 interface ProviderClient {
   isConfigured(): boolean;
@@ -51,6 +54,7 @@ export class OAuthController {
    */
   @Get("google")
   googleRedirect(@Query("return_to") returnTo: string | undefined, @Res() res: Response) {
+    setAppChallenge(res, null, this.secure());
     if (this.supabase.isConfigured()) {
       const state = issueOAuthState(res, SUPABASE_STATE, this.frontendUrl().startsWith("https://"));
       const callback = `${this.returnOrigin(returnTo)}/oauth/callback?s=${state}`;
@@ -58,6 +62,53 @@ export class OAuthController {
       return;
     }
     this.redirectToProvider(res, "google");
+  }
+
+  /** The mobile app asks before showing its Google button, so an app newer than the server never offers a dead one. */
+  @Get("google/app/status")
+  googleAppStatus() {
+    return { enabled: this.supabase.isConfigured() || this.google.isConfigured() };
+  }
+
+  /**
+   * Google sign-in of the mobile app, opened in a browser tab. Same flow as the website's, but it ends at
+   * eventpass://oauth?code=… (or ?loi=…). `challenge` = base64url(SHA-256(verifier)); the app proves it holds the
+   * verifier when it redeems the code at POST /auth/oauth/exchange.
+   */
+  @Get("google/app")
+  googleAppRedirect(@Query("challenge") challenge: string | undefined, @Res() res: Response) {
+    if (!isAppChallenge(challenge)) throw new BadRequestException("challenge không hợp lệ");
+    if (this.supabase.isConfigured()) {
+      const state = issueOAuthState(res, SUPABASE_STATE, this.secure());
+      setAppChallenge(res, challenge, this.secure());
+      res.redirect(this.supabase.buildAuthorizeUrl(`${this.frontendUrl()}/oauth/callback?s=${state}&app=1`));
+      return;
+    }
+    if (!this.google.isConfigured()) {
+      res.redirect(303, `${APP_CALLBACK}?loi=oauth_chua_cau_hinh`);
+      return;
+    }
+    setAppChallenge(res, challenge, this.secure());
+    this.redirectToProvider(res, "google");
+  }
+
+  /** apps/web's /oauth/callback?app=1: the Supabase token becomes a one-time code for the app, not a session here. */
+  @Post("oauth/supabase/app")
+  @HttpCode(HttpStatus.OK)
+  async supabaseAppCode(@Body() dto: SupabaseLoginDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const challenge = consumeAppChallenge(req, res, this.secure());
+    if (!consumeOAuthState(req, res, SUPABASE_STATE, dto.state, this.secure()) || !challenge) {
+      this.logger.warn("Supabase OAuth app login rejected: state or challenge missing or mismatched");
+      throw new UnauthorizedException("oauth_state");
+    }
+    try {
+      const profile = await this.supabase.verify(dto.accessToken);
+      const user = await this.authService.resolveOAuthUser("google", profile);
+      return { code: await this.authService.createOAuthLoginCode(user.id, "google", challenge) };
+    } catch (err) {
+      this.logger.warn(`Supabase OAuth app login failed: ${(err as Error).message}`);
+      throw new UnauthorizedException(err instanceof OAuthLoginError ? err.code : "oauth");
+    }
   }
 
   /**
@@ -106,12 +157,16 @@ export class OAuthController {
     return allowed.includes(wanted) ? wanted : this.frontendUrl();
   }
 
+  private secure(): boolean {
+    return this.frontendUrl().startsWith("https://");
+  }
+
   private frontendUrl(): string {
     return (this.config.get<string>("FRONTEND_URL") ?? "http://localhost:3000").replace(/\/+$/, "");
   }
 
-  private fail(res: Response, code: OAuthErrorCode): void {
-    res.redirect(303, `${this.frontendUrl()}/login?loi=${code}`);
+  private fail(res: Response, code: OAuthErrorCode, toApp = false): void {
+    res.redirect(303, `${toApp ? APP_CALLBACK : `${this.frontendUrl()}/login`}?loi=${code}`);
   }
 
   private redirectToProvider(res: Response, provider: Provider): void {
@@ -134,23 +189,24 @@ export class OAuthController {
     query: { code?: string; state?: string; error?: string },
   ): Promise<void> {
     const client = this.client(provider);
+    const challenge = consumeAppChallenge(req, res, this.secure());
     if (!consumeOAuthState(req, res, provider, query.state, client.usesHttps())) {
       this.logger.warn(`${provider} OAuth callback rejected: state missing or mismatched`);
-      this.fail(res, "oauth_state");
+      this.fail(res, "oauth_state", !!challenge);
       return;
     }
     if (query.error || !query.code) {
-      this.fail(res, query.error === "access_denied" ? "oauth_huy" : "oauth");
+      this.fail(res, query.error === "access_denied" ? "oauth_huy" : "oauth", !!challenge);
       return;
     }
     try {
       const profile = await client.exchange(query.code);
       const user = await this.authService.resolveOAuthUser(provider, profile);
-      const loginCode = await this.authService.createOAuthLoginCode(user.id, provider);
-      res.redirect(303, `${this.frontendUrl()}/oauth/callback?code=${loginCode}`);
+      const loginCode = await this.authService.createOAuthLoginCode(user.id, provider, challenge);
+      res.redirect(303, `${challenge ? APP_CALLBACK : `${this.frontendUrl()}/oauth/callback`}?code=${loginCode}`);
     } catch (err) {
       this.logger.warn(`${provider} OAuth callback failed: ${(err as Error).message}`);
-      this.fail(res, err instanceof OAuthLoginError ? err.code : "oauth");
+      this.fail(res, err instanceof OAuthLoginError ? err.code : "oauth", !!challenge);
     }
   }
 }
