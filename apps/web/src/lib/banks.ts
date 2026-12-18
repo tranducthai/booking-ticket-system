@@ -1,6 +1,6 @@
 /**
  * Vietnamese banks a refund can be sent to — code = the VietQR short name (also the logo's file name on
- * api.vietqr.io), bin = the bank's NAPAS BIN, used to build the VietQR transfer code on the admin refunds page.
+ * api.vietqr.io), bin = the bank's NAPAS BIN.
  */
 export interface Bank {
   code: string;
@@ -42,9 +42,3 @@ export const bankByCode = (code: string) => BANKS.find((b) => b.code === code);
 
 /** The bank's logo as VietQR serves it. */
 export const bankLogoUrl = (code: string) => `https://api.vietqr.io/img/${encodeURIComponent(code)}.png`;
-
-/** A VietQR transfer code for the admin to scan: bank, account, amount and the transfer note already filled in. */
-export function vietQrImageUrl(bank: Bank, accountNumber: string, amount: number, note: string, accountName: string): string {
-  const params = new URLSearchParams({ amount: String(Math.round(amount)), addInfo: note, accountName });
-  return `https://img.vietqr.io/image/${bank.bin}-${encodeURIComponent(accountNumber)}-compact.png?${params.toString()}`;
-}
