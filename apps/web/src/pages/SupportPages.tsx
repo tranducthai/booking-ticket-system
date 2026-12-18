@@ -42,8 +42,8 @@ const faqs = (): { q: string; a: ReactNode }[] => [
     q: tr("Tôi có thể hoàn vé không?"),
     a: (
       <>
-        {tr("Không — vé đã mua không được hoàn tiền. Nếu không đi được, bạn có thể hủy vé tại mục")}{" "}
-        <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">{tr("Vé của tôi")}</Link>{" "}{tr("(không hoàn tiền; suất vé được trả lại để người khác mua).")}
+        {tr("Có — bạn gửi yêu cầu hủy vé tại mục")}{" "}
+        <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">{tr("Vé của tôi")}</Link>{" "}{tr("đến 3 ngày trước suất diễn. Sau khi yêu cầu được duyệt, bạn được hoàn đủ tiền vé vào tài khoản ngân hàng đã cung cấp.")}
       </>
     ),
   },
@@ -52,7 +52,7 @@ const faqs = (): { q: string; a: ReactNode }[] => [
     a: (
       <>
         {tr("Không. EventPass không hỗ trợ bán lại hay chuyển nhượng vé. Nếu không đi được, bạn có thể hủy vé tại mục")}{" "}
-        <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">{tr("Vé của tôi")}</Link>{" "}{tr("(không hoàn tiền) để suất vé được trả lại cho người khác mua.")}
+        <Link to="/my-tickets" className="font-semibold text-brand-600 hover:underline">{tr("Vé của tôi")}</Link>{" "}{tr("(hoàn đủ tiền vé, đến 3 ngày trước suất diễn) để suất vé được trả lại cho người khác mua.")}
       </>
     ),
   },

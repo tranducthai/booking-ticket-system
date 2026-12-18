@@ -97,6 +97,47 @@ model OrderItem {
   @@index([orderId])
 }
 
+enum RefundRequestStatus {
+  PENDING // waiting for an admin; the ticket stays usable meanwhile
+  APPROVED // the admin transferred the money and approved: the ticket is canceled
+  REJECTED // the ticket stays as it was; rejectReason says why
+  WITHDRAWN // the buyer took the request back before a decision
+}
+
+/**
+ * A buyer asks to cancel one ticket and get its money back (refund-requests.service.ts). Refunds are paid by hand: an
+ * admin transfers the full amount paid for the ticket to the bank account given here, then approves. Allowed until
+ * REFUND_REQUEST_DEADLINE_DAYS before the ticket's performance. At most one PENDING request per ticket (partial unique
+ * index in the migration).
+ */
+model RefundRequest {
+  id                  String              @id @default(uuid())
+  ticketId            String // ID-only reference into ticket-service
+  orderId             String
+  orderItemId         String
+  eventId             String // ID-only reference into event-service
+  userId              String // ID-only reference into user-service — the ticket's holder
+  amount              Decimal             @db.Decimal(12, 2) // what the buyer paid for this ticket (order discounts shared out)
+  ticketLabel         String // "Khu A · Ghế C12" / the ticket type's name, at request time
+  performanceStartsAt DateTime // the ticket's showtime (or the event's start) — the deadline is counted back from it
+  reason              String
+  reasonNote          String?
+  bankCode            String // VietQR short name, e.g. "VCB"
+  bankName            String
+  accountNumber       String
+  accountName         String
+  status              RefundRequestStatus @default(PENDING)
+  rejectReason        String?
+  decidedBy           String? // admin userId
+  decidedAt           DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([ticketId])
+  @@index([userId])
+}
+
 /**
  * Pulled forward from Phase 8c (docs/spec/12-resilience-and-failure-design.md) —
  * RabbitMQ only guarantees at-least-once delivery, so every consumer here

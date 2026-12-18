@@ -486,7 +486,9 @@ export type NotificationType =
   | "EVENT_APPROVED"
   | "EVENT_REJECTED"
   | "EVENT_CANCELED"
-  | "EVENT_POSTPONED";
+  | "EVENT_POSTPONED"
+  | "REFUND_APPROVED"
+  | "REFUND_REJECTED";
 
 /** `data` shape varies by type — always at least one of these, set by the notification-service consumer that created it (see apps/notification-service/src/notifications/*, src/inbox/inbox.service.ts). */
 export interface NotificationData {

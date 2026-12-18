@@ -19,6 +19,8 @@ function targetPath(n: AppNotification): string | null {
       return n.data?.eventId ? `/events/${n.data.eventId}` : null;
     case "ORDER_PAID":
     case "TICKET_ISSUED":
+    case "REFUND_APPROVED":
+    case "REFUND_REJECTED":
       return n.data?.orderId ? `/orders/${n.data.orderId}` : null;
     default:
       return null;

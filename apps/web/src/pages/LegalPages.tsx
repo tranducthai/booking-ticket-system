@@ -5,7 +5,7 @@ import { Trans } from "react-i18next";
 import { tr } from "../i18n";
 
 // Bản nháp cho đồ án — cần người có chuyên môn pháp lý rà soát trước khi dùng thật.
-const CANCEL_POLICY_UPDATED = "26/11/2026";
+const CANCEL_POLICY_UPDATED = "18/12/2026";
 /** Terms and privacy policy, rewritten after Ticketbox's 2023 customer terms and privacy policy, fitted to this system. */
 const TERMS_PRIVACY_UPDATED = "14/12/2026";
 
@@ -64,30 +64,38 @@ export function CancelPolicyPage() {
     <LegalPage
       title={tr("Chính sách hủy vé")}
       updated={CANCEL_POLICY_UPDATED}
-      intro={tr("Bạn có thể tự hủy vé chưa sử dụng và thẻ thành viên ngay trên EventPass. Trang này giải thích khi nào được hủy, điều gì xảy ra sau khi hủy và vì sao những gì đã hủy không được hoàn tiền.")}
+      intro={tr("Bạn có thể yêu cầu hủy vé chưa sử dụng và được hoàn đủ tiền vé, hoặc tự hủy thẻ thành viên ngay trên EventPass. Trang này giải thích khi nào được hủy, cách hoàn tiền và điều gì xảy ra sau khi hủy.")}
     >
       <Clause title={tr("1. Vé nào được hủy")}>
         <List
           items={[
-            tr("Vé đang có hiệu lực, chưa check-in, của sự kiện chưa kết thúc."),
+            tr("Vé đang có hiệu lực, chưa check-in, và còn ít nhất 3 ngày trước giờ bắt đầu suất diễn của vé. Với sự kiện nhiều suất, hạn hủy tính theo suất ghi trên vé."),
             tr("Chỉ chủ sở hữu vé mới hủy được vé của mình. Mỗi vé trong một đơn được hủy riêng lẻ; các vé còn lại trong đơn vẫn giữ nguyên hiệu lực."),
+            tr("Sau hạn hủy, nút Hủy vé chuyển thành Đã quá hạn hủy vé và vé không hủy được nữa."),
           ]}
         />
       </Clause>
 
-      <Clause title={tr("2. Không hoàn tiền")}>
-        <p>
-          <Trans
-            i18nKey="Hủy vé <b>không được hoàn tiền</b>, kể cả một phần. Số tiền đã thanh toán cho đơn hàng được giữ nguyên."
-            components={{ b: <strong className="text-ink-800" /> }}
-          />
-        </p>
+      <Clause title={tr("2. Yêu cầu hủy vé và hoàn tiền")}>
+        <List
+          items={[
+            <Trans
+              key="full"
+              i18nKey="Vé đã thanh toán được <b>hoàn đủ số tiền bạn đã trả cho vé đó</b>, không trừ phí. Nếu đơn có mã giảm giá, số tiền hoàn là phần giá đã giảm của vé."
+              components={{ b: <strong className="text-ink-800" /> }}
+            />,
+            tr("Bạn gửi yêu cầu hủy vé tại mục Vé của tôi, kèm lý do và tài khoản ngân hàng nhận tiền."),
+            tr("Chúng tôi xem xét yêu cầu trong vài ngày. Khi duyệt, tiền được chuyển khoản vào tài khoản bạn đã cung cấp và bạn nhận email xác nhận. Khi từ chối, bạn nhận email kèm lý do."),
+            tr("Trong lúc chờ duyệt, vé vẫn dùng bình thường. Bạn có thể rút yêu cầu để giữ vé bất cứ lúc nào trước khi được duyệt."),
+            tr("Vé miễn phí được hủy ngay, không cần gửi yêu cầu."),
+          ]}
+        />
       </Clause>
 
       <Clause title={tr("3. Sau khi hủy")}>
         <List
           items={[
-            tr("Vé bị vô hiệu ngay lập tức: mã QR không còn dùng được để vào cửa, kể cả bản đã chụp màn hình hay in ra."),
+            tr("Vé bị vô hiệu khi yêu cầu được duyệt (vé miễn phí: ngay khi hủy): mã QR không còn dùng được để vào cửa, kể cả bản đã chụp màn hình hay in ra."),
             tr("Ghế hoặc suất vé được trả lại để người khác có thể mua."),
             tr("Vé đã hủy không còn tính vào giới hạn số vé mỗi tài khoản, nên bạn có thể mua vé khác nếu sự kiện còn bán."),
             tr("Việc hủy không thể hoàn tác. Vé đã hủy được chuyển sang tab Đã hủy trong mục Vé của tôi."),
@@ -431,7 +439,7 @@ export function TermsPage() {
             tr("Chúng tôi chỉ bảo đảm tính hợp lệ của vé mua trực tiếp trên EventPass và không chịu trách nhiệm với vé mua từ nguồn khác, như cá nhân môi giới hay đại lý không được ủy quyền."),
             tr("Không được dùng vé mua trên EventPass cho mục đích quảng cáo, khuyến mãi, bốc thăm trúng thưởng hay giải thưởng cuộc thi khi chưa được EventPass đồng ý bằng văn bản."),
             <>
-              {tr("Bạn có thể tự hủy vé chưa sử dụng tại mục Vé của tôi. Vé đã mua và vé bị hủy không được hoàn tiền; chi tiết xem")}{" "}
+              {tr("Bạn có thể yêu cầu hủy vé chưa sử dụng tại mục Vé của tôi, đến 3 ngày trước suất diễn, và được hoàn đủ tiền vé sau khi yêu cầu được duyệt; chi tiết xem")}{" "}
               <Link to="/cancel-policy" className={link}>
                 {tr("Chính sách hủy vé")}
               </Link>

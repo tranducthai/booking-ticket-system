@@ -14,6 +14,7 @@ import { AdminReportsPage } from "./pages/admin/AdminReportsPage";
 import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
 import { AdminEventsPage } from "./pages/admin/AdminEventsPage";
 import { AdminPartnersPage } from "./pages/admin/AdminPartnersPage";
+import { AdminRefundsPage } from "./pages/admin/AdminRefundsPage";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
 import { ArtistDetailPage } from "./pages/ArtistDetailPage";
 import { ArtistsPage } from "./pages/ArtistsPage";
@@ -163,6 +164,7 @@ export default function App() {
         <Route path="events/:id/setup" element={<EventWizardPage asAdmin />} />
         <Route path="events/:id" element={<OrganizerEventDetailPage asAdmin />} />
         <Route path="approvals" element={<AdminEventsApprovalPage />} />
+        <Route path="refunds" element={<AdminRefundsPage />} />
         <Route path="partners" element={<AdminPartnersPage />} />
         <Route path="users" element={<AdminUsersPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
