@@ -24,12 +24,14 @@ export class MediaController {
   @Get("files/:kind/:userId/:file")
   file(@Param("kind") kind: string, @Param("userId") userId: string, @Param("file") file: string, @Res() res: Response) {
     const root = this.media.readRoot;
+    // A miss must never be stored: a browser or Cloudflare that caches the 404 (e.g. requested while
+    // the upload was still being written, or mid-deploy) keeps showing a broken image after the file exists.
+    res.setHeader("Cache-Control", "no-store");
     if (!root || !(MEDIA_KINDS as readonly string[]).includes(kind) || !/^[A-Za-z0-9-]{1,64}$/.test(userId) || !/^[0-9a-f-]{36}\.(jpg|png|webp|gif)$/.test(file)) {
       throw new NotFoundException();
     }
-    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-    res.sendFile(join(root, kind, userId, file), (err) => {
-      if (err && !res.headersSent) res.status(404).end();
+    res.sendFile(join(root, kind, userId, file), { headers: { "Cache-Control": "public, max-age=31536000, immutable" } }, (err) => {
+      if (err && !res.headersSent) res.status(404).setHeader("Cache-Control", "no-store").end();
     });
   }
 
