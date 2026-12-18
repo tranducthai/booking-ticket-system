@@ -13,8 +13,8 @@ type Item = EventBuyerOrder["items"][number];
 type CheckIn = "checked" | "waiting" | "void" | "issuing";
 type Row = { order: EventBuyerOrder; item: Item; ticket: Ticket | undefined; check: CheckIn; label: string };
 
-/** Booking's view of the ticket: canceled / refunded / resold kill it, whatever ticket-service still says. */
-const voidReason = (i: Item): string | null => (i.refundedAt ? "Đã hoàn tiền" : i.canceledAt ? "Đã hủy" : i.transferredAt ? "Đã bán lại" : null);
+/** Booking's view of the ticket, whatever ticket-service still says: a canceled ticket (a paid one is canceled only once its money was refunded) reads "Đã hủy". */
+const voidReason = (i: Item): string | null => (i.canceledAt || i.refundedAt ? "Đã hủy" : i.transferredAt ? "Đã bán lại" : null);
 
 /** Still valid, but its holder asked to cancel and get the money back — an admin hasn't decided yet. */
 const cancelRequested = (r: Row) => r.check !== "void" && !!r.item.refundRequestedAt;
