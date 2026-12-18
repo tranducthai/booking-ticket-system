@@ -71,6 +71,7 @@ export const refundsApi = {
   forTicket: (ticketId: string) => api.get<TicketRefundInfo>(`/booking/orders/tickets/${ticketId}/refund`).then((r) => r.data),
   create: (ticketId: string, input: CreateRefundRequestInput) =>
     api.post<RefundRequest>(`/booking/orders/tickets/${ticketId}/refund-requests`, input).then((r) => r.data),
+  minePending: () => api.get<RefundRequest[]>("/booking/refund-requests/mine").then((r) => r.data),
   withdraw: (id: string) => api.post<RefundRequest>(`/booking/refund-requests/${id}/withdraw`).then((r) => r.data),
 
   adminList: (params: { status?: RefundRequestStatus; q?: string; page?: number; limit?: number }) =>

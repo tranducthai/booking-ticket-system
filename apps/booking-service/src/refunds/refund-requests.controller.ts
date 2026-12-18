@@ -26,6 +26,12 @@ export class RefundRequestsController {
     return this.refunds.create(ticketId, actor.userId, dto);
   }
 
+  /** The caller's requests still waiting for an admin — "Vé của tôi" marks those tickets. */
+  @Get("refund-requests/mine")
+  mine(@CurrentActor() actor: { userId: string }) {
+    return this.refunds.minePending(actor.userId);
+  }
+
   @Post("refund-requests/:id/withdraw")
   withdraw(@Param("id", ParseUUIDPipe) id: string, @CurrentActor() actor: { userId: string }) {
     return this.refunds.withdraw(id, actor.userId);

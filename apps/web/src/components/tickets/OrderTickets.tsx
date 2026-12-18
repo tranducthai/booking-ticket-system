@@ -55,6 +55,7 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ["ticket", ticketId] });
     void qc.invalidateQueries({ queryKey: ["ticket-refund", ticketId] });
+    void qc.invalidateQueries({ queryKey: ["refund-requests", "mine"] });
     void qc.invalidateQueries({ queryKey: ["tickets"] });
     void qc.invalidateQueries({ queryKey: ["order"] });
     void qc.invalidateQueries({ queryKey: ["orders"] });
