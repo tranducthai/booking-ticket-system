@@ -249,32 +249,27 @@ function Cards({ data, oneEvent, showRevenue }: { data: OrganizerStats; oneEvent
       {showRevenue && <RevenueSummary totals={t} oneEvent={oneEvent} />}
       <section>
         {showRevenue && <h2 className="mb-2 text-sm font-bold text-ink-700">Giao dịch</h2>}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Giao dịch đã thanh toán" value={NUM.format(t.orders)} />
-          <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} sub="Không tính vé đã hủy" />
-          <StatCard
-            label="Vé đã hủy"
-            value={NUM.format(t.ticketsCanceled)}
-            sub={t.ticketsSold + t.ticketsCanceled > 0 ? `${NUM.format(Math.round((t.ticketsCanceled / (t.ticketsSold + t.ticketsCanceled)) * 1000) / 10)}% số vé đã phát hành · không hoàn tiền` : "Chủ vé tự hủy, không hoàn tiền"}
-          />
+          <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} />
+          <StatCard label="Vé đã hủy" value={NUM.format(t.ticketsCanceled + t.ticketsRefunded)} />
           <StatCard
             label="Thẻ hội viên đã bán"
             value={oneEvent ? "—" : NUM.format(t.membershipOrders)}
             sub={oneEvent ? "Thẻ không bán theo sự kiện" : undefined}
           />
-          <StatCard label="Số người mua" value={NUM.format(t.buyers)} />
         </div>
       </section>
     </div>
   );
 }
 
-/** Total revenue and where it came from. */
+/** Total revenue, where it came from, and what was paid back on approved refund requests. */
 function RevenueSummary({ totals: t, oneEvent }: { totals: OrganizerStats["totals"]; oneEvent: boolean }) {
   return (
     <section>
       <h2 className="mb-2 text-sm font-bold text-ink-700">Doanh thu</h2>
-      <div className="card grid divide-y divide-ink-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="card grid divide-y divide-ink-100 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
         <div className="p-6">
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Tổng doanh thu</p>
           <p className="mt-2 text-3xl font-extrabold text-brand-600">{formatVnd(t.revenue)}</p>
@@ -287,6 +282,11 @@ function RevenueSummary({ totals: t, oneEvent }: { totals: OrganizerStats["total
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Từ thẻ hội viên</p>
           <p className="mt-2 text-2xl font-extrabold text-ink-900">{oneEvent ? "—" : formatVnd(t.membershipRevenue)}</p>
           {oneEvent && <p className="mt-1 text-xs text-ink-400">Thẻ không bán theo sự kiện</p>}
+        </div>
+        <div className="p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Đã hoàn tiền</p>
+          <p className="mt-2 text-2xl font-extrabold text-ink-900">{formatVnd(t.refundedAmount)}</p>
+          <p className="mt-1 text-xs text-ink-400">{NUM.format(t.ticketsRefunded)} vé · không tính vào doanh thu</p>
         </div>
       </div>
     </section>

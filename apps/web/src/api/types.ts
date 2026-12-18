@@ -530,7 +530,7 @@ export interface OrganizerStats {
     /** Tickets still held — not refunded, not canceled by their holder. */
     ticketsSold: number;
     ticketsRefunded: number;
-    /** Tickets their holder gave up (no refund: the money stays in revenue; the seat went back on sale). */
+    /** Free tickets their holder canceled (seat back on sale). Paid tickets canceled through an approved refund request are ticketsRefunded. */
     ticketsCanceled: number;
     averageOrderValue: number;
     /** % of orders placed in the range that got paid. */
