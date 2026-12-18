@@ -244,6 +244,16 @@ export class TicketsService {
     return rows.map((r) => r.userId);
   }
 
+  /** booking-service's read before taking a refund request: owner, order item, state. No QR. */
+  async internalSummary(ticketId: string) {
+    const ticket = await this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      select: { id: true, userId: true, orderItemId: true, eventId: true, status: true },
+    });
+    if (!ticket) throw new NotFoundException("Không tìm thấy vé");
+    return ticket;
+  }
+
   /**
    * The holder cancels their own ticket — no refund. ISSUED only: a ticket
    * that was used can't be canceled.

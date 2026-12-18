@@ -100,6 +100,31 @@ export interface OrderCanceledPayload {
   partial?: boolean;
 }
 
+/**
+ * booking-service, when an admin decides a ticket's refund request (refund-requests.service.ts). Approving means the
+ * admin has already transferred the money to the buyer's bank account; the ticket is canceled at the same time.
+ * notification-service emails the buyer and puts a note in their inbox.
+ */
+export interface RefundRequestDecidedPayload {
+  refundRequestId: string;
+  /** Short code the buyer sees ("HT-1A2B3C4D"). */
+  code: string;
+  userId: string;
+  eventId: string;
+  ticketId: string;
+  orderId: string;
+  /** What was (or would have been) paid back, in VND. */
+  amount: number;
+  /** "Khu A · Ghế C12" / the ticket type's name — what the buyer bought. */
+  ticketLabel: string;
+  performanceStartsAt: string; // ISO 8601
+  bankName: string;
+  /** Last 4 digits only — the full number never leaves booking-service. */
+  accountLast4: string;
+  /** Set on REFUND_REQUEST_REJECTED. */
+  rejectReason?: string;
+}
+
 /** QR payload signed by Ticket Service — see docs/spec/09-event-contracts.md "QR payload". */
 export interface QrPayload {
   ticketId: string;
@@ -228,4 +253,6 @@ export const ROUTING_KEYS = {
   ACCOUNT_DELETION_REQUESTED: "account-deletion-requested",
   ACCOUNT_RESTORE_REQUESTED: "account-restore-requested",
   USER_DELETED: "user-deleted",
+  REFUND_REQUEST_APPROVED: "refund-request-approved",
+  REFUND_REQUEST_REJECTED: "refund-request-rejected",
 } as const;

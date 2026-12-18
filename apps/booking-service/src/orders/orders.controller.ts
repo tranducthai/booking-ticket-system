@@ -85,7 +85,7 @@ export class OrdersController {
     return this.ordersService.confirmFree(id, actor.userId);
   }
 
-  /** The holder cancels one of their issued tickets — no refund; the slot goes back on sale. */
+  /** The holder cancels one of their free tickets; the slot goes back on sale. A paid ticket goes through a refund request. */
   @Post("orders/tickets/:ticketId/cancel")
   @UseGuards(RequireAuthGuard)
   cancelTicket(@Param("ticketId") ticketId: string, @CurrentActor() actor: { userId: string }) {

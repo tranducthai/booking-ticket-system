@@ -10,9 +10,10 @@ import { SignupRequestedConsumer } from "./signup-requested.consumer";
 import { EmailChangeConsumer } from "./email-change.consumer";
 import { PasswordResetConsumer } from "./password-reset.consumer";
 import { TicketIssuedConsumer } from "./ticket-issued.consumer";
+import { RefundRequestConsumer } from "./refund-request.consumer";
 
 @Module({
   imports: [InboxModule],
-  providers: [OrderPaidConsumer, TicketIssuedConsumer, EventReminderService, EventStatusConsumer, EventLifecycleConsumer, PasswordResetConsumer, EmailChangeConsumer, PartnerInviteConsumer, SignupRequestedConsumer, AccountDeletionConsumer],
+  providers: [OrderPaidConsumer, TicketIssuedConsumer, EventReminderService, EventStatusConsumer, EventLifecycleConsumer, PasswordResetConsumer, EmailChangeConsumer, PartnerInviteConsumer, SignupRequestedConsumer, AccountDeletionConsumer, RefundRequestConsumer],
 })
 export class NotificationsModule {}

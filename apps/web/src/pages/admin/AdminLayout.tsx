@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { artistsApi } from "../../api/artists";
 import { eventsApi } from "../../api/events";
+import { refundsApi } from "../../api/refunds";
 import { ConsoleShell, type ConsoleNavSection } from "../../components/layout/ConsoleShell";
 
 /** Admin console — its own shell (components/layout/ConsoleShell.tsx), not the storefront Layout. */
@@ -11,6 +12,7 @@ export function AdminLayout() {
   // Work waiting on an admin: events to approve + organizer cancellation requests.
   const { data: pending } = useQuery({ queryKey: ["admin", "pending-events", "count"], queryFn: () => eventsApi.pendingApproval({ limit: 1 }) });
   const { data: pendingArtists } = useQuery({ queryKey: ["artists", "pending", "count"], queryFn: () => artistsApi.pending() });
+  const { data: refunds } = useQuery({ queryKey: ["admin", "refund-requests", "count"], queryFn: () => refundsApi.adminList({ status: "PENDING", limit: 1 }) });
   const approvals = pending?.total ?? 0;
 
   const sections: ConsoleNavSection[] = [
@@ -21,6 +23,7 @@ export function AdminLayout() {
         { to: "/admin/events", label: "Tất cả sự kiện", active: p.startsWith("/admin/events") && p !== "/admin/events/new" },
         { to: "/admin/events/new", label: "Tạo sự kiện", active: p === "/admin/events/new" },
         { to: "/admin/approvals", label: "Duyệt sự kiện", active: p === "/admin/approvals", badge: approvals },
+        { to: "/admin/refunds", label: "Hoàn tiền", active: p === "/admin/refunds", badge: refunds?.counts.PENDING ?? 0 },
         { to: "/admin/promotions", label: "Khuyến mãi", active: p.startsWith("/admin/promotions") },
       ],
     },

@@ -14,6 +14,7 @@ import { PAID_ORDER_WHERE, paidOrderSql } from "../stats/paid-orders";
 import { ListOrdersDto } from "./dto/list-orders.dto";
 import { HoldsReleaseService } from "./holds-release.service";
 import { OrderFulfillmentService } from "./order-fulfillment.service";
+import { paidForItem, performanceStart, REFUND_REQUEST_DEADLINE_DAYS, requestDeadline } from "../refunds/refund-requests.service";
 
 
 @Injectable()
@@ -163,7 +164,8 @@ export class OrdersService {
   }
 
   /**
-   * The holder cancels one issued ticket — no refund. ticket-service voids
+   * The holder cancels one issued FREE ticket (a paid one needs a refund request), until the same deadline as refund
+   * requests. ticket-service voids
    * the ticket first (ISSUED only, so a used
    * ticket is refused there); then the order item is marked canceledAt and
    * OrderCanceled (partial) goes out: event-service
@@ -173,6 +175,19 @@ export class OrdersService {
    * Retrying is safe: both steps are no-ops once done.
    */
   async cancelTicket(ticketId: string, userId: string) {
+    // Only a free ticket is canceled straight away; a paid one goes through a refund request (refund-requests.service.ts).
+    const held = await this.ticketClient.get(ticketId);
+    if (held.userId !== userId) throw new NotFoundException("Không tìm thấy vé của bạn");
+    const heldItem = await this.prisma.orderItem.findUnique({ where: { id: held.orderItemId }, include: { order: true } });
+    if (heldItem && paidForItem(heldItem, heldItem.order) > 0) {
+      throw new BadRequestException("Vé có phí: hãy gửi yêu cầu hủy vé để được hoàn tiền");
+    }
+    if (heldItem) {
+      const event = await this.eventClient.getEvent(held.eventId);
+      if (Date.now() >= requestDeadline(performanceStart(event, heldItem.ticketTypeId)).getTime()) {
+        throw new BadRequestException(`Đã quá hạn hủy vé (chỉ hủy được đến ${REFUND_REQUEST_DEADLINE_DAYS} ngày trước suất diễn)`);
+      }
+    }
     const ticket = await this.ticketClient.ownerCancel(ticketId, userId);
     const item = await this.prisma.orderItem.findUnique({ where: { id: ticket.orderItemId }, include: { order: true } });
     if (!item || item.order.userId !== userId || !item.order.eventId) {

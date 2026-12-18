@@ -43,6 +43,10 @@ export interface EventSummary {
   startTime: string;
   endTime: string;
   isPublic: boolean;
+  /** Ticket tiers — showtimeId is the performance a tier sells (multi-date events). */
+  ticketTypes?: { id: string; name: string; showtimeId: string | null }[];
+  /** One per performance of a multi-date event; empty for a single-date event. */
+  showtimes?: { id: string; startTime: string }[];
 }
 
 /** event-service `GET /internal/membership-plans/:id` — activeUntil: when the user's current card ends (a purchase then renews it). */
@@ -163,6 +167,22 @@ export class EventServiceClient {
       throw new BadGatewayException("Event Service is unavailable");
     }
     return (await res.json()) as EventSummary;
+  }
+
+  /** "Khu A · Ghế C12" for a seat — from the event's public seat-map layout; null when it can't be read. */
+  async seatLabel(eventId: string, seatId: string): Promise<string | null> {
+    try {
+      const res = await fetch(`${this.baseUrl}/events/${eventId}/seat-map/layout`, { signal: AbortSignal.timeout(5000) });
+      if (!res.ok) return null;
+      const layout = (await res.json()) as { zones?: { name: string; seats: { id: string; row: string; number: string }[] }[] };
+      for (const zone of layout.zones ?? []) {
+        const seat = zone.seats.find((s) => s.id === seatId);
+        if (seat) return `${zone.name} · Ghế ${seat.row}${seat.number}`;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   /**

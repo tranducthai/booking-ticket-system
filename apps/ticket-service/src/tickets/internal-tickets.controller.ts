@@ -16,7 +16,13 @@ export class InternalTicketsController {
     return this.ticketsService.attendeeUserIdsForEvent(eventId, includeEventCanceled === "true");
   }
 
-  /** booking-service: the holder cancels their own ticket (no refund). */
+  /** booking-service: who holds a ticket and in what state, before it takes a refund request for it. */
+  @Get(":id")
+  findOne(@Param("id") id: string) {
+    return this.ticketsService.internalSummary(id);
+  }
+
+  /** booking-service: the holder cancels their own ticket (a free one, or once its refund request is approved). */
   @Post(":id/owner-cancel")
   ownerCancel(@Param("id") id: string, @Body() dto: TicketOwnerDto) {
     return this.ticketsService.cancelByOwner(id, dto.userId);
