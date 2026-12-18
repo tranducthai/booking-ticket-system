@@ -124,6 +124,12 @@ export class RefundRequestsService {
     return this.buyerView(created);
   }
 
+  /** The buyer's own requests waiting for an admin, newest first. */
+  async minePending(userId: string) {
+    const rows = await this.prisma.refundRequest.findMany({ where: { userId, status: RefundRequestStatus.PENDING }, orderBy: { createdAt: "desc" } });
+    return rows.map((r) => this.buyerView(r));
+  }
+
   /** The buyer takes back a request nobody decided yet — the ticket was never touched, so nothing else changes. */
   async withdraw(id: string, userId: string) {
     const request = await this.prisma.refundRequest.findUnique({ where: { id } });

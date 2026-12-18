@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { bookingApi, ORDER_STATUS_LABEL } from "../api/booking";
 import { eventsApi } from "../api/events";
+import { refundsApi } from "../api/refunds";
 import { ticketsApi } from "../api/tickets";
 import type { EventItem, Order, OrderStatus, Ticket } from "../api/types";
 import { AccountLayout } from "../components/account/AccountLayout";
@@ -44,6 +45,9 @@ export function TicketsPage() {
 
   const { data: orders, isLoading } = useQuery({ queryKey: ["orders", "mine"], queryFn: () => bookingApi.myOrders({ limit: 50 }) });
   const { data: tickets } = useQuery({ queryKey: ["tickets", "mine"], queryFn: () => ticketsApi.mine({ limit: 100 }) });
+  // Orders with a ticket whose cancel request is waiting for an admin — the ticket is still valid meanwhile.
+  const { data: pendingRefunds } = useQuery({ queryKey: ["refund-requests", "mine"], queryFn: refundsApi.minePending });
+  const cancelRequested = useMemo(() => new Set((pendingRefunds ?? []).map((r) => r.orderId)), [pendingRefunds]);
 
   // Membership-card orders have no event and no tickets — they live under "Thẻ thành viên của tôi".
   // An order still awaiting payment isn't a purchase yet (it expires by itself), so it isn't listed.
@@ -134,7 +138,14 @@ export function TicketsPage() {
         ) : (
           <div className="space-y-4">
             {filtered.map((order) => (
-              <OrderTicketCard key={order.id} order={order} event={events.get(order.eventId)} ticketsByItem={ticketsByItem} canceledView={tab === "canceled"} />
+              <OrderTicketCard
+                key={order.id}
+                order={order}
+                event={events.get(order.eventId)}
+                ticketsByItem={ticketsByItem}
+                canceledView={tab === "canceled"}
+                cancelRequested={cancelRequested.has(order.id)}
+              />
             ))}
           </div>
         )}
@@ -148,11 +159,14 @@ function OrderTicketCard({
   event,
   ticketsByItem,
   canceledView = false,
+  cancelRequested = false,
 }: {
   order: Order;
   event?: EventItem;
   ticketsByItem: Map<string, Ticket>;
   canceledView?: boolean;
+  /** A ticket of this order has a cancel request waiting for an admin. */
+  cancelRequested?: boolean;
 }) {
   const start = event ? new Date(event.startTime) : null;
 
@@ -190,11 +204,14 @@ function OrderTicketCard({
           ) : (
             <span className="font-bold text-ink-500">{tr("Sự kiện không còn hiển thị")}</span>
           )}
-          {canceledView ? (
-            <Badge tone="danger">{tr("Đã hủy")}</Badge>
-          ) : (
-            <Badge tone={STATUS_TONE[order.status]}>{tr(ORDER_STATUS_LABEL[order.status])}</Badge>
-          )}
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {cancelRequested && !canceledView && <Badge tone="warning">{tr("Đang yêu cầu hủy")}</Badge>}
+            {canceledView ? (
+              <Badge tone="danger">{tr("Đã hủy")}</Badge>
+            ) : (
+              <Badge tone={STATUS_TONE[order.status]}>{tr(ORDER_STATUS_LABEL[order.status])}</Badge>
+            )}
+          </div>
         </div>
 
         <div className="mt-2 space-y-1 text-sm text-ink-600">
