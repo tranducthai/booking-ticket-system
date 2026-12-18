@@ -55,8 +55,9 @@ export class OrganizerStatsService {
         : Prisma.sql`TRUE`;
     const inRange = Prisma.sql`o."kind" <> 'RESALE' AND ${scope} AND o."createdAt" >= ${from} AND o."createdAt" < ${to}`;
     const paid = Prisma.sql`${inRange} AND ${paidOrderSql(I)}`;
-    // A ticket still held: not refunded and not given up by its holder. A canceled ticket keeps its money (no refund)
-    // but its seat / slot went back on sale, so it is counted apart (ticketsCanceled) instead of as sold.
+    // A ticket still held: not refunded and not given up by its holder. A canceled one — a free ticket canceled by its
+    // holder, or a paid one whose refund request was approved (ticketsRefunded) — is counted apart, not as sold; per
+    // event / tier both kinds land in "canceled".
     const live = Prisma.sql`i."refundedAt" IS NULL AND i."canceledAt" IS NULL`;
     const bucketSql = Prisma.sql`to_char(date_trunc(${Prisma.raw(`'${bucket}'`)}, o."createdAt" AT TIME ZONE ${TZ}), 'YYYY-MM-DD"T"HH24:MI')`;
 
@@ -88,15 +89,15 @@ export class OrganizerStatsService {
         SELECT o."eventId", COALESCE(SUM(o."totalAmount" - o."refundedAmount"), 0) AS revenue, COUNT(*)::int AS orders, COUNT(DISTINCT o."userId")::int AS buyers
         FROM ${O} o WHERE ${paid} AND o."eventId" IS NOT NULL GROUP BY o."eventId"`,
       this.prisma.$queryRaw<Array<{ eventId: string; tickets: number; canceled: number }>>`
-        SELECT o."eventId", COALESCE(SUM(i."quantity") FILTER (WHERE i."canceledAt" IS NULL), 0)::int AS tickets,
-               COALESCE(SUM(i."quantity") FILTER (WHERE i."canceledAt" IS NOT NULL), 0)::int AS canceled
-        FROM ${I} i JOIN ${O} o ON o."id" = i."orderId" WHERE ${paid} AND i."refundedAt" IS NULL GROUP BY o."eventId"`,
+        SELECT o."eventId", COALESCE(SUM(i."quantity") FILTER (WHERE ${live}), 0)::int AS tickets,
+               COALESCE(SUM(i."quantity") FILTER (WHERE NOT (${live})), 0)::int AS canceled
+        FROM ${I} i JOIN ${O} o ON o."id" = i."orderId" WHERE ${paid} GROUP BY o."eventId"`,
       this.prisma.$queryRaw<Array<{ ticketTypeId: string | null; seat: boolean; quantity: number; canceled: number; revenue: Prisma.Decimal }>>`
         SELECT i."ticketTypeId", (i."seatId" IS NOT NULL) AS seat,
-               COALESCE(SUM(i."quantity") FILTER (WHERE i."canceledAt" IS NULL), 0)::int AS quantity,
-               COALESCE(SUM(i."quantity") FILTER (WHERE i."canceledAt" IS NOT NULL), 0)::int AS canceled,
-               COALESCE(SUM(i."price" * i."quantity"), 0) AS revenue
-        FROM ${I} i JOIN ${O} o ON o."id" = i."orderId" WHERE ${paid} AND i."refundedAt" IS NULL GROUP BY i."ticketTypeId", (i."seatId" IS NOT NULL)`,
+               COALESCE(SUM(i."quantity") FILTER (WHERE ${live}), 0)::int AS quantity,
+               COALESCE(SUM(i."quantity") FILTER (WHERE NOT (${live})), 0)::int AS canceled,
+               COALESCE(SUM(i."price" * i."quantity") FILTER (WHERE i."refundedAt" IS NULL), 0) AS revenue
+        FROM ${I} i JOIN ${O} o ON o."id" = i."orderId" WHERE ${paid} GROUP BY i."ticketTypeId", (i."seatId" IS NOT NULL)`,
       this.prisma.$queryRaw<Array<{ n: number }>>`
         SELECT COUNT(*)::int AS n FROM (SELECT o."userId" FROM ${O} o WHERE ${paid} GROUP BY o."userId" HAVING COUNT(*) > 1) r`,
     ]);
