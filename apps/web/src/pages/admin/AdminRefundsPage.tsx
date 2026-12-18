@@ -6,7 +6,6 @@ import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageSpinner } from "../../components/ui/Spinner";
 import { BankLogo } from "../../components/tickets/BankPicker";
-import { bankByCode, vietQrImageUrl } from "../../lib/banks";
 import { formatDateTime, formatVnd } from "../../lib/format";
 import { check, rules } from "../../lib/validation";
 
@@ -60,7 +59,7 @@ export function AdminRefundsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-ink-800">Yêu cầu hoàn tiền</h2>
-          <p className="mt-1 text-sm text-ink-500">Chuyển khoản hoàn đủ tiền rồi bấm duyệt, trước khi suất diễn của vé bắt đầu.</p>
+          <p className="mt-1 text-sm text-ink-500">Chuyển khoản hoàn đủ tiền rồi xác nhận hủy vé, trước khi suất diễn của vé bắt đầu.</p>
         </div>
         <label className="flex h-11 w-full items-center gap-2 rounded-xl border border-ink-200 bg-white px-3 text-sm sm:w-72">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="text-ink-400">
@@ -153,8 +152,6 @@ function RefundDetail({ request: r }: { request: AdminRefundRequest }) {
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [qrFailed, setQrFailed] = useState(false);
-  const bank = bankByCode(r.bankCode);
   const done = () => {
     setError(null);
     setRejecting(false);
@@ -191,32 +188,26 @@ function RefundDetail({ request: r }: { request: AdminRefundRequest }) {
           {r.reason}
           {r.reasonNote ? `: ${r.reasonNote}` : ""}
         </Detail>
-        {r.status === "PENDING" && <Detail label="Vé khi chờ duyệt">Vẫn dùng được</Detail>}
         {r.decidedAt && <Detail label={r.status === "APPROVED" ? "Duyệt lúc" : "Từ chối lúc"}>{formatDateTime(r.decidedAt)}</Detail>}
         {r.rejectReason && <Detail label="Lý do từ chối">{r.rejectReason}</Detail>}
       </dl>
 
-      <div className="flex items-center gap-3.5 rounded-xl bg-ink-50 p-3.5">
-        {bank && r.status === "PENDING" && !qrFailed ? (
-          <img
-            src={vietQrImageUrl(bank, r.accountNumber, r.amount, note, r.accountName)}
-            alt={`Mã VietQR chuyển ${formatVnd(r.amount)} cho ${r.accountName}`}
-            onError={() => setQrFailed(true)}
-            className="h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-white object-contain text-[0px]"
-          />
-        ) : (
-          <BankLogo bank={{ code: r.bankCode }} size={40} />
-        )}
-        <div className="min-w-0 text-sm leading-relaxed">
-          <p className="font-bold text-ink-900">{r.bankName}</p>
-          <p className="font-mono">{r.accountNumber}</p>
-          <p>{r.accountName}</p>
-          <p className="mt-0.5 font-extrabold text-brand-600">
-            {formatVnd(r.amount)} · ND: {note}
-          </p>
-        </div>
+      <div className="flex items-start gap-3.5 rounded-xl bg-ink-50 p-3.5">
+        <BankLogo bank={{ code: r.bankCode }} size={40} />
+        <dl className="min-w-0 flex-1 space-y-1 text-sm">
+          <TransferRow label="Ngân hàng">{r.bankName}</TransferRow>
+          <TransferRow label="Số tài khoản">
+            <span className="font-mono">{r.accountNumber}</span>
+          </TransferRow>
+          <TransferRow label="Chủ tài khoản">{r.accountName}</TransferRow>
+          <TransferRow label="Số tiền">
+            <span className="font-extrabold text-brand-600">{formatVnd(r.amount)}</span>
+          </TransferRow>
+          <TransferRow label="Nội dung chuyển khoản">
+            <span className="font-mono font-semibold">{note}</span>
+          </TransferRow>
+        </dl>
       </div>
-      {r.status === "PENDING" && bank && !qrFailed && <p className="-mt-2 text-xs text-ink-500">Quét VietQR bằng app ngân hàng: số tiền và nội dung đã điền sẵn.</p>}
 
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
 
@@ -242,21 +233,27 @@ function RefundDetail({ request: r }: { request: AdminRefundRequest }) {
               type="button"
               disabled={busy}
               onClick={() => {
-                if (window.confirm(`Xác nhận đã chuyển ${formatVnd(r.amount)} cho ${r.accountName}? Vé sẽ bị hủy và người mua nhận email.`)) approve.mutate();
+                if (window.confirm(`Xác nhận hủy vé ${r.code}? Hãy chắc chắn đã chuyển ${formatVnd(r.amount)} cho ${r.accountName}. Vé sẽ bị hủy và người mua nhận email.`)) approve.mutate();
               }}
               className="btn-primary w-full py-3"
             >
-              {approve.isPending ? "Đang duyệt…" : "Đã chuyển khoản · Duyệt"}
+              {approve.isPending ? "Đang hủy vé…" : "Đã xác nhận hủy vé"}
             </button>
             <button type="button" disabled={busy} onClick={() => setRejecting(true)} className="w-full rounded-xl py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50">
               Từ chối (ghi lý do)
             </button>
-            <p className="border-t border-ink-100 pt-3 text-xs leading-relaxed text-ink-500">
-              Duyệt: vé bị hủy, yêu cầu sang “Đã hoàn”, người mua nhận email báo đã hoàn tiền. Từ chối: vé giữ nguyên, người mua nhận email kèm lý do.
-            </p>
           </div>
         ))}
     </aside>
+  );
+}
+
+function TransferRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-500">{label}</dt>
+      <dd className="break-words text-ink-900">{children}</dd>
+    </div>
   );
 }
 
