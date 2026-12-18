@@ -100,7 +100,7 @@ function TicketCard({ ticketId, label, item, event }: { ticketId: string; label:
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-bold text-ink-900">{label}</p>
             {pending ? (
-              <Badge tone="warning">{tr("Đang yêu cầu hoàn tiền")}</Badge>
+              <Badge tone="warning">{tr("Đang yêu cầu hủy")}</Badge>
             ) : (
               ticket.status !== "ISSUED" && <Badge tone={TICKET_STATUS_TONE[ticket.status]}>{tr(TICKET_STATUS_LABEL[ticket.status])}</Badge>
             )}
