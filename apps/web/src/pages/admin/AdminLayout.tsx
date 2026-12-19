@@ -27,13 +27,7 @@ export function AdminLayout() {
         { to: "/admin/promotions", label: "Khuyến mãi", active: p.startsWith("/admin/promotions") },
       ],
     },
-    {
-      title: "Đối tác & người dùng",
-      items: [
-        { to: "/admin/partners", label: "Đối tác (ban tổ chức)", active: p.startsWith("/admin/partners") },
-        { to: "/admin/users", label: "Người dùng", active: p.startsWith("/admin/users") },
-      ],
-    },
+    { title: "", items: [{ to: "/admin/users", label: "Người dùng", active: p.startsWith("/admin/users") }] },
     {
       title: "Nội dung",
       items: [
