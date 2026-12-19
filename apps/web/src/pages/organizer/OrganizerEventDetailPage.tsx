@@ -220,9 +220,11 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
 
       <EventTicketsPanel event={event} showMoney={asAdmin} />
 
-      {(asAdmin || event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}
+      {/* Admins don't cancel / reschedule from here — they only see a canceled event and answer an organizer's cancel request. */}
+      {(event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}
 
-      {!readOnly && (
+      {/* Admins edit through the 4-step setup only (link above); organizers keep the inline editors too. */}
+      {!readOnly && !asAdmin && (
         <>
       <EventDetailsEditor key={event.id} event={event} />
 
