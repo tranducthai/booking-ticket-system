@@ -873,15 +873,10 @@
   "Dành cho người mua vé": "购票者",
   "Dành cho nhà tổ chức": "主办方专区",
   "Giới thiệu EventPass": "EventPass 介绍",
-  "Mở bán vé": "开售门票",
   "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "在一个平台完成售票、收款和检票。注册主办方账户，创建您的第一个活动。",
-  "Người mua thanh toán online và nhận vé có mã QR ngay.": "购票者在线支付，立即获得二维码门票。",
-  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "添加票档或座位图，然后提交审核。",
   "Vào kênh tổ chức": "进入主办方后台",
   "Đăng ký làm nhà tổ chức": "注册成为主办方",
   "Mở bán {{time}}": "{{time}} 开售",
-  "Quản lý sự kiện và nghệ sĩ": "管理活动和艺人",
-  "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng.": "查看每场活动的售票和收入，更新艺人及动态。",
   "Trở thành nhà tổ chức và bán sự kiện của riêng bạn": "成为主办方，销售您自己的活动",
   "Tp. Hồ Chí Minh": "胡志明市",
   "Điểm đến thú vị": "热门目的地",
@@ -941,5 +936,11 @@
   "đến 3 ngày trước suất diễn. Sau khi yêu cầu được duyệt, bạn được hoàn đủ tiền vé vào tài khoản ngân hàng đã cung cấp.": "中于场次开始前 3 天之前提交退票申请。申请获批后，票款将全额退至您提供的银行账户。",
   "(hoàn đủ tiền vé, đến 3 ngày trước suất diễn) để suất vé được trả lại cho người khác mua.": "（全额退款，场次开始前 3 天截止），名额将重新开放给他人购买。",
   "Quay lại ứng dụng EventPass": "返回 EventPass 应用",
-  "Đang yêu cầu hủy": "已申请退票"
+  "Đang yêu cầu hủy": "已申请退票",
+  "Tạo và quản lý sự kiện": "创建和管理活动",
+  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, mở bán và theo dõi vé bán, doanh thu, check-in.": "添加票档或座位图，开售并跟踪售票、收入和检票情况。",
+  "Quản lý nghệ sĩ": "管理艺人",
+  "Trang riêng cho từng nghệ sĩ: đội hình biểu diễn, bài đăng và người theo dõi.": "每位艺人都有专属页面：演出、动态和关注者。",
+  "Quản lý thẻ hội viên": "管理会员卡",
+  "Thẻ hội viên của nghệ sĩ cho fan giảm giá vé và mua trước khi mở bán.": "艺人会员卡让粉丝享受门票折扣，并可在开售前抢先购买。"
 }

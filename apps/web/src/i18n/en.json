@@ -870,15 +870,10 @@
   "Dành cho người mua vé": "For ticket buyers",
   "Dành cho nhà tổ chức": "For organizers",
   "Giới thiệu EventPass": "About EventPass",
-  "Mở bán vé": "Open ticket sales",
   "Mở bán, nhận thanh toán và soát vé ở cùng một nơi. Đăng ký tài khoản nhà tổ chức để tạo sự kiện đầu tiên.": "Sell, get paid and check tickets in one place. Sign up as an organizer to create your first event.",
-  "Người mua thanh toán online và nhận vé có mã QR ngay.": "Buyers pay online and get a QR ticket right away.",
-  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "Add ticket tiers or a seat map, then submit it for review.",
   "Vào kênh tổ chức": "Go to the organizer portal",
   "Đăng ký làm nhà tổ chức": "Sign up as an organizer",
   "Mở bán {{time}}": "On sale {{time}}",
-  "Quản lý sự kiện và nghệ sĩ": "Manage events and artists",
-  "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng.": "Track ticket sales and revenue per event, and keep artists and their posts up to date.",
   "Trở thành nhà tổ chức và bán sự kiện của riêng bạn": "Become an organizer and sell your own events",
   "Tp. Hồ Chí Minh": "Ho Chi Minh City",
   "Điểm đến thú vị": "Places to go",
@@ -938,5 +933,11 @@
   "đến 3 ngày trước suất diễn. Sau khi yêu cầu được duyệt, bạn được hoàn đủ tiền vé vào tài khoản ngân hàng đã cung cấp.": "until 3 days before the show. Once the request is approved, the full ticket price is refunded to the bank account you gave.",
   "(hoàn đủ tiền vé, đến 3 ngày trước suất diễn) để suất vé được trả lại cho người khác mua.": "(full refund, until 3 days before the show) so the spot goes back on sale for others.",
   "Quay lại ứng dụng EventPass": "Back to the EventPass app",
-  "Đang yêu cầu hủy": "Cancel requested"
+  "Đang yêu cầu hủy": "Cancel requested",
+  "Tạo và quản lý sự kiện": "Create and manage events",
+  "Thêm hạng vé hoặc sơ đồ chỗ ngồi, mở bán và theo dõi vé bán, doanh thu, check-in.": "Add ticket tiers or a seat map, open sales and track tickets sold, revenue and check-ins.",
+  "Quản lý nghệ sĩ": "Manage artists",
+  "Trang riêng cho từng nghệ sĩ: đội hình biểu diễn, bài đăng và người theo dõi.": "A page for each artist: their shows, posts and followers.",
+  "Quản lý thẻ hội viên": "Manage membership cards",
+  "Thẻ hội viên của nghệ sĩ cho fan giảm giá vé và mua trước khi mở bán.": "An artist's membership card gives fans ticket discounts and early access before general sale."
 }

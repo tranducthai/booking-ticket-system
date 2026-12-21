@@ -133,11 +133,11 @@ function Slide({ active, label, children }: { active: boolean; label: string; ch
   );
 }
 
-/** What selling on EventPass involves, in the order an organizer does it (hence the numbers). */
+/** What an organizer runs from their channel (the organization site's own sections), one ticket each. */
 const ORGANIZER_STEPS = [
-  { title: "Tạo sự kiện", text: "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt." },
-  { title: "Mở bán vé", text: "Người mua thanh toán online và nhận vé có mã QR ngay." },
-  { title: "Quản lý sự kiện và nghệ sĩ", text: "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng." },
+  { title: "Tạo và quản lý sự kiện", text: "Thêm hạng vé hoặc sơ đồ chỗ ngồi, mở bán và theo dõi vé bán, doanh thu, check-in." },
+  { title: "Quản lý nghệ sĩ", text: "Trang riêng cho từng nghệ sĩ: đội hình biểu diễn, bài đăng và người theo dõi." },
+  { title: "Quản lý thẻ hội viên", text: "Thẻ hội viên của nghệ sĩ cho fan giảm giá vé và mua trước khi mở bán." },
 ] as const;
 
 /** Same paper-ticket shape as HeroTicket: a numbered stub on the left instead of a banner. */
