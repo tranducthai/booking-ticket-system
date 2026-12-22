@@ -56,7 +56,7 @@ export function HomePage() {
 
   return (
     <div>
-      <HomeHero events={allEvents} />
+      <HomeHero />
       <CategoryNavBar className="pt-6" />
       <div id={HOME_EVENTS_ANCHOR} className="scroll-mt-28" />
       <FeaturedEvents />
