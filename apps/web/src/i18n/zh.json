@@ -879,7 +879,6 @@
   "Thêm hạng vé hoặc sơ đồ chỗ ngồi, rồi gửi để được duyệt.": "添加票档或座位图，然后提交审核。",
   "Vào kênh tổ chức": "进入主办方后台",
   "Đăng ký làm nhà tổ chức": "注册成为主办方",
-  "Mở bán {{time}}": "{{time}} 开售",
   "Quản lý sự kiện và nghệ sĩ": "管理活动和艺人",
   "Theo dõi vé bán và doanh thu từng sự kiện, cập nhật nghệ sĩ và bài đăng.": "查看每场活动的售票和收入，更新艺人及动态。",
   "Trở thành nhà tổ chức và bán sự kiện của riêng bạn": "成为主办方，销售您自己的活动",
@@ -941,5 +940,6 @@
   "đến 3 ngày trước suất diễn. Sau khi yêu cầu được duyệt, bạn được hoàn đủ tiền vé vào tài khoản ngân hàng đã cung cấp.": "中于场次开始前 3 天之前提交退票申请。申请获批后，票款将全额退至您提供的银行账户。",
   "(hoàn đủ tiền vé, đến 3 ngày trước suất diễn) để suất vé được trả lại cho người khác mua.": "（全额退款，场次开始前 3 天截止），名额将重新开放给他人购买。",
   "Quay lại ứng dụng EventPass": "返回 EventPass 应用",
-  "Đang yêu cầu hủy": "已申请退票"
+  "Đang yêu cầu hủy": "已申请退票",
+  "Còn {{count}} vé": "剩余 {{count}} 张"
 }

@@ -8,12 +8,14 @@ import { SectionTitle } from "../ui/SectionTitle";
 import { useAutoAdvance } from "../../hooks/useAutoAdvance";
 import { RowArrow } from "../ui/ScrollRow";
 
+const NUM = new Intl.NumberFormat("vi-VN");
+
 /** Past this many pixels a mouse press is a drag, not a click on the banner. */
 const DRAG_THRESHOLD = 6;
 
 /**
- * "Sự kiện nổi bật": what can be bought now or very soon — per category the newest sale that still has tickets, then
- * the sale opening soonest (event-service featured.ts) — as cover banners with a "Mới mở bán" / "Mở bán …" tag; two
+ * "Sự kiện nổi bật": the 5 events on sale now with the most tickets still available (event-service featured.ts), as
+ * cover banners tagged "Còn N vé"; two
  * side by side (one on a phone), moved by dragging, swiping, the arrows or the dots, and by itself one banner every 5 s.
  */
 export function FeaturedEvents() {
@@ -113,12 +115,8 @@ export function FeaturedEvents() {
                   <img src={image} alt="" draggable={false} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02] motion-reduce:transition-none" />
                 ) : null}
                 {/* Title over the picture, on a dark fade so it stays readable whatever the banner looks like. */}
-                <span
-                  className={`absolute left-4 top-4 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
-                    event.featuredKind === "new" ? "bg-brand-600 text-white" : "bg-white/95 text-night-900"
-                  }`}
-                >
-                  {event.featuredKind === "new" ? tr("Mới mở bán") : tr("Mở bán {{time}}", { time: formatDateTime(event.salesOpenAt) })}
+                <span className="absolute left-4 top-4 rounded-full bg-brand-600 px-3 py-1 text-xs font-bold text-white shadow-sm">
+                  {tr("Còn {{count}} vé", { count: NUM.format(event.ticketsLeft) })}
                 </span>
                 <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-night-900/90 via-night-900/50 to-transparent px-5 pb-4 pt-16 text-white">
                   <span className="block text-sm font-semibold text-gold-400">{formatDateTime(event.startTime)}</span>
