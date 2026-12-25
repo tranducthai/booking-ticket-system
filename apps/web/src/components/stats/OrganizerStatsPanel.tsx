@@ -73,25 +73,123 @@ function labelOf(bucket: StatsBucket, key: string, short: boolean) {
 
 const NUM = new Intl.NumberFormat("vi-VN");
 
+type Metric = "revenue" | "orders" | "tickets";
+
+/** The period being looked at: all time, a year, a month, or a range of days. */
+function usePeriodPicker(initial: Mode) {
+  const now = new Date();
+  const [mode, setMode] = useState<Mode>(initial);
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
+  const [dayFrom, setDayFrom] = useState(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)));
+  const [dayTo, setDayTo] = useState(ymd(now));
+  const period = useMemo(() => periodOf(mode, year, month, dayFrom, dayTo), [mode, year, month, dayFrom, dayTo]);
+  const periodKey = `${mode}|${year}|${month}|${dayFrom}|${dayTo}`;
+  return { mode, setMode, year, setYear, month, setMonth, dayFrom, setDayFrom, dayTo, setDayTo, period, periodKey };
+}
+
+/** "Thời gian": Toàn bộ / Theo năm / Theo tháng / Theo ngày, then the year, month or day range. */
+function PeriodPicker({ picker }: { picker: ReturnType<typeof usePeriodPicker> }) {
+  const now = new Date();
+  const years = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
+  return (
+    <>
+    <div>
+      <label className="label">Thời gian</label>
+      <div className="flex gap-1 rounded-xl bg-ink-100 p-1">
+        {MODES.map((m) => (
+          <button
+            key={m.value}
+            type="button"
+            onClick={() => picker.setMode(m.value)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${picker.mode === m.value ? "bg-white text-brand-600 shadow-sm" : "text-ink-500 hover:text-ink-800"}`}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+    </div>
+    {picker.mode === "year" && (
+      <div>
+        <label className="label">Năm</label>
+        <select value={picker.year} onChange={(e) => picker.setYear(Number(e.target.value))} className="input">
+          {years.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+      </div>
+    )}
+    {picker.mode === "month" && (
+      <div>
+        <label className="label">Tháng</label>
+        <input type="month" value={picker.month} max={`${now.getFullYear()}-${pad(now.getMonth() + 1)}`} onChange={(e) => e.target.value && picker.setMonth(e.target.value)} className="input" />
+      </div>
+    )}
+    {picker.mode === "day" && (
+      <>
+        <div>
+          <label className="label">Từ ngày</label>
+          <input
+            type="date"
+            value={picker.dayFrom}
+            max={picker.dayTo}
+            onChange={(e) => e.target.value && picker.setDayFrom(e.target.value)}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label">Đến ngày</label>
+          <input
+            type="date"
+            value={picker.dayTo}
+            min={picker.dayFrom}
+            max={ymd(now)}
+            onChange={(e) => e.target.value && picker.setDayTo(e.target.value)}
+            className="input"
+          />
+        </div>
+      </>
+    )}
+    </>
+  );
+}
+
+function MetricToggle({ metric, onChange, showRevenue }: { metric: Metric; onChange: (m: Metric) => void; showRevenue: boolean }) {
+  return (
+    <div className="flex gap-1 rounded-lg bg-ink-100 p-1 text-xs font-semibold">
+      {(
+        [
+          ["revenue", "Doanh thu"],
+          ["orders", "Giao dịch"],
+          ["tickets", "Vé bán"],
+        ] as const
+      )
+        .filter(([v]) => showRevenue || v !== "revenue")
+        .map(([v, l]) => (
+        <button key={v} type="button" onClick={() => onChange(v)} className={`rounded-md px-3 py-1 ${metric === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-500"}`}>
+          {l}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Organizer statistics (admin: the same panel, system-wide — the server scopes it by role): scope (all events / one event) × period (all time /
  * a year / a month / a day) → summary cards, a trend chart, a per-event table
  * or the ticket-type split,.
  */
 export function OrganizerStatsPanel({ events: allEvents, basePath = "/organization", organizers, showRevenue = false }: { events: EventItem[]; basePath?: string; organizers?: User[]; showRevenue?: boolean }) {
-  const now = new Date();
   const [organizerId, setOrganizerId] = useState(""); // admin only (`organizers` given)
   const [eventId, setEventId] = useState("");
-  const [mode, setMode] = useState<Mode>("month");
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(`${now.getFullYear()}-${pad(now.getMonth() + 1)}`);
-  const [dayFrom, setDayFrom] = useState(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6)));
-  const [dayTo, setDayTo] = useState(ymd(now));
-  const [metric, setMetric] = useState<"revenue" | "orders" | "tickets">(showRevenue ? "revenue" : "tickets");
+  const picker = usePeriodPicker("month");
+  const { period, periodKey } = picker;
+  const [metric, setMetric] = useState<Metric>(showRevenue ? "revenue" : "tickets");
 
-  const period = useMemo(() => periodOf(mode, year, month, dayFrom, dayTo), [mode, year, month, dayFrom, dayTo]);
   const { data } = useQuery({
-    queryKey: ["orders", "organizer-stats", organizerId, eventId, mode, year, month, dayFrom, dayTo],
+    queryKey: ["orders", "organizer-stats", organizerId, eventId, periodKey],
     queryFn: () => bookingApi.organizerStats({ organizerId: organizerId || undefined, eventId: eventId || undefined, from: period.from?.toISOString(), to: period.to?.toISOString(), bucket: period.bucket }),
     placeholderData: (prev) => prev,
   });
@@ -105,7 +203,6 @@ export function OrganizerStatsPanel({ events: allEvents, basePath = "/organizati
   });
   const events = organizerId ? (organizerEvents?.data ?? []) : allEvents;
 
-  const years = Array.from({ length: 6 }, (_, i) => now.getFullYear() - i);
   const titleOf = (id: string) => events.find((e) => e.id === id)?.title ?? "Sự kiện đã xoá";
 
   return (
@@ -142,64 +239,7 @@ export function OrganizerStatsPanel({ events: allEvents, basePath = "/organizati
             ))}
           </select>
         </div>
-        <div>
-          <label className="label">Thời gian</label>
-          <div className="flex gap-1 rounded-xl bg-ink-100 p-1">
-            {MODES.map((m) => (
-              <button
-                key={m.value}
-                type="button"
-                onClick={() => setMode(m.value)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${mode === m.value ? "bg-white text-brand-600 shadow-sm" : "text-ink-500 hover:text-ink-800"}`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        {mode === "year" && (
-          <div>
-            <label className="label">Năm</label>
-            <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="input">
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-        {mode === "month" && (
-          <div>
-            <label className="label">Tháng</label>
-            <input type="month" value={month} max={`${now.getFullYear()}-${pad(now.getMonth() + 1)}`} onChange={(e) => e.target.value && setMonth(e.target.value)} className="input" />
-          </div>
-        )}
-        {mode === "day" && (
-          <>
-            <div>
-              <label className="label">Từ ngày</label>
-              <input
-                type="date"
-                value={dayFrom}
-                max={dayTo}
-                onChange={(e) => e.target.value && setDayFrom(e.target.value)}
-                className="input"
-              />
-            </div>
-            <div>
-              <label className="label">Đến ngày</label>
-              <input
-                type="date"
-                value={dayTo}
-                min={dayFrom}
-                max={ymd(now)}
-                onChange={(e) => e.target.value && setDayTo(e.target.value)}
-                className="input"
-              />
-            </div>
-          </>
-        )}
+        <PeriodPicker picker={picker} />
       </div>
 
       {data && (
@@ -209,23 +249,9 @@ export function OrganizerStatsPanel({ events: allEvents, basePath = "/organizati
           <div className="card p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm font-bold text-ink-700">Xu hướng theo {period.bucket === "month" ? "tháng" : period.bucket === "day" ? "ngày" : "giờ"}</p>
-              <div className="flex gap-1 rounded-lg bg-ink-100 p-1 text-xs font-semibold">
-                {(
-                  [
-                    ["revenue", "Doanh thu"],
-                    ["orders", "Giao dịch"],
-                    ["tickets", "Vé bán"],
-                  ] as const
-                )
-                  .filter(([v]) => showRevenue || v !== "revenue")
-                  .map(([v, l]) => (
-                  <button key={v} type="button" onClick={() => setMetric(v)} className={`rounded-md px-3 py-1 ${metric === v ? "bg-white text-brand-600 shadow-sm" : "text-ink-500"}`}>
-                    {l}
-                  </button>
-                ))}
-              </div>
+              <MetricToggle metric={metric} onChange={setMetric} showRevenue={showRevenue} />
             </div>
-            <TrendChart key={`${organizerId}|${eventId}|${mode}|${year}|${month}|${dayFrom}|${dayTo}`} data={data} period={period} metric={metric} />
+            <TrendChart key={`${organizerId}|${eventId}|${periodKey}`} data={data} period={period} metric={metric} />
           </div>
 
           <div>
@@ -234,6 +260,49 @@ export function OrganizerStatsPanel({ events: allEvents, basePath = "/organizati
             ) : (
               <EventTable data={data} titleOf={titleOf} onPick={setEventId} showRevenue={showRevenue} />
             )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One event's sales on its admin page: the period picker, the four headline numbers for that period (revenue net of
+ * refunds, paid orders, tickets still held, tickets canceled — refunded ones included) and the trend chart.
+ */
+export function EventSalesStats({ eventId }: { eventId: string }) {
+  const picker = usePeriodPicker("all");
+  const { period, periodKey } = picker;
+  const [metric, setMetric] = useState<Metric>("revenue");
+  const { data } = useQuery({
+    queryKey: ["orders", "organizer-stats", "", eventId, periodKey],
+    queryFn: () => bookingApi.organizerStats({ eventId, from: period.from?.toISOString(), to: period.to?.toISOString(), bucket: period.bucket }),
+    placeholderData: (prev) => prev,
+  });
+  const t = data?.totals;
+  return (
+    <div className="card p-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h3 className="text-base font-bold text-ink-800">Doanh thu</h3>
+        <div className="flex flex-wrap items-end gap-4">
+          <PeriodPicker picker={picker} />
+        </div>
+      </div>
+      {data && t && (
+        <>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Doanh thu" value={formatVnd(t.revenue)} />
+            <StatCard label="Giao dịch đã thanh toán" value={NUM.format(t.orders)} />
+            <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} />
+            <StatCard label="Vé đã hủy" value={NUM.format(t.ticketsCanceled + t.ticketsRefunded)} />
+          </div>
+          <div className="mt-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm font-bold text-ink-700">Xu hướng theo {period.bucket === "month" ? "tháng" : period.bucket === "day" ? "ngày" : "giờ"}</p>
+              <MetricToggle metric={metric} onChange={setMetric} showRevenue />
+            </div>
+            <TrendChart key={`${eventId}|${periodKey}`} data={data} period={period} metric={metric} />
           </div>
         </>
       )}
@@ -295,7 +364,7 @@ function RevenueSummary({ totals: t, oneEvent }: { totals: OrganizerStats["total
 
 const DAYS_PER_VIEW = 31; // a whole month fits in one view
 
-function TrendChart({ data, period, metric }: { data: OrganizerStats; period: Period; metric: "revenue" | "orders" | "tickets" }) {
+function TrendChart({ data, period, metric }: { data: OrganizerStats; period: Period; metric: Metric }) {
   const bucket = period.bucket;
   // Daily bars are shown up to a month at a time (newest first); `back` = how many pages we've stepped back.
   const [back, setBack] = useState(0);

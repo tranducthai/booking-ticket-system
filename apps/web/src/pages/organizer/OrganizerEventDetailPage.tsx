@@ -3,22 +3,20 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { apiErrorMessage } from "../../api/client";
-import { bookingApi } from "../../api/booking";
 import { eventStatusLabel, eventsApi, organizerCanEdit } from "../../api/events";
 import type { EventItem } from "../../api/types";
 import { Badge } from "../../components/ui/Badge";
 import { PageSpinner } from "../../components/ui/Spinner";
-import { formatDateTime, formatVnd } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { SeatMapDesigner } from "../../components/organizer/SeatMapDesigner";
 import { ShowtimeManager } from "../../components/organizer/ShowtimeManager";
 import { TicketTypeManager } from "../../components/organizer/TicketTypeManager";
 import { ArtistLineupManager } from "../../components/organizer/ArtistLineupManager";
 import { EventDetailsEditor } from "../../components/organizer/EventDetailsEditor";
 import { EventLifecycleManager } from "../../components/organizer/EventLifecycleManager";
-import { RevenueTrendChart } from "../../components/stats/RevenueTrendChart";
+import { EventSalesStats } from "../../components/stats/OrganizerStatsPanel";
 import { EventOverview } from "../../components/organizer/EventOverview";
 import { EventTicketsPanel } from "../../components/organizer/EventTicketsPanel";
-import { StatCard } from "../../components/stats/StatCard";
 import { EventPromotionsPanel } from "../../components/admin/EventPromotionsPanel";
 import { categorySupportsLineup } from "../../lib/categories";
 import { check, rules } from "../../lib/validation";
@@ -80,12 +78,6 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
     mutationFn: () => eventsApi.submit(id),
     onSuccess: (updated) => qc.setQueryData(["event", id], updated),
     onError: (err) => setError(apiErrorMessage(err, "Không thể gửi duyệt.")),
-  });
-
-  const { data: stats } = useQuery({
-    queryKey: ["orders", "stats", id],
-    queryFn: () => bookingApi.stats({ eventId: id, days: 30 }),
-    enabled: !!event && asAdmin,
   });
 
   if (isLoading || !event) return <PageSpinner />;
@@ -202,19 +194,7 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
       {asAdmin && event.status !== "CANCELED" && <EventPromotionsPanel event={event} />}
 
       {/* Sales figures only mean something once the event has been on sale. */}
-      {asAdmin && stats && (event.status === "PUBLISHED" || event.status === "CANCELED") && (
-        <div className="card p-6">
-          <h3 className="text-base font-bold text-ink-800">Doanh thu (30 ngày)</h3>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <StatCard label="Doanh thu" value={formatVnd(stats.totalRevenue)} />
-            <StatCard label="Giao dịch đã thanh toán" value={String(stats.totalOrders)} />
-            <StatCard label="Vé đã bán" value={String(stats.totalTicketsSold)} />
-          </div>
-          <div className="mt-4">
-            <RevenueTrendChart data={stats.dailyRevenue} />
-          </div>
-        </div>
-      )}
+      {asAdmin && (event.status === "PUBLISHED" || event.status === "CANCELED") && <EventSalesStats eventId={event.id} />}
 
       <EventOverview event={event} />
 
