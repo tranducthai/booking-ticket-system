@@ -37,6 +37,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | POST | `/auth/account-restore/confirm` | none | `{ token }` → `200 { ok: true, email }`: cancels the deletion (does not sign in). `400` if invalid/used/expired or the data was already erased |
 | POST | `/organizers/apply` | customer | Apply to become an Organizer (sets a pending verification flag) |
 | GET | `/users` | admin | List/search/filter users |
+| GET | `/users/:id` | admin | One account for the admin console's user page (CCCD included) |
 | PATCH | `/users/:id/lock` | admin | Lock or unlock an account |
 | PATCH | `/users/:id/verify-organizer` | admin | Approve an organizer application |
 | POST | `/partner-invites` | admin | Invite a partner organizer by email (`{ email, fullName, phone? }`). Stores a single-use token (SHA-256 only, 7 days) and emails the link; **no account exists yet**. Re-inviting the same email replaces the earlier link; `409` if the email is already registered |
@@ -103,7 +104,7 @@ Endpoint list per service, matching the API Gateway path prefixes (`/user`, `/ev
 | GET | `/orders` | customer | My orders, paginated |
 | POST | `/orders/:id/cancel` | customer (owner) | Customer-initiated cancel before payment (releases the hold) |
 | POST | `/orders/tickets/:ticketId/cancel` | customer (ticket holder) | UC-04: cancel one issued ticket — **no refund**. The ticket is voided (ticket-service `POST /internal/tickets/:id/owner-cancel`), the order item gets `canceledAt`, `OrderCanceled` (partial) releases the seat / restocks GA. The order keeps its status and money; the ticket stops counting against `maxTicketsPerAccount`. Refused for a used ticket. Idempotent |
-| GET | `/orders` (admin/organizer view) | admin/organizer | Filter by event/status for dashboards |
+| GET | `/orders` (admin/organizer view) | admin/organizer | Filter by event/status for dashboards; admin may also filter by `userId` (one account's orders) |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` for one of the caller's own events (or any event as admin), omitted for admin-only system-wide stats. `?days=` window (default 30) — revenue, order/ticket counts, daily trend, top events (system-wide only) |
 
 There is no refund endpoint anywhere: tickets are never refunded. A payment that lands on an order that's already dead (expired, canceled, hold lost at confirm) is logged for an admin to settle by hand.

@@ -37,6 +37,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | POST | `/auth/account-restore/confirm` | none | `{ token }` → `200 { ok: true, email }`: hủy yêu cầu xóa (không tự đăng nhập). `400` nếu liên kết sai/đã dùng/hết hạn hoặc dữ liệu đã bị xóa |
 | POST | `/organizers/apply` | customer | Nộp đơn xin làm Organizer (set cờ chờ xác minh) |
 | GET | `/users` | admin | Liệt kê/tìm kiếm/lọc user |
+| GET | `/users/:id` | admin | Một tài khoản cho trang chi tiết người dùng của admin (có số CCCD) |
 | PATCH | `/users/:id/lock` | admin | Khóa hoặc mở khóa tài khoản |
 | PATCH | `/users/:id/verify-organizer` | admin | Duyệt đơn xin làm organizer |
 | POST | `/partner-invites` | admin | Mời đối tác qua email (`{ email, fullName, phone? }`). Lưu token dùng một lần (chỉ lưu SHA-256, 7 ngày) và gửi email chứa liên kết; **tài khoản chưa tồn tại**. Mời lại cùng email thì liên kết cũ vô hiệu; `409` nếu email đã đăng ký |
@@ -103,7 +104,7 @@ Danh sách endpoint theo từng service, khớp với các path prefix của API
 | GET | `/orders` | customer | Đơn hàng của tôi, có phân trang |
 | POST | `/orders/:id/cancel` | customer (owner) | Khách hàng tự hủy trước khi thanh toán (giải phóng hold) |
 | POST | `/orders/tickets/:ticketId/cancel` | customer (chủ vé) | UC-04: hủy một vé đã phát hành — **không hoàn tiền**. Vé bị vô hiệu (ticket-service `POST /internal/tickets/:id/owner-cancel`), order item được đặt `canceledAt`, `OrderCanceled` (partial) nhả ghế / trả lại suất vé phổ thông. Giao dịch giữ nguyên trạng thái và số tiền; vé không còn tính vào `maxTicketsPerAccount`. Từ chối nếu vé đã dùng. Idempotent |
-| GET | `/orders` (admin/organizer view) | admin/organizer | Lọc theo sự kiện/trạng thái cho dashboard |
+| GET | `/orders` (admin/organizer view) | admin/organizer | Lọc theo sự kiện/trạng thái cho dashboard; admin lọc được theo `userId` (đơn của một tài khoản) |
 | GET | `/orders/stats` | organizer/admin | `?eventId=` cho một sự kiện của chính mình (hoặc bất kỳ sự kiện nào nếu là admin), bỏ trống để xem thống kê toàn hệ thống (admin-only). `?days=` khoảng thời gian (mặc định 30) — doanh thu, số đơn/vé, xu hướng theo ngày, top sự kiện (chỉ khi xem toàn hệ thống) |
 
 Không có endpoint hoàn tiền nào: vé không bao giờ được hoàn tiền. Khoản thanh toán đến cho một đơn đã chết (hết hạn, đã hủy, mất giữ ghế khi xác nhận) được ghi log để admin xử lý thủ công.

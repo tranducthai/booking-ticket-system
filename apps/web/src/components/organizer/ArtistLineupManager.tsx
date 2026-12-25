@@ -37,7 +37,7 @@ export function ArtistLineupManager({
   const items: ArtistChip[] = eventId ? lineup.map((l) => ({ id: l.artistId, name: l.artist.name, avatarUrl: l.artist.avatarUrl ?? null })) : (draft?.value ?? []);
   const attachedIds = new Set(items.map((a) => a.id));
 
-  const { data: mine, isLoading: loadingMine } = useQuery({ queryKey: ["artists", "mine"], queryFn: artistsApi.mine, enabled: picking });
+  const { data: mine, isLoading: loadingMine } = useQuery({ queryKey: ["artists", "mine"], queryFn: () => artistsApi.mine(), enabled: picking });
   const term = query.trim().toLowerCase();
   const active = (mine ?? []).filter((a) => a.status === "APPROVED" && (!term || a.name.toLowerCase().includes(term)));
 

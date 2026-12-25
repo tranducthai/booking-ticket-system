@@ -1,11 +1,16 @@
 import { Type } from "class-transformer";
-import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from "class-validator";
 import { RefundRequestStatus } from "../../generated/prisma";
 
 export class ListRefundRequestsDto {
   @IsOptional()
   @IsIn(Object.values(RefundRequestStatus))
   status?: RefundRequestStatus;
+
+  /** One buyer's requests (admin console's user page) — every status unless `status` is given. */
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
 
   /** Request code ("HT-1A2B3C4D"), account holder's name or ticket. */
   @IsOptional()

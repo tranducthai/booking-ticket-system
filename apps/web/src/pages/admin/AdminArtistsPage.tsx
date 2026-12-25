@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { fetchOrganizers } from "../../api/admin";
 import { api, apiErrorMessage } from "../../api/client";
 import { artistsApi } from "../../api/artists";
@@ -125,7 +126,9 @@ export function AdminArtistsPage() {
                     {a.name[0]?.toUpperCase()}
                   </span>
                 )}
-                <p className="font-semibold text-ink-900">{a.name}</p>
+                <Link to={`/admin/artists/${a.id}`} className="font-semibold text-ink-900 hover:text-brand-600">
+                  {a.name}
+                </Link>
                 {a.status === "PENDING" && <Badge tone="warning">Chờ duyệt</Badge>}
                 {a.status === "REJECTED" && <Badge tone="danger">Bị từ chối</Badge>}
                 {a.isVerified && <Badge tone="success">Đã xác minh</Badge>}

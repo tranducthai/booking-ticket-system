@@ -8,7 +8,7 @@ export const artistsApi = {
   reject: (id: string, reason: string) => api.patch<Artist>(`/event/artists/${id}/reject`, { reason }).then((r) => r.data),
 
   /** Organizer: artists they created or use in their lineups. `canEdit` = their own and still unverified. */
-  mine: () => api.get<MyArtist[]>("/event/artists/mine").then((r) => r.data),
+  mine: (organizerId?: string) => api.get<MyArtist[]>("/event/artists/mine", { params: { organizerId } }).then((r) => r.data),
 
   /** Public. `verified: true` for the homepage carousel/directory; omitted + `q` for the organizer's lineup picker. */
   search: (params: { q?: string; verified?: boolean; status?: ArtistStatus; page?: number; limit?: number } = {}) =>

@@ -74,7 +74,7 @@ export const refundsApi = {
   minePending: () => api.get<RefundRequest[]>("/booking/refund-requests/mine").then((r) => r.data),
   withdraw: (id: string) => api.post<RefundRequest>(`/booking/refund-requests/${id}/withdraw`).then((r) => r.data),
 
-  adminList: (params: { status?: RefundRequestStatus; q?: string; page?: number; limit?: number }) =>
+  adminList: (params: { status?: RefundRequestStatus; q?: string; userId?: string; page?: number; limit?: number }) =>
     api.get<AdminRefundRequestPage>("/booking/refund-requests", { params }).then((r) => r.data),
   approve: (id: string) => api.post<AdminRefundRequest>(`/booking/refund-requests/${id}/approve`).then((r) => r.data),
   reject: (id: string, reason: string) => api.post<AdminRefundRequest>(`/booking/refund-requests/${id}/reject`, { reason }).then((r) => r.data),
