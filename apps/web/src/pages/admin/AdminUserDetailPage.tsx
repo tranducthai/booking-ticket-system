@@ -24,7 +24,7 @@ type Tab = "info" | "orders" | "refunds" | "memberships" | "events" | "artists" 
 const TABS: Record<Role, Array<{ value: Tab; label: string }>> = {
   CUSTOMER: [
     { value: "info", label: "Thông tin" },
-    { value: "orders", label: "Đơn hàng" },
+    { value: "orders", label: "Giao dịch" },
     { value: "refunds", label: "Yêu cầu hủy vé" },
     { value: "memberships", label: "Thẻ hội viên" },
     { value: "activity", label: "Hoạt động" },
@@ -176,14 +176,14 @@ function Orders({ userId }: { userId: string }) {
   const { data, isLoading } = useQuery({ queryKey: ["admin", "user-orders", userId, page], queryFn: () => adminApi.userOrders(userId, page), placeholderData: (prev) => prev });
   const titles = useEventTitles(data?.data.map((o) => o.eventId) ?? []);
   if (isLoading) return <Spinner />;
-  if (!data || data.data.length === 0) return <EmptyState title="Chưa có đơn hàng nào" />;
+  if (!data || data.data.length === 0) return <EmptyState title="Chưa có giao dịch nào" />;
   return (
     <>
       <div className="table-card">
         <table className="data-table">
           <thead>
             <tr>
-              <th>Mã đơn</th>
+              <th>Mã giao dịch</th>
               <th>Nội dung</th>
               <th className="text-right">Số vé</th>
               <th className="text-right">Tổng tiền</th>
@@ -209,7 +209,7 @@ function Orders({ userId }: { userId: string }) {
                   </td>
                   <td className="text-right">
                     {o.kind === "MEMBERSHIP" ? "—" : NUM.format(tickets)}
-                    {canceled > 0 && <span className="block text-xs text-red-600">{NUM.format(canceled)} đã hủy</span>}
+                    {canceled > 0 && <span className="block whitespace-nowrap text-xs text-red-600">{NUM.format(canceled)} đã hủy</span>}
                   </td>
                   <td className="whitespace-nowrap text-right font-semibold">{formatVnd(o.totalAmount)}</td>
                   <td>
