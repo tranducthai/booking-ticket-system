@@ -43,7 +43,7 @@ export function HomeHero() {
                   {tr("Tìm sự kiện, mua vé điện tử trong vài phút")}
                 </h1>
                 <p className="mt-4 max-w-md text-base leading-relaxed text-ink-600">
-                  {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam. Vé có mã QR, lưu ngay trong tài khoản của bạn.")}
+                  {tr("Hòa nhạc, sân khấu, thể thao và workshop trên khắp Việt Nam.")}
                 </p>
 
                 <p className="mt-8 text-sm text-ink-500">
@@ -126,18 +126,18 @@ function Slide({ active, label, children }: { active: boolean; label: string; ch
   );
 }
 
-/** What a buyer does on EventPass, in order: find and buy, keep the tickets, follow artists with a membership card. */
+/** Why buy here — the headline already says "find and buy", so these are what comes after. */
 const BUYER_STEPS = [
-  { title: "Tìm và mua vé", text: "Tìm sự kiện, nghệ sĩ, nhà tổ chức và thanh toán online trong vài phút." },
-  { title: "Quản lý vé", text: "Vé có mã QR lưu trong Vé của tôi; hủy vé và được hoàn đủ tiền đến 3 ngày trước suất diễn." },
-  { title: "Thẻ hội viên", text: "Đăng ký thẻ hội viên của nghệ sĩ yêu thích để được giảm giá vé và mua trước khi mở bán." },
+  { title: "Thanh toán nhanh", text: "VNPay, MoMo hoặc chuyển khoản, vé QR có ngay trong tài khoản." },
+  { title: "Hủy vé được hoàn đủ tiền", text: "Đổi kế hoạch thì hủy trước suất diễn 3 ngày, không mất phí." },
+  { title: "Ưu đãi cho hội viên", text: "Giảm giá vé và mua trước khi mở bán ở nghệ sĩ bạn yêu thích." },
 ] as const;
 
 /** What an organizer runs from their channel (the organization site's own sections), one ticket each. */
 const ORGANIZER_STEPS = [
-  { title: "Tạo và quản lý sự kiện", text: "Thêm hạng vé hoặc sơ đồ chỗ ngồi, mở bán và theo dõi vé bán, doanh thu, check-in." },
-  { title: "Quản lý nghệ sĩ", text: "Trang riêng cho từng nghệ sĩ: đội hình biểu diễn, bài đăng và người theo dõi." },
-  { title: "Quản lý thẻ hội viên", text: "Thẻ hội viên của nghệ sĩ cho fan giảm giá vé và mua trước khi mở bán." },
+  { title: "Tạo và quản lý sự kiện", text: "Hạng vé hoặc sơ đồ ghế, doanh thu và check-in, gọn trong một trang." },
+  { title: "Quản lý nghệ sĩ", text: "Lịch diễn, bài đăng và người theo dõi của từng nghệ sĩ." },
+  { title: "Quản lý thẻ hội viên", text: "Ưu đãi giá vé và quyền mua sớm cho fan, kèm số thẻ đã bán." },
 ] as const;
 
 /** Same paper-ticket shape as HeroTicket: a numbered stub on the left instead of a banner. */
