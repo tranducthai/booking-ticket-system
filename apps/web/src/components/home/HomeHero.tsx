@@ -56,7 +56,7 @@ export function HomeHero() {
 
               <ol className="hidden flex-col gap-4 lg:flex">
                 {BUYER_STEPS.map((step, i) => (
-                  <StepTicket key={step.title} n={i + 1} title={tr(step.title)} text={tr(step.text)} slot={i} />
+                  <StepTicket key={step.title} n={i + 1} title={tr(step.title)} slot={i} />
                 ))}
               </ol>
             </div>
@@ -126,11 +126,11 @@ function Slide({ active, label, children }: { active: boolean; label: string; ch
   );
 }
 
-/** Why buy here — the headline already says "find and buy", so these are what comes after. */
+/** What a buyer gets on EventPass — titles only. */
 const BUYER_STEPS = [
-  { title: "Thanh toán nhanh", text: "VNPay, MoMo hoặc chuyển khoản, vé QR có ngay trong tài khoản." },
-  { title: "Hủy vé được hoàn đủ tiền", text: "Đổi kế hoạch thì hủy trước suất diễn 3 ngày, không mất phí." },
-  { title: "Ưu đãi cho hội viên", text: "Giảm giá vé và mua trước khi mở bán ở nghệ sĩ bạn yêu thích." },
+  { title: "Tìm kiếm các sự kiện yêu thích của bạn" },
+  { title: "Thanh toán nhanh gọn và tiện lợi" },
+  { title: "Theo dõi các nhà tổ chức và nghệ sĩ yêu thích" },
 ] as const;
 
 /** What an organizer runs from their channel (the organization site's own sections), one ticket each. */
@@ -141,7 +141,7 @@ const ORGANIZER_STEPS = [
 ] as const;
 
 /** Same paper-ticket shape as HeroTicket: a numbered stub on the left instead of a banner. */
-function StepTicket({ n, title, text, slot }: { n: number; title: string; text: string; slot: number }) {
+function StepTicket({ n, title, text, slot }: { n: number; title: string; text?: string; slot: number }) {
   return (
     <li
       style={notches(120)}
@@ -152,8 +152,8 @@ function StepTicket({ n, title, text, slot }: { n: number; title: string; text: 
         <span className="absolute inset-y-3 left-0 border-l border-dashed border-ink-200" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center px-5">
-        <p className="text-[15px] font-extrabold">{title}</p>
-        <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-500">{text}</p>
+        <p className={text ? "text-[15px] font-extrabold" : "text-lg font-extrabold leading-snug"}>{title}</p>
+        {text && <p className="mt-1 line-clamp-2 text-[13px] leading-snug text-ink-500">{text}</p>}
       </div>
     </li>
   );
