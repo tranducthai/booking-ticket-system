@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { adminApi } from "../../api/admin";
 import { AddAccountForm } from "../../components/admin/AddAccountForm";
 import type { Role } from "../../api/types";
@@ -106,7 +107,9 @@ export function AdminUsersPage() {
               {users.map((u) => (
                 <tr key={u.id}>
                   <td>
-                    <p className="font-semibold text-ink-800">{u.fullName}</p>
+                    <Link to={`/admin/users/${u.id}`} className="font-semibold text-ink-800 hover:text-brand-600">
+                      {u.fullName}
+                    </Link>
                     <p className="text-xs text-ink-400">
                       {u.email}
                       {u.phone ? ` · ${u.phone}` : ""}
@@ -120,6 +123,9 @@ export function AdminUsersPage() {
                     <StatusBadge tone={u.isLocked ? "danger" : "success"}>{u.isLocked ? "Đã khóa" : "Hoạt động"}</StatusBadge>
                   </td>
                   <td className="whitespace-nowrap text-right">
+                    <Link to={`/admin/users/${u.id}`} className="text-brand-600 hover:underline">
+                      Chi tiết
+                    </Link>
                     {u.role !== "ADMIN" && (
                       <button
                         onClick={() => {

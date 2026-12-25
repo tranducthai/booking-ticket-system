@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/decorators/current-user.decorator";
 import { Roles } from "../auth/decorators/roles.decorator";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
@@ -46,6 +46,14 @@ export class UsersController {
   @Roles("ADMIN")
   list(@Query() query: ListUsersQueryDto) {
     return this.usersService.listForAdmin(query.page ?? 1, query.limit ?? 20, query.role, query.q);
+  }
+
+  /** Admin console: one account's profile, CCCD included (the admin sees it at the gate lookup too). Below "me". */
+  @Get(":id")
+  @UseGuards(RolesGuard)
+  @Roles("ADMIN")
+  findOne(@Param("id", new ParseUUIDPipe()) id: string) {
+    return this.usersService.findById(id);
   }
 
   @Patch(":id/partner")

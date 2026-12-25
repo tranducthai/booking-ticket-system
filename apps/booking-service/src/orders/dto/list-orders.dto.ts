@@ -7,6 +7,11 @@ export class ListOrdersDto {
   @IsUUID()
   eventId?: string;
 
+  /** Admin only: one account's orders (admin console's user page). */
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
   @IsOptional()
   @IsIn(Object.values(OrderStatus))
   status?: OrderStatus;

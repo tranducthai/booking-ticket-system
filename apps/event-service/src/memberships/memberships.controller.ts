@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from "@nestjs/common";
-import { IsIn, IsOptional } from "class-validator";
+import { IsIn, IsOptional, IsUUID } from "class-validator";
 import { LogActivity } from "../activity-log/log-activity.decorator";
 import { Actor, CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
@@ -15,6 +15,11 @@ class ListMineDto {
   status?: MembershipFilter;
 }
 
+class ListForUserDto extends ListMineDto {
+  @IsUUID()
+  userId!: string;
+}
+
 @Controller()
 export class MembershipsController {
   constructor(private readonly memberships: MembershipsService) {}
@@ -24,6 +29,14 @@ export class MembershipsController {
   @UseGuards(RequireAuthGuard)
   mine(@CurrentActor() actor: Actor, @Query() query: ListMineDto) {
     return this.memberships.listMine(actor.userId!, query.status);
+  }
+
+  /** Admin console's user page: one buyer's cards, same filters as their own list. */
+  @Get("memberships")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  forUser(@Query() query: ListForUserDto) {
+    return this.memberships.listMine(query.userId, query.status);
   }
 
   @Post("memberships/:id/cancel")

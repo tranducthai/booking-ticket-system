@@ -150,10 +150,11 @@ export class RefundRequestsService {
 
   /** Admin queue: one status at a time, newest first (oldest first while pending — those are the ones waiting). */
   async list(query: ListRefundRequestsDto) {
-    const status = query.status ?? RefundRequestStatus.PENDING;
+    // The queue opens on what's waiting; one buyer's page lists all of theirs.
+    const status = query.status ?? (query.userId ? undefined : RefundRequestStatus.PENDING);
     const page = query.page ?? 1;
     const limit = query.limit ?? 50;
-    const where: Prisma.RefundRequestWhereInput = { status };
+    const where: Prisma.RefundRequestWhereInput = { ...(status ? { status } : {}), ...(query.userId ? { userId: query.userId } : {}) };
     const q = query.q?.trim();
     if (q) {
       const code = q.replace(/^HT-?/i, "").toLowerCase();
@@ -167,7 +168,7 @@ export class RefundRequestsService {
         take: limit,
       }),
       this.prisma.refundRequest.count({ where }),
-      this.prisma.refundRequest.groupBy({ by: ["status"], _count: { _all: true } }),
+      this.prisma.refundRequest.groupBy({ by: ["status"], where: query.userId ? { userId: query.userId } : {}, _count: { _all: true } }),
     ]);
     const contacts = await this.users.contacts([...new Set(rows.map((r) => r.userId))]);
     const titles = new Map<string, string>();

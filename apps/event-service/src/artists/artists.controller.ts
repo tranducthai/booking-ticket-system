@@ -40,7 +40,9 @@ export class ArtistsController {
   @Get("mine")
   @UseGuards(RequireAuthGuard, RolesGuard)
   @Roles(Role.ORGANIZER, Role.ADMIN)
-  mine(@CurrentActor() actor: { userId: string; role: Role }) {
+  mine(@CurrentActor() actor: { userId: string; role: Role }, @Query("organizerId") organizerId?: string) {
+    // An admin may look at one organizer's list (admin console's organizer page).
+    if (actor.role === Role.ADMIN && organizerId) return this.artistsService.listMine({ userId: organizerId, role: Role.ORGANIZER });
     return this.artistsService.listMine(actor);
   }
 

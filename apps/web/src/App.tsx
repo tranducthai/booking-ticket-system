@@ -12,6 +12,8 @@ import { AdminEventsApprovalPage } from "./pages/admin/AdminEventsApprovalPage";
 import { AdminLayout } from "./pages/admin/AdminLayout";
 import { AdminReportsPage } from "./pages/admin/AdminReportsPage";
 import { AdminUsersPage } from "./pages/admin/AdminUsersPage";
+import { AdminUserDetailPage } from "./pages/admin/AdminUserDetailPage";
+import { AdminArtistDetailPage } from "./pages/admin/AdminArtistDetailPage";
 import { AdminEventsPage } from "./pages/admin/AdminEventsPage";
 import { AdminRefundsPage } from "./pages/admin/AdminRefundsPage";
 import { AcceptInvitePage } from "./pages/AcceptInvitePage";
@@ -166,9 +168,11 @@ export default function App() {
         <Route path="refunds" element={<AdminRefundsPage />} />
         <Route path="partners" element={<Navigate to="/admin/users" replace />} />
         <Route path="users" element={<AdminUsersPage />} />
+        <Route path="users/:id" element={<AdminUserDetailPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="promotions" element={<AdminPromotionsPage />} />
         <Route path="artists" element={<AdminArtistsPage />} />
+        <Route path="artists/:id" element={<AdminArtistDetailPage />} />
         <Route path="reports" element={<Navigate to="/admin" replace />} />
       </Route>
       )}

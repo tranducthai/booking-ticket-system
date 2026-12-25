@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from "@nestjs/common";
 import { Actor, CurrentActor } from "../auth/current-actor.decorator";
 import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { Role } from "../auth/role";
@@ -18,6 +18,14 @@ export class TicketsController {
   @Roles(Role.CHECKER, Role.ORGANIZER, Role.ADMIN)
   checkedInByMe(@CurrentActor() actor: Actor, @Query() query: ListMineDto) {
     return this.ticketsService.listCheckedInBy(actor.userId!, query.page, query.limit);
+  }
+
+  /** Admin console's gate-staff page: the tickets one checker admitted. Static route: above "tickets/:id". */
+  @Get("tickets/checked-in")
+  @UseGuards(RequireAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  checkedInBy(@Query("checkerId", new ParseUUIDPipe()) checkerId: string, @Query() query: ListMineDto) {
+    return this.ticketsService.listCheckedInBy(checkerId, query.page, query.limit);
   }
 
   @Get("tickets/mine")

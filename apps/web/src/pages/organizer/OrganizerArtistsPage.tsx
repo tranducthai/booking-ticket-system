@@ -21,7 +21,7 @@ import { exportArtistsCsv } from "../../lib/exports";
  */
 export function OrganizerArtistsPage() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery({ queryKey: ["artists", "mine"], queryFn: artistsApi.mine });
+  const { data, isLoading } = useQuery({ queryKey: ["artists", "mine"], queryFn: () => artistsApi.mine() });
   const [creating, setCreating] = useState<ArtistFormValue | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<ArtistStatusFilterValue>("ALL");

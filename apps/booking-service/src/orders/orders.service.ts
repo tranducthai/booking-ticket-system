@@ -105,8 +105,9 @@ export class OrdersService {
         throw new ForbiddenException("You do not own this event");
       }
     }
-    const where: { eventId?: string; status?: OrderStatus } = {};
+    const where: { userId?: string; eventId?: string; status?: OrderStatus } = {};
     if (query.eventId) where.eventId = query.eventId;
+    if (query.userId && actor.role === Role.ADMIN) where.userId = query.userId;
     if (query.status) where.status = query.status;
     return this.paginate(where, query);
   }
