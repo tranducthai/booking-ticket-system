@@ -379,6 +379,7 @@ enum TicketStatus {
 model Ticket {
   id          String       @id @default(uuid())
   orderItemId String       @unique // chỉ chứa ID, tham chiếu vào booking-service, quan hệ 1-1
+  ticketTypeId String?     // chỉ chứa ID, tham chiếu vào event-service — hạng vé đã mua; với sự kiện nhiều ngày, cổng chỉ nhận vé ở đúng suất diễn của hạng đó
   eventId     String       // chỉ chứa ID, tham chiếu vào event-service, denormalize để tra cứu lúc check-in
   userId      String       // chỉ chứa ID, tham chiếu vào user-service, denormalize cho "vé của tôi"
   qrPayload   String       @unique // payload đã ký, mã hóa vào QR (xem 09-event-contracts.md)
@@ -412,6 +413,7 @@ Chỉ đơn thuần là consumer của broker (xem [09-event-contracts.md](09-ev
 | `OrderItem.seatId` | booking-service | `Seat.id` (event-service) |
 | `Payment.orderId` | payment-service | `Order.id` (booking-service) |
 | `Ticket.orderItemId` | ticket-service | `OrderItem.id` (booking-service) |
+| `Ticket.ticketTypeId` | ticket-service | `TicketType.id` (event-service) |
 | `Ticket.eventId` | ticket-service | `Event.id` (event-service) |
 | `Ticket.userId` | ticket-service | `User.id` (user-service) |
 

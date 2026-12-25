@@ -82,6 +82,7 @@ export class OrderPaidConsumer implements OnModuleInit {
         data: {
           id: ticketId,
           orderItemId: item.orderItemId,
+          ticketTypeId: item.ticketTypeId ?? null,
           eventId,
           userId,
           qrPayload: signed.qrPayload,
