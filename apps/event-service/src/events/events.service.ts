@@ -188,33 +188,30 @@ export class EventsService {
   }
 
   /**
-   * Home page "Sự kiện nổi bật" (featured.ts): per category, the newest sale with tickets left, then the sale opening
-   * soonest. "Tickets left": a visible ticket category with unsold tickets, an available seat, or free entry.
+   * Home page "Sự kiện nổi bật" (featured.ts): the events on sale now with the most tickets available. Counted as the
+   * unsold tickets of visible tiers whose own sale window is open, plus available seats. Free-entry events have no
+   * ticket count, so they don't compete.
    */
   async featured() {
     const now = new Date();
     const events = await this.prisma.event.findMany({
       where: { status: EventStatus.PUBLISHED, isPublic: true, endTime: { gt: now } },
       include: {
-        category: true,
-        ticketTypes: { select: { salesStart: true, isHidden: true, quantityTotal: true, quantitySold: true } },
+        ticketTypes: { select: { salesStart: true, salesEnd: true, isHidden: true, quantityTotal: true, quantitySold: true } },
         seatMap: { select: { zones: { select: { _count: { select: { seats: { where: { status: SeatStatus.AVAILABLE } } } } } } } },
       },
     });
     const candidates = events.map(({ ticketTypes, seatMap, ...event }) => ({
       ...event,
-      categorySlug: event.category?.slug ?? null,
       opensAt: saleOpensAt({ ...event, ticketTypes }),
-      hasTicketsLeft:
-        event.ticketMode === "FREE_ENTRY" ||
-        ticketTypes.some((t) => !t.isHidden && t.quantitySold < t.quantityTotal) ||
-        (seatMap?.zones.some((z) => z._count.seats > 0) ?? false),
+      ticketsLeft:
+        ticketTypes
+          .filter((t) => !t.isHidden && (!t.salesStart || t.salesStart <= now) && (!t.salesEnd || t.salesEnd > now))
+          .reduce((sum, t) => sum + Math.max(0, t.quantityTotal - t.quantitySold), 0) +
+        (seatMap?.zones.reduce((sum, z) => sum + z._count.seats, 0) ?? 0),
     }));
     const picked = selectFeatured(candidates, now);
-    const withBadges = await this.promotions.withBadges(
-      picked.map(({ event: { categorySlug: _c, opensAt, hasTicketsLeft: _h, ...event }, kind }) => ({ ...event, featuredKind: kind, salesOpenAt: opensAt })),
-    );
-    return withBadges;
+    return this.promotions.withBadges(picked.map(({ opensAt, ...event }) => ({ ...event, salesOpenAt: opensAt })));
   }
 
   /**

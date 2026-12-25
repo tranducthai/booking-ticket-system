@@ -36,7 +36,8 @@ export interface SearchEventsParams {
   limit?: number;
 }
 
-export type FeaturedEvent = EventItem & { featuredKind: "new" | "upcoming"; salesOpenAt: string };
+/** event-service featured.ts: on sale now, ranked by tickets still available. */
+export type FeaturedEvent = EventItem & { ticketsLeft: number; salesOpenAt: string };
 
 export interface RecommendedEvent {
   id: string;
