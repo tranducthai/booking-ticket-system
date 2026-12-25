@@ -38,7 +38,7 @@ describe("TicketsService.checkIn", () => {
 
   beforeEach(() => {
     const hour = 3_600_000;
-    gateEvent = { id: "e1", title: "Đêm nhạc", startTime: new Date(Date.now() + hour).toISOString(), endTime: new Date(Date.now() + 4 * hour).toISOString(), venueName: "Nhà hát", status: "PUBLISHED", organizerId: "org-1" };
+    gateEvent = { id: "e1", title: "Đêm nhạc", startTime: new Date(Date.now() + hour).toISOString(), endTime: new Date(Date.now() + 4 * hour).toISOString(), venueName: "Nhà hát", status: "PUBLISHED", organizerId: "org-1", ticketTypes: [], showtimes: [] };
     tickets = {};
     prisma = {
       ticket: {
@@ -159,6 +159,26 @@ describe("TicketsService.checkIn", () => {
       gateEvent.endTime = new Date(Date.now() - hour).toISOString();
       await expect(service.scan(code, checker, true)).rejects.toThrow("đã kết thúc");
       expect(tickets.t1.status).toBe(TicketStatus.ISSUED);
+    });
+
+    it("admits a multi-date ticket only at its own showtime", async () => {
+      // A 3-day festival on now; the ticket's tier sells day 2 (tomorrow).
+      gateEvent.startTime = new Date(Date.now() - hour).toISOString();
+      gateEvent.endTime = new Date(Date.now() + 60 * hour).toISOString();
+      gateEvent.showtimes = [
+        { id: "day1", startTime: new Date(Date.now() - hour).toISOString(), endTime: new Date(Date.now() + 3 * hour).toISOString() },
+        { id: "day2", startTime: new Date(Date.now() + 23 * hour).toISOString(), endTime: new Date(Date.now() + 27 * hour).toISOString() },
+      ];
+      gateEvent.ticketTypes = [{ id: "ga-day1", showtimeId: "day1" }, { id: "ga-day2", showtimeId: "day2" }];
+      const day2 = issue("t2");
+      tickets.t2.ticketTypeId = "ga-day2";
+      await expect(service.scan(day2, checker, true)).rejects.toThrow("chưa đến giờ soát vé suất này");
+      await expect(service.checkIn("e1", day2, organizer)).rejects.toThrow("chưa đến giờ soát vé suất này");
+      expect(tickets.t2.status).toBe(TicketStatus.ISSUED);
+
+      const day1 = issue("t1");
+      tickets.t1.ticketTypeId = "ga-day1";
+      await expect(service.scan(day1, checker, true)).resolves.toMatchObject({ status: TicketStatus.USED });
     });
 
     it("refuses a forged code and an organizer scanning someone else's event", async () => {

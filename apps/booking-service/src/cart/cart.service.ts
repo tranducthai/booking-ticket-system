@@ -56,7 +56,7 @@ export class CartService {
       }
     }
 
-    const { viaWaitingRoom } = await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, afterQueueCheck);
+    const { viaWaitingRoom, maxTicketsPerAccount } = await this.assertOnSaleAndWithinAccountLimit(userId, dto.eventId, requestedQuantity, afterQueueCheck);
     // Sales window (with a member's presale) + membership discount — event-service owns both.
     const purchase = await this.eventClient.purchaseCheck(
       dto.eventId,
@@ -78,7 +78,7 @@ export class CartService {
       // unavailable this throws immediately, before any GA reservation
       // (which would otherwise need its own rollback) is ever attempted.
       if (seatIds.length > 0) {
-        const held = await this.eventClient.holdSeatsBatch(seatIds, orderId, userId);
+        const held = await this.eventClient.holdSeatsBatch(seatIds, orderId, userId, dto.eventId);
         for (const h of held) {
           itemsData.push({ seatId: h.seatId, price: h.price, quantity: 1 });
           subtotal += h.price;
@@ -133,6 +133,16 @@ export class CartService {
       },
       include: { items: true },
     });
+    if (maxTicketsPerAccount != null && (await this.ticketsHeld(userId, dto.eventId, order.createdAt)) > maxTicketsPerAccount) {
+      // The cap was checked before any inventory was reserved, so parallel requests could all pass it. Counting
+      // again over the orders opened up to this one keeps the earliest within the cap and undoes the later ones.
+      await this.prisma.$transaction([
+        this.prisma.orderItem.deleteMany({ where: { orderId } }),
+        this.prisma.order.delete({ where: { id: orderId } }),
+      ]);
+      await this.rollback(orderId, userId, seatIds, acquiredTicketTypes);
+      throw new BadRequestException(`Mỗi tài khoản chỉ được mua tối đa ${maxTicketsPerAccount} vé cho sự kiện này.`);
+    }
     this.metrics.ordersCreatedTotal.inc();
     const quantity = order.items.reduce((sum, i) => sum + i.quantity, 0);
     await this.activity.record({
@@ -172,7 +182,7 @@ export class CartService {
     eventId: string,
     requestedQuantity: number,
     afterQueueCheck?: () => Promise<void>,
-  ): Promise<{ viaWaitingRoom: boolean }> {
+  ): Promise<{ viaWaitingRoom: boolean; maxTicketsPerAccount: number | null }> {
     const event = await this.eventClient.getEvent(eventId, { forHold: true });
     // Sales stop the
     // moment the organizer files a cancellation request, not only once an
@@ -187,14 +197,9 @@ export class CartService {
       throw new ForbiddenException("Sự kiện đang dùng phòng chờ — vui lòng xếp hàng trước khi giữ vé");
     }
     await afterQueueCheck?.();
-    if (event.maxTicketsPerAccount == null) return { viaWaitingRoom };
+    if (event.maxTicketsPerAccount == null) return { viaWaitingRoom, maxTicketsPerAccount: null };
 
-    const existingOrders = await this.prisma.order.findMany({
-      where: { userId, eventId, status: { in: [OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.TICKET_ISSUED] } },
-      // A ticket the holder canceled (no refund) no longer counts — they may buy another one.
-      include: { items: { where: { canceledAt: null } } },
-    });
-    const alreadyHeld = existingOrders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
+    const alreadyHeld = await this.ticketsHeld(userId, eventId);
 
     if (alreadyHeld + requestedQuantity > event.maxTicketsPerAccount) {
       const remaining = Math.max(0, event.maxTicketsPerAccount - alreadyHeld);
@@ -202,7 +207,24 @@ export class CartService {
         `Mỗi tài khoản chỉ được mua tối đa ${event.maxTicketsPerAccount} vé cho sự kiện này (còn lại ${remaining}).`,
       );
     }
-    return { viaWaitingRoom };
+    return { viaWaitingRoom, maxTicketsPerAccount: event.maxTicketsPerAccount };
+  }
+
+  /**
+   * Tickets this account holds for the event: every PENDING_PAYMENT/PAID/TICKET_ISSUED order, minus tickets the
+   * holder canceled (they may buy another one). `createdUpTo` limits it to orders opened no later than that moment.
+   */
+  private async ticketsHeld(userId: string, eventId: string, createdUpTo?: Date): Promise<number> {
+    const orders = await this.prisma.order.findMany({
+      where: {
+        userId,
+        eventId,
+        status: { in: [OrderStatus.PENDING_PAYMENT, OrderStatus.PAID, OrderStatus.TICKET_ISSUED] },
+        ...(createdUpTo ? { createdAt: { lte: createdUpTo } } : {}),
+      },
+      include: { items: { where: { canceledAt: null } } },
+    });
+    return orders.reduce((sum, o) => sum + o.items.reduce((s, i) => s + i.quantity, 0), 0);
   }
 
   /**

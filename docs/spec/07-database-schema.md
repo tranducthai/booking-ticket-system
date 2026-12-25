@@ -379,6 +379,7 @@ enum TicketStatus {
 model Ticket {
   id          String       @id @default(uuid())
   orderItemId String       @unique // ID-only reference into booking-service, 1-to-1
+  ticketTypeId String?     // ID-only reference into event-service — the tier bought; on a multi-date event the gate admits the ticket only at that tier's showtime
   eventId     String       // ID-only reference into event-service, denormalized for check-in lookups
   userId      String       // ID-only reference into user-service, denormalized for "my tickets"
   qrPayload   String       @unique // signed payload encoded into the QR (see 09-event-contracts.md)
@@ -412,6 +413,7 @@ Purely a broker consumer (see [09-event-contracts.md](09-event-contracts.md)); n
 | `OrderItem.seatId` | booking-service | `Seat.id` (event-service) |
 | `Payment.orderId` | payment-service | `Order.id` (booking-service) |
 | `Ticket.orderItemId` | ticket-service | `OrderItem.id` (booking-service) |
+| `Ticket.ticketTypeId` | ticket-service | `TicketType.id` (event-service) |
 | `Ticket.eventId` | ticket-service | `Event.id` (event-service) |
 | `Ticket.userId` | ticket-service | `User.id` (user-service) |
 

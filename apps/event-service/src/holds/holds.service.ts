@@ -52,7 +52,7 @@ export class HoldsService {
    * either holds all N or none, never a partial set left for the sweeper
    * to clean up.
    */
-  async holdSeatsBatch(seatIds: string[], orderId: string, userId: string) {
+  async holdSeatsBatch(seatIds: string[], orderId: string, userId: string, expectedEventId?: string) {
     const seats = await this.prisma.seat.findMany({ where: { id: { in: seatIds } }, include: SEAT_INCLUDE });
     if (seats.length !== seatIds.length) {
       throw new NotFoundException("One or more seats not found");
@@ -60,6 +60,11 @@ export class HoldsService {
     const eventId = seats[0].zone.seatMap.eventId;
     if (seats.some((s) => s.zone.seatMap.eventId !== eventId)) {
       throw new BadRequestException("All seats in one hold request must belong to the same event");
+    }
+    // booking-service checks the sales window, waiting room and per-account cap of the order's event only, and the
+    // ticket is issued for that event — so a seat of any other event must be refused here.
+    if (expectedEventId !== undefined && eventId !== expectedEventId) {
+      throw new BadRequestException("Ghế không thuộc sự kiện này");
     }
     const blocked = seats.find((s) => s.status === SeatStatus.BLOCKED);
     if (blocked) throw new BadRequestException(`Seat ${blocked.id} is blocked`);

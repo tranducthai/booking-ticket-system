@@ -103,8 +103,9 @@ export class EventServiceClient {
     seatIds: string[],
     orderId: string,
     userId: string,
+    eventId: string,
   ): Promise<Array<{ seatId: string; expiresAt: string; price: number; discount?: number; promotionName?: string | null }>> {
-    return this.post(`/internal/seats/hold-batch`, { seatIds, orderId, userId });
+    return this.post(`/internal/seats/hold-batch`, { seatIds, orderId, userId, eventId });
   }
 
   async extendHold(seatId: string, orderId: string, userId: string): Promise<{ expiresAt: string }> {
