@@ -2,58 +2,38 @@ import { selectFeatured, FeaturedCandidate } from "./featured";
 
 const now = new Date("2026-12-17T10:00:00Z");
 const day = (d: number) => new Date(now.getTime() + d * 86_400_000);
-const ev = (id: string, categorySlug: string, opensInDays: number, over: Partial<FeaturedCandidate> = {}): FeaturedCandidate => ({
+const ev = (id: string, ticketsLeft: number, over: Partial<FeaturedCandidate> = {}): FeaturedCandidate => ({
   id,
-  categorySlug,
-  opensAt: day(opensInDays),
+  startTime: day(30),
+  endTime: day(30.1),
+  opensAt: day(-5),
   salesEndTime: null,
-  endTime: day(60),
-  hasTicketsLeft: true,
+  ticketsLeft,
   ...over,
 });
 
 describe("selectFeatured", () => {
-  it("per category: the most recently opened sale, then the soonest upcoming one — new picks first", () => {
-    const out = selectFeatured(
-      [
-        ev("music-old", "am-nhac", -20),
-        ev("music-new", "am-nhac", -1),
-        ev("music-soon", "am-nhac", 2),
-        ev("music-later", "am-nhac", 9),
-        ev("sport-new", "the-thao", -3),
-        ev("talk-soon", "hoi-thao-workshop", 1),
-        ev("tour", "tham-quan-trai-nghiem", -1), // not a featured category
-      ],
-      now,
-    );
-    expect(out.map((o) => `${o.kind}:${o.event.id}`)).toEqual(["new:music-new", "new:sport-new", "upcoming:music-soon", "upcoming:talk-soon"]);
+  it("keeps the 5 events with the most tickets available, most first", () => {
+    const out = selectFeatured([ev("a", 10), ev("b", 500), ev("c", 40), ev("d", 120), ev("e", 3), ev("f", 900)], now);
+    expect(out.map((e) => e.id)).toEqual(["f", "b", "d", "c", "a"]);
   });
 
-  it("keeps at most 5: the newest sales first, then the soonest openings", () => {
-    const out = selectFeatured(
-      [
-        ev("music-new", "am-nhac", -1),
-        ev("sport-new", "the-thao", -1),
-        ev("stage-new", "san-khau-nghe-thuat", -1),
-        ev("talk-new", "hoi-thao-workshop", -1),
-        ev("music-soon", "am-nhac", 1),
-        ev("sport-soon", "the-thao", 2),
-      ],
-      now,
-    );
-    expect(out.map((o) => o.event.id)).toEqual(["music-new", "sport-new", "stage-new", "talk-new", "music-soon"]);
+  it("breaks a tie with the event that starts sooner", () => {
+    const out = selectFeatured([ev("later", 50, { startTime: day(40) }), ev("sooner", 50, { startTime: day(10) })], now);
+    expect(out.map((e) => e.id)).toEqual(["sooner", "later"]);
   });
 
-  it("skips sold-out, sales-closed and ended events", () => {
+  it("skips events not on sale yet, sales closed, ended or sold out", () => {
     const out = selectFeatured(
       [
-        ev("sold-out", "am-nhac", -1, { hasTicketsLeft: false }),
-        ev("closed", "am-nhac", -2, { salesEndTime: day(-0.5) }),
-        ev("over", "am-nhac", -3, { endTime: day(-1) }),
-        ev("still-on", "am-nhac", -10),
+        ev("not-yet", 1000, { opensAt: day(2) }),
+        ev("closed", 900, { salesEndTime: day(-0.5) }),
+        ev("over", 800, { endTime: day(-1) }),
+        ev("sold-out", 0),
+        ev("on-sale", 5),
       ],
       now,
     );
-    expect(out.map((o) => o.event.id)).toEqual(["still-on"]);
+    expect(out.map((e) => e.id)).toEqual(["on-sale"]);
   });
 });
