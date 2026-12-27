@@ -59,14 +59,13 @@ export class OrdersController {
     return this.ordersService.getSystemStats(query);
   }
 
-  /** An event's buyer list for its organizer (no money) or an admin. Before "orders/:id". */
+  /** An event's buyer list (ticket prices included) for its organizer or an admin. Before "orders/:id". */
   @Get("orders/event-buyers")
   @UseGuards(RequireAuthGuard)
   eventBuyers(@CurrentActor() actor: { userId: string; role: Role }, @Query("eventId") eventId?: string) {
     if (actor.role !== Role.ORGANIZER && actor.role !== Role.ADMIN) throw new ForbiddenException("Chỉ ban tổ chức hoặc quản trị viên xem được danh sách người mua");
     if (!eventId) throw new BadRequestException("eventId is required");
-    const rows = this.ordersService.eventBuyers(eventId, actor);
-    return actor.role === Role.ADMIN ? rows : rows.then(hideMoney);
+    return this.ordersService.eventBuyers(eventId, actor);
   }
 
   @Get("orders/:id")

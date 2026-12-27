@@ -194,11 +194,11 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
       {asAdmin && event.status !== "CANCELED" && <EventPromotionsPanel event={event} />}
 
       {/* Sales figures only mean something once the event has been on sale. */}
-      {asAdmin && (event.status === "PUBLISHED" || event.status === "CANCELED") && <EventSalesStats eventId={event.id} />}
+      {(event.status === "PUBLISHED" || event.status === "CANCELED") && <EventSalesStats eventId={event.id} />}
 
       <EventOverview event={event} />
 
-      <EventTicketsPanel event={event} showMoney={asAdmin} />
+      <EventTicketsPanel event={event} />
 
       {/* Admins don't cancel / reschedule from here — they only see a canceled event and answer an organizer's cancel request. */}
       {(event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}

@@ -41,9 +41,9 @@ const ticketCode = (t: Ticket | undefined) => (t ? t.id.replace(/-/g, "").slice(
  * An event's sold tickets (organizer of the event / admin): one row per ticket with its holder and check-in state,
  * filterable by check-in, searchable, exportable to CSV. Orders come from booking-service, check-in from
  * ticket-service (GET /events/:id/attendees), joined on the order item. Hidden until the event has sold something.
- * The price column is admin-only — booking-service zeroes money for an organizer anyway.
+ * Includes each ticket's price — the organizer sees their own event's money, like an admin.
  */
-export function EventTicketsPanel({ event, showMoney }: { event: EventItem; showMoney: boolean }) {
+export function EventTicketsPanel({ event }: { event: EventItem }) {
   const { data: orders, isLoading, error } = useQuery({
     queryKey: ["event-buyers", event.id],
     queryFn: () => bookingApi.eventBuyers(event.id),
@@ -101,7 +101,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
   const pct = live.length ? Math.round((checked / live.length) * 100) : 0;
 
   const exportCsv = () => {
-    const header = ["Mã vé", "Vé", "Họ tên", "Email", "Số điện thoại", "Mã giao dịch", "Ngày mua", ...(showMoney ? ["Giá vé (VND)"] : []), "Trạng thái vé", "Check-in lúc"];
+    const header = ["Mã vé", "Vé", "Họ tên", "Email", "Số điện thoại", "Mã giao dịch", "Ngày mua", "Giá vé (VND)", "Trạng thái vé", "Check-in lúc"];
     const lines = filtered.map((r) => [
       ticketCode(r.ticket),
       r.label,
@@ -110,7 +110,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
       r.order.phone,
       r.order.orderId,
       csvDate(r.order.createdAt),
-      ...(showMoney ? [r.item.price] : []),
+      r.item.price,
       voidReason(r.item) ?? (r.ticket?.status === "CANCELED" ? "Đã hủy" : r.check === "issuing" ? "Đang xuất vé" : cancelRequested(r) ? "Hợp lệ · đang yêu cầu hủy" : "Hợp lệ"),
       r.ticket?.checkedInAt ? csvDate(r.ticket.checkedInAt) : "",
     ]);
@@ -165,7 +165,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
               <th className="px-3 py-2.5 font-semibold">Vé</th>
               <th className="px-3 py-2.5 font-semibold">Người mua</th>
               <th className="px-3 py-2.5 font-semibold">Số điện thoại</th>
-              {showMoney && <th className="px-3 py-2.5 text-right font-semibold">Giá vé</th>}
+              <th className="px-3 py-2.5 text-right font-semibold">Giá vé</th>
               <th className="px-3 py-2.5 font-semibold">Ngày mua</th>
               <th className="px-3 py-2.5 font-semibold">Check-in</th>
             </tr>
@@ -184,7 +184,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
                     <p className="text-xs text-ink-500">{r.order.email ?? r.order.userId}</p>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5">{r.order.phone ?? "—"}</td>
-                  {showMoney && <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatVnd(r.item.price)}</td>}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">{formatVnd(r.item.price)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-ink-600">{formatDateTime(r.order.createdAt)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     {r.check === "checked" ? (
@@ -222,7 +222,7 @@ export function EventTicketsPanel({ event, showMoney }: { event: EventItem; show
             })}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={showMoney ? 6 : 5} className="px-3 py-8 text-center text-ink-500">
+                <td colSpan={6} className="px-3 py-8 text-center text-ink-500">
                   {q.trim()
                     ? "Không có vé nào khớp từ khóa"
                     : filter === "checked"
