@@ -17,6 +17,17 @@ function queueKey(eventId: string): string {
 function seenKey(eventId: string): string {
   return `waiting-room:seen:${eventId}`; // ZSET userId -> last status poll (ms): stop polling = left the queue
 }
+/**
+ * KEYS[1] queue, KEYS[2] active; ARGV user, now, turnEndsAt, maxActive. Admits the user (returns 1) only if nobody
+ * is queued and fewer than maxActive turns are still running; otherwise 0 and the caller queues them as usual.
+ */
+const ADMIT_IF_NO_LINE = `
+if redis.call("ZCARD", KEYS[1]) > 0 then return 0 end
+if redis.call("ZCOUNT", KEYS[2], "(" .. ARGV[2], "+inf") >= tonumber(ARGV[4]) then return 0 end
+redis.call("ZADD", KEYS[2], ARGV[3], ARGV[1])
+return 1
+`;
+
 function activeKey(eventId: string): string {
   return `waiting-room:active:${eventId}`; // ZSET userId -> turn ends at (ms): buyers currently let in
 }
@@ -70,7 +81,8 @@ interface GateInfo {
  *   WAITING_ROOM_AUTO_THRESHOLD_PER_SEC requests a second (noteArrival).
  * - The room opens WAITING_ROOM_OPENS_BEFORE_SALE_MINUTES (default 120) before the sale starts. Joining needs
  *   a signed-in account; positions are handed out first come, first served and shown straight away.
- * - Nobody is let in before the sale starts. From then on at most WAITING_ROOM_MAX_ACTIVE (default 1,000) people
+ * - Nobody is let in before the sale starts. Once it has, joining with nobody in line and a free slot lets the buyer
+ *   straight in (no wait for the release tick). From then on at most WAITING_ROOM_MAX_ACTIVE (default 1,000) people
  *   choose tickets at once: whenever one of them holds tickets (booking-service calls completeTurn), leaves or
  *   runs out of their WAITING_ROOM_TURN_SECONDS (default 600), the next person in line is let in.
  * - Leaving loses the place: a queued user who stops polling status for WAITING_ROOM_HEARTBEAT_TIMEOUT_SECONDS
@@ -153,6 +165,16 @@ export class WaitingRoomService {
     if ((await this.remaining(eventId)) === 0) throw new BadRequestException("Sự kiện đã bán hết vé");
 
     const now = Date.now();
+    // Nobody to wait for: once the sale is on, with no one in line and a free slot, the buyer goes straight in
+    // instead of queueing for the next release tick. Checked and taken in one Lua call so two joiners can't both
+    // take the last slot, and someone already in line is never overtaken.
+    if (!gate.salesStartAt || now >= gate.salesStartAt.getTime()) {
+      const admitted = await this.redis.eval(ADMIT_IF_NO_LINE, 2, queueKey(eventId), activeKey(eventId), userId, now, now + this.turnMs, this.maxActive);
+      if (admitted === 1) {
+        await this.redis.sadd(trackedEventsKey(), eventId); // so the release tick expires the turn and refreshes stock
+        return this.status(eventId, userId);
+      }
+    }
     await this.redis
       .pipeline()
       .zadd(queueKey(eventId), "NX", now, userId)

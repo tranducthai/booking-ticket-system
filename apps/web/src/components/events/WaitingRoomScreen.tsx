@@ -14,14 +14,17 @@ function splitDuration(ms: number) {
   return { hours: Math.floor(total / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
 }
 
-/** Takes the place of the ticket list once the room is open. */
-export function WaitingRoomEntry({ onJoin, joining, error }: { onJoin: () => void; joining: boolean; error: string | null }) {
+/**
+ * Takes the place of the ticket list once the room is open. After the sale has started a signed-in buyer joins by
+ * themselves (and goes straight in when nobody is waiting), so a signed-out visitor is only asked to sign in.
+ */
+export function WaitingRoomEntry({ onJoin, joining, error, signInToBuy = false }: { onJoin: () => void; joining: boolean; error: string | null; signInToBuy?: boolean }) {
   return (
     <div className="mt-5 rounded-xl border border-ink-100 p-5">
-      <span className="inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">{tr("Phòng chờ đang mở")}</span>
+      {!signInToBuy && <span className="inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">{tr("Phòng chờ đang mở")}</span>}
       {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-      <button type="button" onClick={onJoin} disabled={joining} className="btn-primary mt-4 w-full py-3 text-base">
-        {joining ? tr("Đang xử lý...") : tr("Vào phòng chờ")}
+      <button type="button" onClick={onJoin} disabled={joining} className={`btn-primary w-full py-3 text-base ${signInToBuy && !error ? "" : "mt-4"}`}>
+        {joining ? tr("Đang xử lý...") : signInToBuy ? tr("Đăng nhập để mua vé") : tr("Vào phòng chờ")}
       </button>
     </div>
   );

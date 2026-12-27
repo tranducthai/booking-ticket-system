@@ -6,10 +6,16 @@ import { EventTile } from "./EventTile";
 
 const SHOWN = 3;
 
-/** The event page's "Ban tổ chức" section: one row of the organizer's other upcoming events, with a link to their full page. */
-export function OrganizerOtherEvents({ organizerId, eventId }: { organizerId: string; eventId: string }) {
+const brand = (name: string | null | undefined) => (name ?? "").trim().toLocaleLowerCase("vi");
+
+/**
+ * The event page's "Ban tổ chức" section: one row of the organizer's other upcoming events, with a link to their full
+ * page. One account can run events under several brands (Event.organizerName), so only events shown under the same
+ * brand as this one are listed — a "Riot Games" event doesn't suggest the account's cooking workshops.
+ */
+export function OrganizerOtherEvents({ organizerId, organizerName, eventId }: { organizerId: string; organizerName: string | null; eventId: string }) {
   const { data } = useQuery({ queryKey: ["organizer", organizerId, "events"], queryFn: () => organizersApi.events(organizerId) });
-  const others = (data?.upcomingEvents ?? []).filter((e) => e.id !== eventId);
+  const others = (data?.upcomingEvents ?? []).filter((e) => e.id !== eventId && (!organizerName || brand(e.organizerName) === brand(organizerName)));
   if (others.length === 0) return null;
 
   return (

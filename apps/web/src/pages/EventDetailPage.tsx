@@ -180,6 +180,25 @@ export function EventDetailPage() {
     });
   }
 
+  // Once the sale is on, a signed-in buyer doesn't have to press "Vào phòng chờ": they join by themselves, and with
+  // nobody in line and a free slot the server lets them straight in — the tickets show at once, with no "your turn"
+  // screen. Only if there is a line do they see it. Before the sale, the room is a wait anyway, so the button stays.
+  const saleStarted = gated && (!room?.salesStartAt || now >= new Date(room.salesStartAt).getTime());
+  const [autoJoined, setAutoJoined] = useState(false);
+  const autoJoin = roomOpen && saleStarted && isAuthenticated && room?.state === "OUT" && !autoJoined;
+  useEffect(() => {
+    if (!autoJoin) return;
+    setAutoJoined(true);
+    setJoinError(null);
+    waitingRoom.join.mutate(undefined, {
+      onSuccess: (s) => {
+        if (s.state === "ADMITTED" && s.turnEndsAt) setTurnSeen(s.turnEndsAt);
+      },
+      onError: (err) => setJoinError(apiErrorMessage(err, tr("Không thể vào phòng chờ — vui lòng thử lại."))),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the conditions are first met
+  }, [autoJoin]);
+
   // Each waiting-room screen replaces the whole page: start it at the top, not at the scroll position of the ticket section.
   const roomScreen =
     room?.state === "WAITING" || room?.state === "SOLD_OUT" ? room.state : admitted && room?.turnEndsAt && turnSeen !== room.turnEndsAt ? "YOUR_TURN" : "PAGE";
@@ -418,7 +437,7 @@ export function EventDetailPage() {
               </div>
             )}
             {showWaitingRoomEntry ? (
-              <WaitingRoomEntry onJoin={joinWaitingRoom} joining={waitingRoom.join.isPending} error={joinError} />
+              <WaitingRoomEntry onJoin={joinWaitingRoom} joining={waitingRoom.join.isPending} error={joinError} signInToBuy={saleStarted && !isAuthenticated} />
             ) : (
             <div className="mt-5">
               {isSeatMap ? (
@@ -486,7 +505,7 @@ export function EventDetailPage() {
                   </Link>
                 </div>
               </div>
-              <OrganizerOtherEvents organizerId={event.organizerId} eventId={event.id} />
+              <OrganizerOtherEvents organizerId={event.organizerId} organizerName={event.organizerName ?? null} eventId={event.id} />
             </section>
           )}
 
