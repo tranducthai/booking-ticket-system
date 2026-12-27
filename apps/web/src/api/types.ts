@@ -532,6 +532,8 @@ export interface OrganizerStats {
     ticketsRefunded: number;
     /** Free tickets their holder canceled (seat back on sale). Paid tickets canceled through an approved refund request are ticketsRefunded. */
     ticketsCanceled: number;
+    /** Of ticketsSold, those bought with a membership card (its discount or presale window). */
+    ticketsViaMembership: number;
     averageOrderValue: number;
     /** % of orders placed in the range that got paid. */
     conversionRate: number;

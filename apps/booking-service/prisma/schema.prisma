@@ -48,6 +48,8 @@ model Order {
   // Membership-card discount (event-service purchase-check), taken off the
   // subtotal at hold time; a discount code then applies to what's left.
   memberDiscountAmount Decimal     @default(0) @db.Decimal(12, 2)
+  // Bought with an artist's membership card — its discount and/or its presale window (statistics: "N vé mua bằng thẻ hội viên").
+  memberPurchase       Boolean     @default(false)
   totalAmount          Decimal     @db.Decimal(12, 2)
   expiresAt            DateTime? // hold expiry for the whole order (mirrors the Redis TTL in event-service)
   // Set when Payment Service starts a payment attempt (see

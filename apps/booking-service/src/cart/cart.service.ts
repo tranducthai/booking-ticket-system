@@ -127,6 +127,7 @@ export class CartService {
         discountAmount,
         discountCode: promotionNames.size > 0 ? [...promotionNames].join(", ").slice(0, 200) : null,
         memberDiscountAmount,
+        memberPurchase: purchase.discountPercent > 0 || purchase.presale,
         totalAmount: subtotal - discountAmount - memberDiscountAmount,
         expiresAt: new Date(Date.now() + this.holdTtlSeconds * 1000),
         items: { create: itemsData },
