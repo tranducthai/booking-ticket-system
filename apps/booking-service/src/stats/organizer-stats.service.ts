@@ -72,8 +72,9 @@ export class OrganizerStatsService {
                (COUNT(*) FILTER (WHERE o."kind" = 'MEMBERSHIP'))::int AS "membershipOrders",
                (COUNT(*) FILTER (WHERE o."refundedAmount" > 0))::int AS "refundedOrders"
         FROM ${O} o WHERE ${paid}`,
-      this.prisma.$queryRaw<Array<{ sold: number; refunded: number; canceled: number }>>`
+      this.prisma.$queryRaw<Array<{ sold: number; refunded: number; canceled: number; member: number }>>`
         SELECT COALESCE(SUM(i."quantity"), 0)::int AS sold,
+               COALESCE(SUM(i."quantity") FILTER (WHERE o."memberPurchase" AND ${live}), 0)::int AS member,
                COALESCE(SUM(CASE WHEN i."refundedAt" IS NOT NULL THEN i."quantity" ELSE 0 END), 0)::int AS refunded,
                COALESCE(SUM(CASE WHEN i."canceledAt" IS NOT NULL AND i."refundedAt" IS NULL THEN i."quantity" ELSE 0 END), 0)::int AS canceled
         FROM ${I} i JOIN ${O} o ON o."id" = i."orderId" WHERE ${paid}`,
@@ -128,6 +129,8 @@ export class OrganizerStatsService {
         ticketsSold: tickets[0].sold - tickets[0].refunded - tickets[0].canceled,
         ticketsRefunded: tickets[0].refunded,
         ticketsCanceled: tickets[0].canceled,
+        // Of ticketsSold, those bought with a membership card (its discount or presale).
+        ticketsViaMembership: tickets[0].member,
         averageOrderValue: s.orders > 0 ? Math.round((gross - refunded) / s.orders) : 0,
         conversionRate: allOrders > 0 ? Math.round((s.orders / allOrders) * 1000) / 10 : 0,
       },
@@ -143,7 +146,7 @@ export class OrganizerStatsService {
   private empty(bucket: string) {
     return {
       bucket,
-      totals: { revenue: 0, ticketRevenue: 0, membershipRevenue: 0, membershipOrders: 0, refundedOrders: 0, grossRevenue: 0, refundedAmount: 0, discountAmount: 0, orders: 0, buyers: 0, repeatBuyers: 0, ticketsSold: 0, ticketsRefunded: 0, ticketsCanceled: 0, averageOrderValue: 0, conversionRate: 0 },
+      totals: { revenue: 0, ticketRevenue: 0, membershipRevenue: 0, membershipOrders: 0, refundedOrders: 0, grossRevenue: 0, refundedAmount: 0, discountAmount: 0, orders: 0, buyers: 0, repeatBuyers: 0, ticketsSold: 0, ticketsRefunded: 0, ticketsCanceled: 0, ticketsViaMembership: 0, averageOrderValue: 0, conversionRate: 0 },
       series: [],
       byEvent: [],
       byTicketType: [],

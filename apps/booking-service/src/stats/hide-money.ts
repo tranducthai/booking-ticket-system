@@ -1,6 +1,7 @@
 /**
- * Revenue is for admins only: an organizer gets counts (tickets, transactions, buyers), never money. Enforced here,
- * not just hidden in the web app. The fields stay in the answer, zeroed, so both audiences share one response shape.
+ * Money zeroed out for an organizer on the order listing and `/orders/stats` (counts only) — enforced here, not just
+ * hidden in the web app. The fields stay in the answer, zeroed, so both audiences share one response shape.
+ * The statistics page (`/orders/organizer-stats`) shows organizers their revenue and doesn't go through this.
  */
 const MONEY_KEYS = new Set([
   "revenue",

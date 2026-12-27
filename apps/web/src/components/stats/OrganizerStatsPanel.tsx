@@ -75,6 +75,11 @@ const NUM = new Intl.NumberFormat("vi-VN");
 
 type Metric = "revenue" | "orders" | "tickets";
 
+/** "12 vé mua bằng thẻ hội viên" under Vé đã bán — only when some were. */
+function memberNote(t: OrganizerStats["totals"]): string | undefined {
+  return t.ticketsViaMembership > 0 ? `${NUM.format(t.ticketsViaMembership)} vé mua bằng thẻ hội viên` : undefined;
+}
+
 /** The period being looked at: all time, a year, a month, or a range of days. */
 function usePeriodPicker(initial: Mode) {
   const now = new Date();
@@ -294,7 +299,7 @@ export function EventSalesStats({ eventId }: { eventId: string }) {
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Doanh thu" value={formatVnd(t.revenue)} />
             <StatCard label="Giao dịch đã thanh toán" value={NUM.format(t.orders)} />
-            <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} />
+            <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} sub={memberNote(t)} />
             <StatCard label="Vé đã hủy" value={NUM.format(t.ticketsCanceled + t.ticketsRefunded)} />
           </div>
           <div className="mt-5">
@@ -320,7 +325,7 @@ function Cards({ data, oneEvent, showRevenue }: { data: OrganizerStats; oneEvent
         {showRevenue && <h2 className="mb-2 text-sm font-bold text-ink-700">Giao dịch</h2>}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Giao dịch đã thanh toán" value={NUM.format(t.orders)} />
-          <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} />
+          <StatCard label="Vé đã bán" value={NUM.format(t.ticketsSold)} sub={memberNote(t)} />
           <StatCard label="Vé đã hủy" value={NUM.format(t.ticketsCanceled + t.ticketsRefunded)} />
           <StatCard
             label="Thẻ hội viên đã bán"
