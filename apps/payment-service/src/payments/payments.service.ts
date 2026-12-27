@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { ActivityLogService } from "../activity-log/activity-log.service";
 import { vnd } from "../activity-log/format";
+import { requestContext } from "../activity-log/request-context";
 import { Prisma, PaymentStatus } from "../generated/prisma";
 import {
   EXCHANGES,
@@ -15,6 +16,12 @@ import { MetricsService } from "../metrics/metrics.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { RabbitMqService } from "../rabbitmq/rabbitmq.service";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
+
+/** The buyer's IP as the gateway forwarded it (VNPay's vnp_IpAddr) — IPv4-mapped IPv6 unwrapped; loopback only when unknown. */
+function buyerIp(): string {
+  const ip = requestContext.getStore()?.ip?.replace(/^::ffff:/, "");
+  return ip || "127.0.0.1";
+}
 
 /**
  * docs/spec/08-api-contracts.md §4. create() builds the redirect URL;
@@ -60,7 +67,7 @@ export class PaymentsService {
       orderId: order.id,
       amount: order.totalAmount,
       orderInfo: `Payment for order ${order.id}`,
-      ipAddr: "127.0.0.1",
+      ipAddr: buyerIp(),
     });
     // PayPal's Orders API assigns its own order id upfront (before the
     // customer even approves) — persisted now so reconcilePending has
@@ -200,10 +207,16 @@ export class PaymentsService {
     }
 
     if (success) {
-      await this.prisma.payment.update({
-        where: { id: payment.id },
+      // Claimed only while still PENDING: the webhook, the browser return and the reconciliation cron can all
+      // report the same payment at once, and only the one that flips it may publish PaymentSucceeded.
+      const { count } = await this.prisma.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.PENDING },
         data: { status: PaymentStatus.SUCCEEDED, gatewayTxnId, gatewayRawResponse: raw as Prisma.InputJsonObject },
       });
+      if (count === 0) {
+        this.logger.log(`applyOutcome(${paymentId}): settled concurrently — idempotent no-op`);
+        return;
+      }
       const payload: PaymentSucceededPayload = {
         paymentId: payment.id,
         orderId: payment.orderId,
@@ -224,10 +237,14 @@ export class PaymentsService {
         metadata: { orderId: payment.orderId, gatewayTxnId: gatewayTxnId ?? null },
       });
     } else {
-      await this.prisma.payment.update({
-        where: { id: payment.id },
+      const { count } = await this.prisma.payment.updateMany({
+        where: { id: payment.id, status: PaymentStatus.PENDING },
         data: { status: PaymentStatus.FAILED, gatewayRawResponse: raw as Prisma.InputJsonObject },
       });
+      if (count === 0) {
+        this.logger.log(`applyOutcome(${paymentId}): settled concurrently — idempotent no-op`);
+        return;
+      }
       const payload: PaymentFailedPayload = {
         paymentId: payment.id,
         orderId: payment.orderId,

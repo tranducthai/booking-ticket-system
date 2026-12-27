@@ -60,7 +60,10 @@ export class OrderFulfillmentService {
       // payment is left for an admin to settle by hand.
       this.logger.error(`Order ${order.id}: lost hold on confirm — order canceled, payment needs manual handling`);
       await this.holdsRelease.releaseOnce(order);
-      await this.prisma.order.update({ where: { id: order.id }, data: { status: OrderStatus.CANCELED, paymentInProgress: false } });
+      await this.prisma.order.updateMany({
+        where: { id: order.id, status: OrderStatus.PENDING_PAYMENT },
+        data: { status: OrderStatus.CANCELED, paymentInProgress: false },
+      });
       await this.activity.record({
         action: "order.hold_lost",
         targetType: "order",
@@ -72,7 +75,16 @@ export class OrderFulfillmentService {
       return;
     }
 
-    await this.prisma.order.update({ where: { id: order.id }, data: { status: OrderStatus.PAID } });
+    // Claimed only from PENDING_PAYMENT: two PaymentSucceeded deliveries handled side by side (prefetch > 1) both
+    // pass the consumer's status check, and only the one that flips the order may issue its tickets.
+    const { count } = await this.prisma.order.updateMany({
+      where: { id: order.id, status: OrderStatus.PENDING_PAYMENT },
+      data: { status: OrderStatus.PAID },
+    });
+    if (count === 0) {
+      this.logger.warn(`Order ${order.id} was settled concurrently — not paying it twice`);
+      return;
+    }
     this.metrics.ordersPaidTotal.inc();
     this.metrics.holdToPaidSeconds.observe((Date.now() - order.createdAt.getTime()) / 1000);
     // The organizer's "who bought tickets" trail (docs/spec/14 §2).

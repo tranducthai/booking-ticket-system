@@ -3,7 +3,7 @@ import { ActivityLogService } from "../activity-log/activity-log.service";
 import { Ticket, TicketStatus } from "../generated/prisma";
 import { Actor } from "../auth/current-actor.decorator";
 import { Role } from "../auth/role";
-import { EventServiceClient } from "../event-client/event-service.client";
+import { EventServiceClient, GateEvent } from "../event-client/event-service.client";
 import { MetricsService } from "../metrics/metrics.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { UserServiceClient } from "../user-client/user-service.client";
@@ -174,14 +174,39 @@ export class TicketsService {
     if (now > new Date(event.endTime).getTime()) {
       return this.reject({ eventId: event.id }, "event_ended", `Vé của sự kiện "${event.title}" — sự kiện đã kết thúc lúc ${gateTime(event.endTime)}`);
     }
+    const scanned = await this.prisma.ticket.findUnique({ where: { id: payload.ticketId } });
+    if (scanned) await this.assertShowtimeOpen(event, scanned);
     const gateEvent = { id: event.id, title: event.title, startTime: event.startTime, endTime: event.endTime, venueName: event.venueName };
     if (commit) return { ...(await this.checkIn(event.id, code, actor)), event: gateEvent };
     return { ...(await this.previewCheckIn(event.id, code, actor)), event: gateEvent };
   }
 
+  /**
+   * A multi-date event's gate is open for the whole span, but a ticket is only good for its tier's showtime:
+   * from GATE_OPENS_BEFORE_MS before that performance until it ends. Tickets without a tier on file (issued before
+   * it was recorded) and tiers without a showtime keep the event-wide window.
+   */
+  private async assertShowtimeOpen(event: GateEvent, ticket: Ticket): Promise<void> {
+    const showtimeId = ticket.ticketTypeId ? event.ticketTypes.find((t) => t.id === ticket.ticketTypeId)?.showtimeId : null;
+    const showtime = showtimeId ? event.showtimes.find((s) => s.id === showtimeId) : undefined;
+    if (!showtime) return;
+    const now = Date.now();
+    if (now < new Date(showtime.startTime).getTime() - GATE_OPENS_BEFORE_MS) {
+      await this.reject({ eventId: event.id, ticket }, "not_open", `Vé của suất ${gateTime(showtime.startTime)} — chưa đến giờ soát vé suất này`);
+    }
+    if (now > new Date(showtime.endTime).getTime()) {
+      await this.reject({ eventId: event.id, ticket }, "event_ended", `Vé của suất ${gateTime(showtime.startTime)} — suất diễn đã kết thúc lúc ${gateTime(showtime.endTime)}`);
+    }
+  }
+
   /** Step 2: the staff confirmed — ticket goes ISSUED -> USED. */
   async checkIn(eventId: string, code: string, actor: Actor) {
     const { ticket, nationalId } = await this.verifyForGate(eventId, code, actor);
+    // The event-picked path (organizer's scanner) has no event-wide window, but a dated ticket still waits for its showtime.
+    if (ticket.ticketTypeId) {
+      const event = await this.eventClient.getGateInfo(eventId);
+      if (event) await this.assertShowtimeOpen(event, ticket);
+    }
 
     const { count } = await this.prisma.ticket.updateMany({
       where: { id: ticket.id, status: TicketStatus.ISSUED, qrVersion: ticket.qrVersion },

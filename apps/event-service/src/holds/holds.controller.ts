@@ -22,7 +22,7 @@ export class HoldsController {
 
   @Post("seats/hold-batch")
   holdBatch(@Body() dto: HoldSeatsBatchDto) {
-    return this.holdsService.holdSeatsBatch(dto.seatIds, dto.orderId, dto.userId);
+    return this.holdsService.holdSeatsBatch(dto.seatIds, dto.orderId, dto.userId, dto.eventId);
   }
 
   @Post("seats/:id/extend-hold")

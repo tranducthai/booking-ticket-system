@@ -31,6 +31,9 @@ enum TicketStatus {
 model Ticket {
   id          String       @id @default(uuid())
   orderItemId String       @unique // ID-only reference into booking-service, 1-to-1
+  // ID-only reference into event-service: the tier bought — on a multi-date event it names the showtime the gate
+  // admits this ticket for. Null for tickets issued before it was recorded (the whole event's window applies).
+  ticketTypeId String?
   eventId     String // ID-only reference into event-service, denormalized for check-in lookups
   userId      String // ID-only reference into user-service, denormalized for "my tickets"
   qrPayload   String       @unique // signed payload encoded into the QR (see 09-event-contracts.md)
