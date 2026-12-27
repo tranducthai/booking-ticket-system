@@ -198,7 +198,7 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
 
       <EventOverview event={event} />
 
-      <EventTicketsPanel event={event} />
+      {asAdmin && <EventTicketsPanel event={event} />}
 
       {/* Admins don't cancel / reschedule from here — they only see a canceled event and answer an organizer's cancel request. */}
       {(event.status === "CANCELED" || event.cancelRequestedAt) && <EventLifecycleManager event={event} asAdmin={asAdmin} />}

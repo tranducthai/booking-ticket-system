@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { bookingApi } from "../../api/booking";
 import { EVENT_STATUS_TONE, eventStatusLabel, eventsApi, organizerCanEdit, type AdminEventRow } from "../../api/events";
 import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -10,7 +9,6 @@ import { Pagination } from "../../components/ui/Pagination";
 import { ExportCsvButton } from "../../components/organizer/ExportCsvButton";
 import { fetchAllPages } from "../../lib/csv";
 import { exportEventsCsv } from "../../lib/exports";
-import { formatVnd } from "../../lib/format";
 
 type Tab = "upcoming" | "past" | "pending" | "closed";
 
@@ -54,9 +52,6 @@ export function OrganizerEventsPage() {
   const [page, setPage] = useState(1);
   // An organizer runs tens of events, not thousands — fetch once, filter client-side.
   const { data, isLoading } = useQuery({ queryKey: ["events", "mine"], queryFn: () => eventsApi.myEvents({ limit: 100 }) });
-  // All-time revenue per event (net of refunds), one request for the whole list.
-  const { data: stats } = useQuery({ queryKey: ["orders", "organizer-stats", "", "", "all-time"], queryFn: () => bookingApi.organizerStats({ bucket: "month" }) });
-  const revenueOf = new Map((stats?.byEvent ?? []).map((r) => [r.eventId, r.revenue]));
   const all = data?.data ?? [];
   const now = Date.now();
   const needle = term.trim().toLowerCase();
@@ -134,7 +129,7 @@ export function OrganizerEventsPage() {
       ) : (
         <div className="space-y-4">
           {visible.map((e) => (
-            <EventCard key={e.id} event={e} revenue={revenueOf.get(e.id) ?? 0} />
+            <EventCard key={e.id} event={e} />
           ))}
         </div>
       )}
@@ -144,7 +139,7 @@ export function OrganizerEventsPage() {
   );
 }
 
-function EventCard({ event: e, revenue }: { event: AdminEventRow; revenue: number }) {
+function EventCard({ event: e }: { event: AdminEventRow }) {
   const base = `/organization/events/${e.id}`;
   const location = e.isOnline ? "Online Event" : [e.venueName, e.province].filter(Boolean).join(" · ");
   const pct = e.ticketsTotal > 0 ? Math.round((e.ticketsSold / e.ticketsTotal) * 100) : 0;
@@ -187,8 +182,7 @@ function EventCard({ event: e, revenue }: { event: AdminEventRow; revenue: numbe
           {e.ticketMode !== "FREE_ENTRY" && e.ticketsTotal > 0 && (
             <div className="mt-3 max-w-xs">
               <p className="text-xs text-ink-500">
-                Đã bán <strong className="text-ink-800">{e.ticketsSold}</strong>/{e.ticketsTotal} vé · Doanh thu{" "}
-                <strong className="text-ink-800">{formatVnd(revenue)}</strong>
+                Đã bán <strong className="text-ink-800">{e.ticketsSold}</strong>/{e.ticketsTotal} vé
               </p>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-ink-100">
                 <div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />

@@ -38,10 +38,10 @@ const FILTERS: { value: "all" | "checked" | "waiting" | "requested"; label: stri
 const ticketCode = (t: Ticket | undefined) => (t ? t.id.replace(/-/g, "").slice(0, 8).toUpperCase() : "—");
 
 /**
- * An event's sold tickets (organizer of the event / admin): one row per ticket with its holder and check-in state,
+ * An event's sold tickets (admin console's event page): one row per ticket with its holder and check-in state,
  * filterable by check-in, searchable, exportable to CSV. Orders come from booking-service, check-in from
  * ticket-service (GET /events/:id/attendees), joined on the order item. Hidden until the event has sold something.
- * Includes each ticket's price — the organizer sees their own event's money, like an admin.
+ * Includes each ticket's price.
  */
 export function EventTicketsPanel({ event }: { event: EventItem }) {
   const { data: orders, isLoading, error } = useQuery({
