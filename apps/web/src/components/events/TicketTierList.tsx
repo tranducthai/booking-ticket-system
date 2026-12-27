@@ -55,7 +55,6 @@ export function TicketTierList({
         const soldOut = remaining === 0 || cap < tt.minPerOrder;
         const expandable = !!tt.description;
         const isOpen = open.has(tt.id);
-        const limits = [tt.minPerOrder > 1 ? tr("tối thiểu {{minPerOrder}}", { minPerOrder: tt.minPerOrder }) : null, tt.maxPerOrder != null ? tr("tối đa {{maxPerOrder}}", { maxPerOrder: tt.maxPerOrder }) : null].filter(Boolean);
 
         const sale = tierSale(tt, sales, presaleHours);
         const buyable = isBuyable(sale);
@@ -80,7 +79,7 @@ export function TicketTierList({
                   <span className={clsx("block truncate font-bold uppercase tracking-wide", soldOut ? "text-ink-400" : "text-ink-900")}>{tt.name}</span>
                   {!soldOut && (
                     <span className="block text-xs text-ink-400">
-                      {tr("Còn")}{" "}{remaining}{" "}{tr("vé")}{limits.length > 0 ? tr(" · Mỗi giao dịch {{v0}}", { v0: limits.join(", ") }) : ""}
+                      {tr("Còn")}{" "}{remaining}{" "}{tr("vé")}
                       {tt.deliveryMethod === "PRINT_AT_HOME" ? tr(" · Vé tự in") : ""}
                     </span>
                   )}
@@ -90,7 +89,6 @@ export function TicketTierList({
                     {sale.state === "presale" && sale.opensAt && tr("Bạn được mua sớm · mở bán chung lúc {{v0}}", { v0: formatDateTime(sale.opensAt.toISOString()) })}
                     {sale.state === "open" && (sale.opensAt ? tr("Đã mở bán từ {{v0}}", { v0: formatDateTime(sale.opensAt.toISOString()) }) : tr("Đang mở bán"))}
                     {sale.state === "ended" && tr("Đã ngừng bán")}
-                    {sale.state !== "ended" && sale.closesAt && tr(" · Ngừng bán {{v0}}", { v0: formatDateTime(sale.closesAt.toISOString()) })}
                   </span>
                 </span>
               </button>
