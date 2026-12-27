@@ -25,7 +25,7 @@ export function OrganizerDashboardPage() {
         </Link>
       </div>
 
-      <OrganizerStatsPanel events={events} />
+      <OrganizerStatsPanel events={events} showRevenue />
 
       {isLoading ? (
         <PageSpinner />
