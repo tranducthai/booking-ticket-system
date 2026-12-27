@@ -13,7 +13,8 @@ export interface ArtistChip {
 /**
  * "Lineup" (Eventbrite's own term — see Artist's doc comment in
  * schema.prisma) for events in a music/performance category. A modal lists
- * the organizer's own active (approved) artists to pick from — requesting a
+ * the event organizer's own active (approved) artists to pick from (the server
+ * refuses anyone else's) — requesting a
  * new artist lives on the organizer's "Nghệ sĩ" page, not here.
  *
  * Two modes: with an `eventId` it attaches to that event right away; without
@@ -24,10 +25,13 @@ export function ArtistLineupManager({
   eventId,
   lineup = [],
   draft,
+  organizerId,
 }: {
   eventId?: string;
   lineup?: EventArtist[];
   draft?: { value: ArtistChip[]; onChange: (value: ArtistChip[]) => void };
+  /** Admin console: the event's organizer, whose artists are offered (an organizer gets their own). */
+  organizerId?: string;
 }) {
   const qc = useQueryClient();
   const [picking, setPicking] = useState(false);
@@ -37,7 +41,7 @@ export function ArtistLineupManager({
   const items: ArtistChip[] = eventId ? lineup.map((l) => ({ id: l.artistId, name: l.artist.name, avatarUrl: l.artist.avatarUrl ?? null })) : (draft?.value ?? []);
   const attachedIds = new Set(items.map((a) => a.id));
 
-  const { data: mine, isLoading: loadingMine } = useQuery({ queryKey: ["artists", "mine"], queryFn: () => artistsApi.mine(), enabled: picking });
+  const { data: mine, isLoading: loadingMine } = useQuery({ queryKey: ["artists", "mine", organizerId ?? null], queryFn: () => artistsApi.mine(organizerId), enabled: picking });
   const term = query.trim().toLowerCase();
   const active = (mine ?? []).filter((a) => a.status === "APPROVED" && (!term || a.name.toLowerCase().includes(term)));
 

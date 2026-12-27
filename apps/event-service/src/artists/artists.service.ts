@@ -49,15 +49,14 @@ export class ArtistsService {
   }
 
   /**
-   * "Quản lý nghệ sĩ" for an organizer: the artists they created plus every
-   * artist in the lineup of one of their events. `canEdit` = they created it
-   * and an admin hasn't approved it yet (after that, it is a shared record).
+   * "Quản lý nghệ sĩ" for an organizer, and their lineup picker: only the artists they created — an artist belongs to
+   * one organizer (attachToEvent keeps lineups to the event organizer's own artists). `canEdit` = an admin hasn't
+   * approved it yet (after that, only an admin edits it).
    */
   async listMine(actor: Manager) {
-    const mine = { event: { organizerId: actor.userId } };
     const now = new Date();
     const rows = await this.prisma.artist.findMany({
-      where: { OR: [{ createdById: actor.userId }, { events: { some: mine } }] },
+      where: { createdById: actor.userId },
       include: {
         events: { select: { event: { select: { organizerId: true, endTime: true, status: true } } } },
         // Membership cards running now (not canceled, started, not expired).
@@ -238,10 +237,14 @@ export class ArtistsService {
 
   /** Appends to the end of the lineup — see EventArtist's doc comment on why there's no reorder endpoint yet. */
   async attachToEvent(eventId: string, artistId: string, actor: Manager) {
-    await this.assertEventOwner(eventId, actor);
+    const event = await this.assertEventOwner(eventId, actor);
     const artist = await this.prisma.artist.findUnique({ where: { id: artistId } });
     if (!artist) {
       throw new NotFoundException("Artist not found");
+    }
+    // An event's lineup holds only its organizer's own artists — an admin editing the event is held to the same rule.
+    if (artist.createdById !== event.organizerId) {
+      throw new ForbiddenException("Nghệ sĩ này không thuộc ban tổ chức của sự kiện");
     }
     if (artist.isPaused) {
       throw new ForbiddenException("Nghệ sĩ đang tạm dừng — mở lại trước khi thêm vào sự kiện");

@@ -221,7 +221,7 @@ export function OrganizerEventDetailPage({ asAdmin = false }: { asAdmin?: boolea
 
 
       {categorySupportsLineup(event.category?.slug) && (
-        <ArtistLineupManager eventId={event.id} lineup={event.lineup ?? []} />
+        <ArtistLineupManager eventId={event.id} lineup={event.lineup ?? []} organizerId={asAdmin ? event.organizerId : undefined} />
       )}
         </>
       )}
