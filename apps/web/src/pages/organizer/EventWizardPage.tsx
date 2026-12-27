@@ -581,7 +581,8 @@ function Step1({
               value={form.ownerId}
               onChange={(e) => {
                 const owner = organizers?.find((o) => o.id === e.target.value);
-                set({ ownerId: e.target.value, ...(owner && !form.organizerName ? { organizerName: owner.fullName } : {}) });
+                // The lineup holds only the owning organizer's artists, so a new owner starts it over.
+                set({ ownerId: e.target.value, lineup: [], ...(owner && !form.organizerName ? { organizerName: owner.fullName } : {}) });
               }}
               className="input"
             >
@@ -722,7 +723,11 @@ function Step1({
       </Section>
 
       {categorySupportsLineup(categories?.find((c) => c.id === form.categoryId)?.slug) &&
-        (event ? <ArtistLineupManager eventId={event.id} lineup={event.lineup ?? []} /> : <ArtistLineupManager draft={{ value: form.lineup, onChange: (lineup) => set({ lineup }) }} />)}
+        (event ? (
+          <ArtistLineupManager eventId={event.id} lineup={event.lineup ?? []} organizerId={asAdmin ? event.organizerId : undefined} />
+        ) : (
+          <ArtistLineupManager draft={{ value: form.lineup, onChange: (lineup) => set({ lineup }) }} organizerId={asAdmin ? form.ownerId || undefined : undefined} />
+        ))}
 
       <Section>
         <Field label="Thông tin sự kiện" required>
