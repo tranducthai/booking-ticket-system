@@ -8,7 +8,6 @@ import type { Seat, SeatMapData, SeatStatus, TicketType } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { SeatMapView } from "../components/seatmap/SeatMapView";
 import {
-  WaitingRoomEntry,
   WaitingRoomQueue,
   WaitingRoomSoldOut,
   WaitingRoomTurnBar,
@@ -45,19 +44,18 @@ export function EventDetailPage() {
 
   const { data: event, isLoading } = useQuery({ queryKey: ["event", id], queryFn: () => eventsApi.getById(id) });
 
-  // docs/spec/12-resilience-and-failure-design.md §2.10 — a big on-sale sells through the waiting room: from
-  // `opensAt` (2 hours before the sale) the ticket section turns into "Vào phòng chờ", and only buyers the queue
-  // has let in see the tickets, for a limited turn.
+  // docs/spec/12-resilience-and-failure-design.md §2.10 — a big on-sale sells through the waiting room. Everyone sees
+  // the tickets and picks them as usual; pressing "Mua vé" joins the room. With nobody waiting the buyer goes
+  // straight on to the hold; otherwise the queue screen shows, and once let in their choice is held for them.
   const waitingRoom = useWaitingRoom(id);
   const room = waitingRoom.status;
   const gated = !!room?.gated;
   // Ticks every second only for a gated event (countdowns, the room opening) — no needless re-renders otherwise.
   const now = useNow(gated);
   const admitted = room?.state === "ADMITTED";
-  const roomOpen = gated && (!room?.opensAt || now >= new Date(room.opensAt).getTime());
-  const canChooseTickets = !gated || admitted;
   const [turnSeen, setTurnSeen] = useState<string | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  // What the buyer chose before queueing — held for them when their turn comes.
+  const [queuedItems, setQueuedItems] = useState<HoldCartItem[] | null>(null);
   const favorites = useFavorites(event ? [event.id] : []);
 
   const isSeatMap = event?.ticketMode === "SEATMAP";
@@ -66,13 +64,13 @@ export function EventDetailPage() {
   const { data: layout } = useQuery({
     queryKey: ["seat-map-layout", id],
     queryFn: () => eventsApi.seatMap.getLayout(id),
-    enabled: isSeatMap && canChooseTickets,
+    enabled: isSeatMap,
   });
-  const live = useSeatMapLive(id, isSeatMap && canChooseTickets);
+  const live = useSeatMapLive(id, isSeatMap);
   const { data: state } = useQuery({
     queryKey: ["seat-map-state", id],
     queryFn: () => eventsApi.seatMap.getState(id),
-    enabled: isSeatMap && canChooseTickets,
+    enabled: isSeatMap,
     // Colours arrive over the seat-map socket (useSeatMapLive); this poll is only the safety net — slow while the socket
     // is up (it also catches a hold that expired quietly in Redis), fast again if the socket drops.
     refetchInterval: live ? 10_000 : 3000,
@@ -166,38 +164,24 @@ export function EventDetailPage() {
       setError(isSeatMap ? tr("Chọn ít nhất một ghế hoặc vé khu đứng.") : tr("Chọn số lượng vé."));
       return;
     }
-    holdMutation.mutate(items);
-  }
-
-  function joinWaitingRoom() {
-    setJoinError(null);
-    if (!isAuthenticated) {
-      navigate("/login", { state: { from: { pathname: `/events/${id}`, hash: `#${TICKETS_SECTION}` } } });
+    if (!gated || admitted) {
+      holdMutation.mutate(items);
       return;
     }
-    waitingRoom.join.mutate(undefined, {
-      onError: (err) => setJoinError(apiErrorMessage(err, tr("Không thể vào phòng chờ — vui lòng thử lại."))),
-    });
-  }
-
-  // Once the sale is on, a signed-in buyer doesn't have to press "Vào phòng chờ": they join by themselves, and with
-  // nobody in line and a free slot the server lets them straight in — the tickets show at once, with no "your turn"
-  // screen. Only if there is a line do they see it. Before the sale, the room is a wait anyway, so the button stays.
-  const saleStarted = gated && (!room?.salesStartAt || now >= new Date(room.salesStartAt).getTime());
-  const [autoJoined, setAutoJoined] = useState(false);
-  const autoJoin = roomOpen && saleStarted && isAuthenticated && room?.state === "OUT" && !autoJoined;
-  useEffect(() => {
-    if (!autoJoin) return;
-    setAutoJoined(true);
-    setJoinError(null);
+    // The event sells through the waiting room: join it now. Let straight in (nobody waiting) → hold right away;
+    // otherwise the queue screen takes over and the choice is held once the turn comes (WaitingRoomYourTurn).
     waitingRoom.join.mutate(undefined, {
       onSuccess: (s) => {
-        if (s.state === "ADMITTED" && s.turnEndsAt) setTurnSeen(s.turnEndsAt);
+        if (s.state === "ADMITTED") {
+          if (s.turnEndsAt) setTurnSeen(s.turnEndsAt);
+          holdMutation.mutate(items);
+        } else {
+          setQueuedItems(items);
+        }
       },
-      onError: (err) => setJoinError(apiErrorMessage(err, tr("Không thể vào phòng chờ — vui lòng thử lại."))),
+      onError: (err) => setError(apiErrorMessage(err, tr("Không thể vào phòng chờ — vui lòng thử lại."))),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the conditions are first met
-  }, [autoJoin]);
+  }
 
   // Each waiting-room screen replaces the whole page: start it at the top, not at the scroll position of the ticket section.
   const roomScreen =
@@ -232,7 +216,17 @@ export function EventDetailPage() {
     );
   }
   if (roomScreen === "YOUR_TURN" && room?.turnEndsAt) {
-    return <WaitingRoomYourTurn turnEndsAt={room.turnEndsAt} now={now} onContinue={() => setTurnSeen(room.turnEndsAt!)} />;
+    return (
+      <WaitingRoomYourTurn
+        turnEndsAt={room.turnEndsAt}
+        now={now}
+        onContinue={() => {
+          setTurnSeen(room.turnEndsAt!);
+          if (queuedItems) holdMutation.mutate(queuedItems);
+          setQueuedItems(null);
+        }}
+      />
+    );
   }
 
   // List prices, and what the admin promotions in force take off them (event-service applies the same rule at hold time).
@@ -277,8 +271,6 @@ export function EventDetailPage() {
     ...(event.terms ? [{ id: "dieu-khoan", label: tr("Điều khoản") }] : []),
   ];
 
-  // The room is open but this account isn't choosing tickets: the ticket section becomes "Vào phòng chờ".
-  const showWaitingRoomEntry = roomOpen && !admitted;
 
   return (
     <div>
@@ -436,9 +428,6 @@ export function EventDetailPage() {
                 <ZoneMap url={event.zoneMapUrl} alt={tr("Sơ đồ khu vực — {{title}}", { title: event.title })} />
               </div>
             )}
-            {showWaitingRoomEntry ? (
-              <WaitingRoomEntry onJoin={joinWaitingRoom} joining={waitingRoom.join.isPending} error={joinError} signInToBuy={saleStarted && !isAuthenticated} />
-            ) : (
             <div className="mt-5">
               {isSeatMap ? (
                 seatMap ? (
@@ -482,7 +471,6 @@ export function EventDetailPage() {
                   />
               )}
             </div>
-            )}
           </section>
           )}
 
@@ -518,7 +506,7 @@ export function EventDetailPage() {
         </div>
 
         <aside className="min-w-0 lg:col-span-1">
-          {!isFreeEntry && !showWaitingRoomEntry && (
+          {!isFreeEntry && (
           <div className="card sticky top-24 p-6">
             <p className="text-sm font-semibold text-ink-500">{tr("Tóm tắt")}</p>
             <div className="mt-3 flex items-center justify-between text-sm">

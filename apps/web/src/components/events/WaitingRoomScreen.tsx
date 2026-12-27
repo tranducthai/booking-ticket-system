@@ -2,9 +2,9 @@ import type { WaitingRoomStatus } from "../../api/types";
 import { tr } from "../../i18n";
 
 /**
- * The waiting-room screens of the event page (docs/spec/12-resilience-and-failure-design.md §2.10):
- * the "Vào phòng chờ" entry that replaces the ticket section, the line itself, "your turn", the countdown bar
- * while choosing tickets, and "sold out".
+ * The waiting-room screens of the event page (docs/spec/12-resilience-and-failure-design.md §2.10), shown after
+ * the buyer presses "Mua vé" on an event that sells through the room: the line itself, "your turn", the countdown
+ * bar while their turn lasts, and "sold out".
  */
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -12,22 +12,6 @@ const pad = (n: number) => String(n).padStart(2, "0");
 function splitDuration(ms: number) {
   const total = Math.max(0, Math.floor(ms / 1000));
   return { hours: Math.floor(total / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
-}
-
-/**
- * Takes the place of the ticket list once the room is open. After the sale has started a signed-in buyer joins by
- * themselves (and goes straight in when nobody is waiting), so a signed-out visitor is only asked to sign in.
- */
-export function WaitingRoomEntry({ onJoin, joining, error, signInToBuy = false }: { onJoin: () => void; joining: boolean; error: string | null; signInToBuy?: boolean }) {
-  return (
-    <div className="mt-5 rounded-xl border border-ink-100 p-5">
-      {!signInToBuy && <span className="inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-bold text-brand-700">{tr("Phòng chờ đang mở")}</span>}
-      {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-      <button type="button" onClick={onJoin} disabled={joining} className={`btn-primary w-full py-3 text-base ${signInToBuy && !error ? "" : "mt-4"}`}>
-        {joining ? tr("Đang xử lý...") : signInToBuy ? tr("Đăng nhập để mua vé") : tr("Vào phòng chờ")}
-      </button>
-    </div>
-  );
 }
 
 export function WaitingRoomQueue({
@@ -108,7 +92,7 @@ export function WaitingRoomYourTurn({ turnEndsAt, now, onContinue }: { turnEndsA
       <h1 className="mt-6 text-3xl text-white sm:text-4xl">{tr("Đến lượt bạn rồi!")}</h1>
       <p className="text-ink-200">{tr("Bạn có {{minutes}} phút để giữ vé.", { minutes })}</p>
       <button type="button" onClick={onContinue} className="btn mt-4 min-w-64 bg-gold-400 py-3 text-base font-extrabold text-night-900 hover:bg-gold-500">
-        {tr("Chọn vé ngay")}
+        {tr("Tiếp tục mua vé")}
       </button>
     </div>
   );

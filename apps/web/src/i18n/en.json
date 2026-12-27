@@ -687,8 +687,6 @@
   "Đã xác minh": "Verified",
   "Xem trang ban tổ chức": "View organizer page",
   "Sự kiện khác của ban tổ chức": "More events from this organizer",
-  "Phòng chờ đang mở": "Waiting room is open",
-  "Vào phòng chờ": "Enter the waiting room",
   "Bạn đã ở trong phòng chờ": "You are in the waiting room",
   "Bạn đang trong hàng chờ": "You are in the queue",
   "Mở bán sau": "Sale opens in",
@@ -698,7 +696,6 @@
   "Rời hàng chờ": "Leave the queue",
   "Đến lượt bạn rồi!": "It is your turn!",
   "Bạn có {{minutes}} phút để giữ vé.": "You have {{minutes}} minutes to hold your tickets.",
-  "Chọn vé ngay": "Choose tickets now",
   "Lượt của bạn còn": "Your turn ends in",
   "Sự kiện đã bán hết vé": "This event is sold out",
   "Hàng chờ đã đóng.": "The queue is closed.",
@@ -942,5 +939,5 @@
   "Tìm kiếm các sự kiện yêu thích của bạn": "Find the events you love",
   "Thanh toán nhanh gọn và tiện lợi": "Quick, easy checkout",
   "Theo dõi các nhà tổ chức và nghệ sĩ yêu thích": "Follow your favorite organizers and artists",
-  "Đăng nhập để mua vé": "Sign in to buy tickets"
+  "Tiếp tục mua vé": "Continue to checkout"
 }

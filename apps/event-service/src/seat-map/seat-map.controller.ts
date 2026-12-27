@@ -4,7 +4,6 @@ import { RequireAuthGuard } from "../auth/require-auth.guard";
 import { Role } from "../auth/role";
 import { Roles } from "../auth/roles.decorator";
 import { RolesGuard } from "../auth/roles.guard";
-import { WaitingRoomGuard } from "../waiting-room/waiting-room.guard";
 import { CreateSeatMapDto } from "./dto/create-seat-map.dto";
 import { SeatMapService } from "./seat-map.service";
 import { LogActivity } from "../activity-log/log-activity.decorator";
@@ -31,9 +30,12 @@ export class SeatMapController {
     return this.seatMapService.getLayout(eventId);
   }
 
-  /** docs/spec/08-api-contracts.md §2 — volatile per-seat status, served from the Redis snapshot; poll every 2-3s. */
+  /**
+   * docs/spec/08-api-contracts.md §2 — volatile per-seat status, served from the Redis snapshot; poll every 2-3s.
+   * Open to everyone, waiting room or not: buyers pick seats first and queue when they press "Mua vé" — the hold
+   * (booking-service) is what requires being let in.
+   */
   @Get("events/:eventId/seat-map/state")
-  @UseGuards(WaitingRoomGuard)
   getState(@Param("eventId") eventId: string) {
     return this.seatMapService.getState(eventId);
   }
