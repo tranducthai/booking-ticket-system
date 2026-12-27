@@ -690,8 +690,6 @@
   "Đã xác minh": "已认证",
   "Xem trang ban tổ chức": "查看主办方页面",
   "Sự kiện khác của ban tổ chức": "该主办方的其他活动",
-  "Phòng chờ đang mở": "候补室已开放",
-  "Vào phòng chờ": "进入候补室",
   "Bạn đã ở trong phòng chờ": "您已进入候补室",
   "Bạn đang trong hàng chờ": "您正在排队",
   "Mở bán sau": "距开售还有",
@@ -701,7 +699,6 @@
   "Rời hàng chờ": "离开队列",
   "Đến lượt bạn rồi!": "轮到您了！",
   "Bạn có {{minutes}} phút để giữ vé.": "您有 {{minutes}} 分钟时间锁定门票。",
-  "Chọn vé ngay": "立即选票",
   "Lượt của bạn còn": "您的轮次剩余",
   "Sự kiện đã bán hết vé": "此活动门票已售罄",
   "Hàng chờ đã đóng.": "队列已关闭。",
@@ -945,5 +942,5 @@
   "Tìm kiếm các sự kiện yêu thích của bạn": "查找您喜爱的活动",
   "Thanh toán nhanh gọn và tiện lợi": "快速便捷的付款",
   "Theo dõi các nhà tổ chức và nghệ sĩ yêu thích": "关注喜爱的主办方和艺人",
-  "Đăng nhập để mua vé": "登录后购票"
+  "Tiếp tục mua vé": "继续购票"
 }

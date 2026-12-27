@@ -690,8 +690,6 @@
   "Đã xác minh": "인증됨",
   "Xem trang ban tổ chức": "주최자 페이지 보기",
   "Sự kiện khác của ban tổ chức": "이 주최자의 다른 이벤트",
-  "Phòng chờ đang mở": "대기실이 열려 있습니다",
-  "Vào phòng chờ": "대기실 입장",
   "Bạn đã ở trong phòng chờ": "대기실에 입장했습니다",
   "Bạn đang trong hàng chờ": "대기열에 있습니다",
   "Mở bán sau": "판매 시작까지",
@@ -701,7 +699,6 @@
   "Rời hàng chờ": "대기열 나가기",
   "Đến lượt bạn rồi!": "당신의 차례입니다!",
   "Bạn có {{minutes}} phút để giữ vé.": "{{minutes}}분 안에 티켓을 확보하세요.",
-  "Chọn vé ngay": "지금 티켓 선택",
   "Lượt của bạn còn": "남은 시간",
   "Sự kiện đã bán hết vé": "이 이벤트는 매진되었습니다",
   "Hàng chờ đã đóng.": "대기열이 마감되었습니다.",
@@ -945,5 +942,5 @@
   "Tìm kiếm các sự kiện yêu thích của bạn": "좋아하는 행사 찾기",
   "Thanh toán nhanh gọn và tiện lợi": "빠르고 편리한 결제",
   "Theo dõi các nhà tổ chức và nghệ sĩ yêu thích": "좋아하는 주최자와 아티스트 팔로우",
-  "Đăng nhập để mua vé": "로그인하고 티켓 구매"
+  "Tiếp tục mua vé": "구매 계속하기"
 }

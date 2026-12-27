@@ -690,8 +690,6 @@
   "Đã xác minh": "認証済み",
   "Xem trang ban tổ chức": "主催者ページを見る",
   "Sự kiện khác của ban tổ chức": "この主催者の他のイベント",
-  "Phòng chờ đang mở": "待合室が開いています",
-  "Vào phòng chờ": "待合室に入る",
   "Bạn đã ở trong phòng chờ": "待合室に入りました",
   "Bạn đang trong hàng chờ": "順番待ちの列に並んでいます",
   "Mở bán sau": "販売開始まで",
@@ -701,7 +699,6 @@
   "Rời hàng chờ": "列を離れる",
   "Đến lượt bạn rồi!": "あなたの番です！",
   "Bạn có {{minutes}} phút để giữ vé.": "チケットを確保できる時間は{{minutes}}分です。",
-  "Chọn vé ngay": "今すぐチケットを選ぶ",
   "Lượt của bạn còn": "残り時間",
   "Sự kiện đã bán hết vé": "このイベントは完売しました",
   "Hàng chờ đã đóng.": "順番待ちの列は締め切られました。",
@@ -945,5 +942,5 @@
   "Tìm kiếm các sự kiện yêu thích của bạn": "お気に入りのイベントを探す",
   "Thanh toán nhanh gọn và tiện lợi": "すばやく便利な決済",
   "Theo dõi các nhà tổ chức và nghệ sĩ yêu thích": "好きな主催者とアーティストをフォロー",
-  "Đăng nhập để mua vé": "ログインしてチケットを購入"
+  "Tiếp tục mua vé": "購入を続ける"
 }
